@@ -260,7 +260,40 @@ sudo systemctl is-active gaf-backend gaf-celery-worker gaf-celery-beat nginx
 ## 安全建议
 
 1. **修改默认密码**：admin/admin123 仅用于初始登录，立即修改
-2. **配置 HTTPS**：使用 Let's Encrypt + certbot 申请免费证书
+2. **配置 HTTPS**：见下方「启用 HTTPS」完整步骤
 3. **防火墙**：仅开放 80/443，Redis 不对外暴露
 4. **定期备份**：SQLite 文件复制 (WAL checkpoint 后) + 媒体目录备份
 5. **日志轮转**：systemd journal 自动轮转，nginx access log 配置 logrotate
+
+## 启用 HTTPS
+
+`deploy/nginx/gaf.conf` 已内置**可直接启用的 HTTPS server 模板**（默认保持注释状态 ——
+无证书时若直接启用会导致站点不可用）。启用步骤：
+
+```bash
+# 1. 申请证书 (certbot 自动完成 HTTP-01 校验)
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot certonly --nginx -d gaf.example.com
+
+# 2. 取消 gaf.conf 中 HTTPS server 块注释, 并把 HTTP server 改为 301 重定向
+#    (模板与逐项说明见 gaf.conf 文件末尾)
+sudo nano /etc/nginx/sites-available/gaf.conf
+
+# 3. 校验并重载
+sudo nginx -t && sudo systemctl reload nginx
+
+# 4. 验证自动续期 (certbot 已注册 systemd timer)
+sudo certbot renew --dry-run
+```
+
+**HSTS 与 Django 侧的协同（重要）**：`backend/config/settings/prod.py` 同时提供
+`SECURE_HSTS_SECONDS` / `SECURE_HSTS_INCLUDE_SUBDOMAINS` / `SECURE_HSTS_PRELOAD` 三个环境变量。
+**nginx 与 Django 只能开一处**，否则会发出两份 `Strict-Transport-Security` 响应头。建议分阶段：
+
+| 阶段 | 动作 |
+|------|------|
+| 刚启用 HTTPS | Django 侧设 `SECURE_HSTS_SECONDS`（如 31536000）；nginx 侧 `add_header` 保持注释 |
+| HTTPS 稳定运行数周 | 再开 `SECURE_HSTS_INCLUDE_SUBDOMAINS=true` |
+| 确认长期不会回退 HTTP | 最后开 `SECURE_HSTS_PRELOAD=true`（**preload 基本不可逆**，D6 修复项） |
+
+同时把 `.env.prod` 的 `SECURE_SSL_REDIRECT`、`SESSION_COOKIE_SECURE`、`CSRF_COOKIE_SECURE` 置为 `true`。

@@ -907,7 +907,16 @@ class RecordingViewSet(AuditMixin, viewsets.ModelViewSet):
         path = os.path.join(settings.MEDIA_ROOT, "screenshots", "recordings", str(recording.pk), safe)
         if not os.path.isfile(path):
             return Response({"error": "screenshot not found"}, status=status.HTTP_404_NOT_FOUND)
-        return FileResponse(open(path, "rb"), content_type="image/png")
+        # fd 泄漏修复: 原先 open() 内联传入, 若 FileResponse 构造或后续处理抛异常,
+        # 句柄无人关闭。显式持有并在失败路径关闭; 正常响应由 Django 在发送后关闭。
+        # noqa: SIM115 —— 此处不能用 with: FileResponse 接管句柄、流式发送完成后才
+        # 关闭, 而 with 块会在响应真正写出前就 close(), 导致返回空/损坏内容。
+        fh = open(path, "rb")  # noqa: SIM115
+        try:
+            return FileResponse(fh, content_type="image/png")
+        except BaseException:
+            fh.close()
+            raise
 
     @action(detail=True, methods=["post"], url_path="convert-to-pipeline")
     @audit_action(AuditAction.IMPORT, AuditResourceType.RECORDING)

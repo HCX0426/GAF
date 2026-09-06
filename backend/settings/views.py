@@ -118,15 +118,17 @@ class LLMConfigViewSet(AuditMixin, viewsets.ModelViewSet):
 
         from gaf_ai.qa_llm_client import OpenAIClient
 
-        client = OpenAIClient(
-            api_key=api_key,
-            provider=obj.provider,
-            base_url=obj.api_base or None,
-            model=obj.default_model,
-            timeout=15,
-        )
         start = time.monotonic()
         try:
+            # 构造也放进 try: SSRF 校验在 __init__ 抛 LLMAPIError,
+            # 需随下方 except 返回友好错误, 而不是冒泡成 500
+            client = OpenAIClient(
+                api_key=api_key,
+                provider=obj.provider,
+                base_url=obj.api_base or None,
+                model=obj.default_model,
+                timeout=15,
+            )
             result = client.chat(
                 messages=[{'role': 'user', 'content': 'Hello, this is a connection test. Reply with "OK" only.'}],
                 max_tokens=10,

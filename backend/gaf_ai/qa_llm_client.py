@@ -6,8 +6,12 @@ re-exports them for backward compatibility and keeps the concrete
 implementations (``OpenAIClient``).
 """
 
+import ipaddress
 import json
 import logging
+import os
+import socket
+from urllib.parse import urlparse
 
 import requests
 
@@ -38,13 +42,99 @@ MODEL_CONFIGS = {
 }
 
 
+# ── SSRF 防护 (评审 2026-09-05) ────────────────────────────────────────────
+# LLM base_url 来自管理员配置 (LLMConfig.api_base) 或环境变量, 若不加约束可让服务端
+# 主动请求内网地址 —— 典型目标是云元数据 169.254.169.254。此处分 3 层校验:
+#   1. 仅允许 http/https  (阻断 file:// / gopher:// / ftp:// 等危险协议)
+#   2. 链路本地 169.254.0.0/16 (云元数据) 与内网保留域名 —— 无条件阻断
+#   3. 其余私有 / 回环 / 保留地址 —— 需主机位于 GAF_LLM_ALLOWED_HOSTS 白名单
+# 默认白名单保留 localhost / 127.0.0.1, 以保证 LLM_LOCAL_BASE_URL 本地 Ollama
+# 这条降级链在单机模式下仍可用 (见 .env.example:66)。
+_DEFAULT_ALLOWED_LLM_HOSTS = frozenset({
+    "localhost", "127.0.0.1", "::1", "host.docker.internal", "ollama",
+})
+# 云厂商元数据域名 —— 永不放行
+_BLOCKED_HOST_SUFFIXES = (".internal", ".local", "metadata.google.internal", "instance-data")
+
+
+def _llm_allowed_hosts() -> set:
+    """白名单 = 默认本机项 + GAF_LLM_ALLOWED_HOSTS (逗号或 os.pathsep 分隔)。"""
+    raw = os.getenv("GAF_LLM_ALLOWED_HOSTS", "")
+    extra = {h.strip().lower() for h in raw.replace(os.pathsep, ",").split(",") if h.strip()}
+    return set(_DEFAULT_ALLOWED_LLM_HOSTS) | extra
+
+
+def _validate_llm_host_dns(host: str) -> None:
+    """可选深度校验: 解析域名并检查其 IP。
+
+    仅当 GAF_LLM_SSRF_DNS_CHECK=1 时启用 —— 默认关闭, 避免单元测试依赖外网 DNS
+    而变得不稳定。生产环境建议开启以覆盖"域名解析到内网 IP"的绕过方式。
+    """
+    if os.getenv("GAF_LLM_SSRF_DNS_CHECK", "").strip().lower() not in ("1", "true", "yes"):
+        return
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        logger.debug("LLM base_url 主机无法解析, 跳过 DNS SSRF 校验: %s", host)
+        return
+    for info in infos:
+        try:
+            rip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            # N182/N183: 不静默吞错 —— 记录后跳过该条非 IP 解析结果
+            logger.debug("LLM SSRF 深度校验: 跳过非 IP 解析结果 %s", info[4][0])
+            continue
+        if rip.is_link_local or rip.is_loopback or rip.is_private or rip.is_reserved:
+            raise LLMAPIError(
+                f"LLM base_url 主机 {host!r} 解析到内网地址 {info[4][0]}, 已阻断。"
+                f"若为本地 LLM 服务, 请将该主机加入 GAF_LLM_ALLOWED_HOSTS"
+            )
+
+
+def _validate_llm_base_url(base_url):
+    """校验 LLM base_url, 阻断 SSRF 目标。返回原值; 违规则抛 LLMAPIError。
+
+    抛 LLMAPIError (而非 ValueError) 是为了接入既有降级链:
+    ``llm_service.py`` 构造各级客户端时已 try/except, ``LLMRouter`` 也会在
+    chat 阶段捕获该异常 —— 被阻断的那一级会被跳过并降级到 offline, 而非 500。
+    """
+    if not base_url:
+        # custom provider 默认为空 (未配置), 交由请求阶段报错
+        return base_url
+    parsed = urlparse(base_url)
+    if parsed.scheme not in ("http", "https"):
+        raise LLMAPIError(f"LLM base_url 必须使用 http/https: {base_url!r}")
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise LLMAPIError(f"LLM base_url 无法解析主机名: {base_url!r}")
+    if any(host.endswith(sfx) for sfx in _BLOCKED_HOST_SUFFIXES):
+        raise LLMAPIError(f"LLM base_url 指向内网元数据域名, 已阻断: {host!r}")
+    if host in _llm_allowed_hosts():
+        return base_url
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        # 域名形式: 默认放行 (离线无法判定), 深度校验见 _validate_llm_host_dns
+        _validate_llm_host_dns(host)
+        return base_url
+    if ip.is_link_local:
+        raise LLMAPIError(f"LLM base_url 指向链路本地地址 (云元数据), 已阻断: {host!r}")
+    if ip.is_loopback or ip.is_private or ip.is_reserved or ip.is_unspecified:
+        raise LLMAPIError(
+            f"LLM base_url 指向内网/回环地址: {host!r}。"
+            f"若为本地 LLM 服务, 请将该主机加入 GAF_LLM_ALLOWED_HOSTS"
+        )
+    return base_url
+
+
 class OpenAIClient(BaseLLMClient):
     def __init__(self, api_key, provider="openai", base_url=None, model=None, timeout=120):
         self._api_key = api_key
         self._provider = provider
         self._timeout = timeout
         config = MODEL_CONFIGS.get(provider, MODEL_CONFIGS["custom"])
-        self._base_url = base_url or config["base_url"]
+        # SSRF 防护: base_url 出自管理员配置/环境变量, 出站请求前先校验
+        self._base_url = _validate_llm_base_url(base_url or config["base_url"])
         self._model = model or config["default_model"]
         self._chat_endpoint = config["chat_endpoint"]
 
