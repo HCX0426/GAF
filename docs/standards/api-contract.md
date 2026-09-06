@@ -148,14 +148,15 @@ POST /api/v2/accounts/auth/login/
 GET /api/v2/devices/
 Authorization: Bearer <access_token>
 
-# 刷新 token
+# 刷新 token — body 或 httpOnly Cookie (gaf_refresh) 二选一;
+# body 显式携带时优先于 Cookie (多账户切换依赖此语义)
 POST /api/v2/accounts/auth/refresh/
-{ "refresh": "..." }
-→ 200 { "access": "..." }
+{ "refresh": "..." }   // 或空 body + Cookie
+→ 200 { "access": "...", "refresh": "..." }  // 旋转后的 refresh 同时写回 Cookie
 
-# 登出
+# 登出 — body 或 Cookie 携带 refresh; 成功后清除 gaf_refresh Cookie
 POST /api/v2/accounts/auth/logout/
-{ "refresh": "..." }
+{ "refresh": "..." }   // 或空 body + Cookie
 → 204
 ```
 
@@ -164,6 +165,11 @@ POST /api/v2/accounts/auth/logout/
 - `refresh` token 寿命：7 天
 - `access` 过期返 401，前端自动 refresh
 - 401 仍不成功（refresh 也过期）→ 跳登录
+- S6 延伸 (2026-09-06)：密码登录 / 2FA / 注册 / 刷新会将 `refresh` 写入
+  httpOnly Cookie `gaf_refresh`（`Secure` 随 `request.is_secure()`，`SameSite=Lax`，
+  remember_me 时 max_age=30d 否则会话级）。浏览器前端不再把活跃 refresh 存入
+  JS 可读存储；多账户切换仍经 body 携带 sessionStorage parked 令牌（已知权衡，
+  见 `accounts/views.py` 头注释）。OAuth 重定向流程保持 legacy body 机制。
 
 ### 5.2 Agent：Agent Token（WebSocket）
 

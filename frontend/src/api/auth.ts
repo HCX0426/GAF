@@ -13,7 +13,7 @@ import type {
   UserSession,
   InitStatus,
 } from '@/types/models';
-import { setAccessToken, setRefreshToken, getRefreshToken, clearTokens, setRememberMe } from '@/utils/tokenStore';
+import { setAccessToken, clearTokens, setRememberMe, saveAccount } from '@/utils/tokenStore';
 import { API_PREFIX } from '@/config/app';
 
 /**
@@ -56,8 +56,10 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
   if (res.data.access) {
     setAccessToken(res.data.access);
   }
+  // S6 延伸: 活跃 refresh token 不再写入 JS 可读存储, 改由后端写入 httpOnly Cookie;
+  // 多账户切换用的 parked 令牌仍存 sessionStorage (gaf_saved_accounts)。
   if (res.data.refresh) {
-    setRefreshToken(res.data.refresh);
+    saveAccount(data.username, res.data.refresh);
   }
 
   return res.data;
@@ -78,8 +80,8 @@ export async function login(data: LoginRequest): Promise<LoginResponse> {
  *
  * The returned RefreshTokenResponse shape is preserved for caller compatibility.
  */
-export async function refreshToken(): Promise<RefreshTokenResponse> {
-  const newAccessToken = await performTokenRefresh();
+export async function refreshToken(refreshTokenOverride?: string): Promise<RefreshTokenResponse> {
+  const newAccessToken = await performTokenRefresh(refreshTokenOverride);
   // performTokenRefresh already set access + refresh tokens via tokenStore
   // Return response shape for callers that read res.access
   return { access: newAccessToken } as RefreshTokenResponse;
@@ -87,12 +89,12 @@ export async function refreshToken(): Promise<RefreshTokenResponse> {
 
 /** user logout ( add current Refresh Token to blacklist ) */
 export async function logout(): Promise<void> {
-  const currentRefreshToken = getRefreshToken();
-  // C2 fix: clear tokens in finally so network/401 errors don't leave them in localStorage.
+  // S6 延伸: refresh token 可能在 httpOnly Cookie (浏览器主流程) 或 sessionStorage
+  // (OAuth legacy) 中。登出时 body 留空, 由后端从 Cookie 读取并拉黑; OAuth 流程仍会带 body。
   try {
-    if (currentRefreshToken) {
-      await client.post('/accounts/auth/logout/', { refresh: currentRefreshToken });
-    }
+    await client.post('/accounts/auth/logout/', {});
+  } catch {
+    // 忽略登出接口错误, 仍清理本地令牌
   } finally {
     clearTokens();
   }
@@ -114,8 +116,9 @@ export async function register(data: {
   if (res.data.access) {
     setAccessToken(res.data.access);
   }
+  // S6 延伸: 活跃 refresh token 写入 httpOnly Cookie; parked 令牌存 sessionStorage 供切换。
   if (res.data.refresh) {
-    setRefreshToken(res.data.refresh);
+    saveAccount(data.username, res.data.refresh);
   }
   return res.data;
 }
@@ -154,8 +157,10 @@ export async function login2FA(data: Login2FARequest): Promise<LoginResponse> {
   if (res.data.access) {
     setAccessToken(res.data.access);
   }
-  if (res.data.refresh) {
-    setRefreshToken(res.data.refresh);
+  // S6 延伸: 活跃 refresh token 不再写入 JS 可读存储, 改由后端写入 httpOnly Cookie;
+  // 多账户切换用的 parked 令牌仍存 sessionStorage (gaf_saved_accounts)。
+  if (res.data.refresh && res.data.user?.username) {
+    saveAccount(res.data.user.username, res.data.refresh);
   }
 
   return res.data;

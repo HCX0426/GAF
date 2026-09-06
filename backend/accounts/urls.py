@@ -1,6 +1,5 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import TokenBlacklistView
 
 from accounts.oauth_views import (
     GitHubOAuthCallbackView,
@@ -14,6 +13,7 @@ from accounts.views import (
     ChangePasswordView,
     CheckAdminView,
     CreateAdminView,
+    CustomTokenBlacklistView,
     CustomTokenObtainPairView,
     CustomTokenRefreshView,
     DeviceScanView,
@@ -52,7 +52,7 @@ urlpatterns = [
     # Auth: login/refresh/logout unified under /api/v2/accounts/auth/
     path('auth/login/', CustomTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('auth/refresh/', CustomTokenRefreshView.as_view(), name='token_refresh'),
-    path('auth/logout/', TokenBlacklistView.as_view(), name='token_blacklist'),
+    path('auth/logout/', CustomTokenBlacklistView.as_view(), name='token_blacklist'),
     path('users/me/', MeView.as_view(), name='user-me'),
     path('', include(router.urls)),
     path('auth/change-password/', ChangePasswordView.as_view(), name='change-password'),

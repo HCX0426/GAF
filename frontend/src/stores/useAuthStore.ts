@@ -16,12 +16,10 @@ import {
 import { fetchCurrentUser } from '@/api/misc';
 import {
   setAccessToken,
-  getRefreshToken,
-  setRefreshToken,
+  getAccessToken,
   clearTokens,
   setRememberMe,
   setSavedUsername,
-  saveAccount as saveAccountToStore,
   getSavedAccounts,
   removeAccount as removeAccountFromStore,
 } from '@/utils/tokenStore';
@@ -116,11 +114,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
         return;
       }
-      /** Auto-save account credentials on successful login */
-      const rt = getRefreshToken();
-      if (rt) {
-        saveAccountToStore(username, rt);
-      }
+      // S6 延伸: login() 已将 parked 令牌写入 sessionStorage (gaf_saved_accounts),
+      // 活跃 refresh token 由后端写入 httpOnly Cookie —— 此处不再读 JS 可读存储。
       if (res.access) {
         setAccessToken(res.access);
       }
@@ -165,8 +160,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   /** page load when silent recovery auth: use Refresh Token exchange for new Access Token */
   initAuth: async () => {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) {
+    // S6 延伸: 活跃 refresh token 已迁移至 httpOnly Cookie, JS 不再持有可读副本。
+    // 仅当存在 Access Token (内存/sessionStorage) 时才尝试静默刷新, 避免未登录时
+    // 每次页面加载都打一次必然 401 的刷新接口。
+    if (!getAccessToken()) {
+      set({ isRefreshing: false });
       return;
     }
 
@@ -268,11 +266,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       setRememberMe(rememberMe);
       if (rememberMe && res.user?.username) {
         setSavedUsername(res.user.username);
-        const rt = getRefreshToken();
-        if (rt) {
-          saveAccountToStore(res.user.username, rt);
-        }
       }
+      // S6 延伸: login2FA() 已将 parked 令牌写入 sessionStorage, 活跃令牌在 httpOnly Cookie。
       set({
         user: res.user,
         isAuthenticated: true,
@@ -312,10 +307,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       loading: true,
     });
     clearTokens();
-    /** Set target refresh token and re-initialize */
-    setRefreshToken(target.refreshToken);
+    /** S6 延伸: 直接把目标账户的 parked refresh token 经 body 提交给刷新接口
+        (不落入 JS 可读的活跃令牌位); 切换成功后后端会把新活跃账户的 refresh
+        写回 httpOnly Cookie。 */
     try {
-      const res = await apiRefreshToken();
+      const res = await apiRefreshToken(target.refreshToken);
       if (res.access) {
         setAccessToken(res.access);
       }

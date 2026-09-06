@@ -247,3 +247,114 @@ class TestTokenBlacklist(TestCase):
             format='json',
         )
         self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class TestRefreshCookie(TestCase):
+    """S6 延伸 (2026-09-06): httpOnly Refresh Cookie 机制测试。
+
+    覆盖:
+    - 登录成功写入 gaf_refresh httpOnly Cookie (XSS 防护: JS 不可读)
+    - 空 body + Cookie 可刷新, 且旋转后的新令牌写回 Cookie
+    - body 显式携带 refresh 时优先于 Cookie (多账户切换依赖此行为)
+    - Cookie 内容无效时刷新 401
+    - 登出清除 Cookie
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='cookieuser',
+            password='testpass123',
+            role=User.Role.OPERATOR,
+        )
+
+    def _login(self):
+        return self.client.post(
+            '/api/v2/accounts/auth/login/',
+            {
+                'username': 'cookieuser',
+                'password': 'testpass123',
+                'remember_me': False,
+            },
+            format='json',
+        )
+
+    def test_login_sets_httponly_cookie(self):
+        """用例C1: 登录成功写入 gaf_refresh Cookie 且为 httponly + path=/"""
+        response = self._login()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('gaf_refresh', response.cookies)
+        cookie = response.cookies['gaf_refresh']
+        self.assertTrue(cookie.value)
+        self.assertTrue(cookie['httponly'])
+        self.assertEqual(cookie['path'], '/')
+
+    def test_refresh_via_cookie(self):
+        """用例C2: 空 body + Cookie 刷新成功, 旋转后的令牌写回 Cookie"""
+        self._login()
+        self.assertIn('gaf_refresh', self.client.cookies)
+
+        response = self.client.post(
+            '/api/v2/accounts/auth/refresh/',
+            {},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('access', _unwrap(response))
+        self.assertIn('gaf_refresh', response.cookies)
+        self.assertTrue(response.cookies['gaf_refresh'].value)
+
+    def test_body_takes_precedence_over_cookie(self):
+        """用例C3: body 显式携带 refresh 时优先于 Cookie (多账户切换用)"""
+        self._login()
+        standalone = RefreshToken.for_user(self.user)
+
+        response = self.client.post(
+            '/api/v2/accounts/auth/refresh/',
+            {'refresh': str(standalone)},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('access', _unwrap(response))
+
+    def test_invalid_cookie_fails_refresh(self):
+        """用例C4: Cookie 内容无效时刷新返回 401"""
+        self.client.cookies['gaf_refresh'] = 'not-a-valid-token'
+        response = self.client.post(
+            '/api/v2/accounts/auth/refresh/',
+            {},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_logout_clears_cookie(self):
+        """用例C5: 空 body 登出 (Cookie 携带令牌) 成功并清除 Cookie"""
+        self._login()
+
+        response = self.client.post(
+            '/api/v2/accounts/auth/logout/',
+            {},
+            format='json',
+        )
+        self.assertIn(response.status_code, (status.HTTP_200_OK, status.HTTP_205_RESET_CONTENT))
+        self.assertIn('gaf_refresh', response.cookies)
+        self.assertEqual(response.cookies['gaf_refresh'].value, '')
+
+    def test_logout_via_cookie_blacklists_token(self):
+        """用例C6: 空 body 登出后, Cookie 中的令牌已入黑名单不可再刷新"""
+        self._login()
+        cookie_token = self.client.cookies['gaf_refresh'].value
+
+        logout_response = self.client.post(
+            '/api/v2/accounts/auth/logout/',
+            {},
+            format='json',
+        )
+        self.assertIn(logout_response.status_code, (status.HTTP_200_OK, status.HTTP_205_RESET_CONTENT))
+
+        refresh_response = self.client.post(
+            '/api/v2/accounts/auth/refresh/',
+            {'refresh': cookie_token},
+            format='json',
+        )
+        self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)

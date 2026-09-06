@@ -12,7 +12,6 @@ import {
   getAccessToken,
   setAccessToken,
   getRefreshToken,
-  setRefreshToken,
   clearTokens,
   isTokenExpiringSoon,
 } from '@/utils/tokenStore';
@@ -90,13 +89,13 @@ function processRefreshQueue(error: unknown | null, token: string | null = null)
  */
 let refreshPromise: Promise<string> | null = null;
 
-export async function performTokenRefresh(): Promise<string> {
+export async function performTokenRefresh(refreshTokenOverride?: string): Promise<string> {
   // If a refresh is already in flight, wait for it (mutex)
   if (refreshPromise) {
     return refreshPromise;
   }
 
-  refreshPromise = doPerformTokenRefresh();
+  refreshPromise = doPerformTokenRefresh(refreshTokenOverride);
   try {
     return await refreshPromise;
   } finally {
@@ -104,26 +103,25 @@ export async function performTokenRefresh(): Promise<string> {
   }
 }
 
-async function doPerformTokenRefresh(): Promise<string> {
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    throw new Error('No refresh token available');
-  }
+async function doPerformTokenRefresh(refreshTokenOverride?: string): Promise<string> {
+  // S6 延伸 (httpOnly Cookie): 活跃账户的 refresh token 由后端写入 httpOnly Cookie,
+  // 前端不再持久化到 JS 可读存储。优先级:
+  //   1. 切换账户传入的 override (来自 sessionStorage parked 列表, 经 body 提交)
+  //   2. sessionStorage refresh_token (OAuth legacy 流程仍走 body)
+  //   3. 都没有 → 空 body, 后端从 httpOnly Cookie 读取
+  const refreshToken = refreshTokenOverride ?? getRefreshToken() ?? undefined;
+  const body = refreshToken ? { refresh: refreshToken } : {};
 
   const response = await axios.post(
     `${API_PREFIX}/accounts/auth/refresh/`,
-    { refresh: refreshToken },
+    body,
     { headers: { 'Content-Type': 'application/json' } },
   );
 
   const newAccessToken: string = response.data.access;
-  const newRefreshToken: string | undefined = response.data.refresh;
-
   setAccessToken(newAccessToken);
-  if (newRefreshToken) {
-    setRefreshToken(newRefreshToken);
-  }
-
+  // 旋转后的 refresh token 由后端写回 httpOnly Cookie, 前端不再 setRefreshToken
+  // (避免把活跃令牌暴露给 JS 读取 —— 这是本改动想要达到的 XSS 防护目标)。
   return newAccessToken;
 }
 
@@ -287,50 +285,42 @@ client.interceptors.response.use(
     // refresh endpoint itself — its 401 means the refresh token is invalid,
     // not that we should try refreshing again).
     if (error.response?.status === 401 && !originalRequest._retry && !originalRequest._skipAuthRefresh) {
-      const refreshToken = getRefreshToken();
+      // S6 延伸: 活跃 refresh token 可能在 httpOnly Cookie 中 (JS 不可读),
+      // 因此不能以 getRefreshToken() 为前提 —— 直接尝试刷新 (doPerformTokenRefresh
+      // 会兜底发空 body 让后端读 Cookie), 刷新失败才走登出。
+      if (!isRefreshing) {
+        isRefreshing = true;
+        originalRequest._retry = true;
 
-      if (refreshToken) {
-        if (!isRefreshing) {
-          isRefreshing = true;
-          originalRequest._retry = true;
-
-          try {
-            const newToken = await performTokenRefresh();
-            processRefreshQueue(null, newToken);
-            originalRequest.headers.Authorization = `Bearer ${newToken}`;
-            return client(originalRequest);
-          } catch (refreshError) {
-            // P0-2: classify error — only clear+redirect on auth error (401)
-            handleRefreshFailure(refreshError, 'response interceptor 401 retry');
-            if (isAuthError(refreshError)) {
-              return new Promise(() => {});
-            }
-            return Promise.reject(refreshError);
-          } finally {
-            isRefreshing = false;
+        try {
+          const newToken = await performTokenRefresh();
+          processRefreshQueue(null, newToken);
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          return client(originalRequest);
+        } catch (refreshError) {
+          // P0-2: classify error — only clear+redirect on auth error (401)
+          handleRefreshFailure(refreshError, 'response interceptor 401 retry');
+          if (isAuthError(refreshError)) {
+            return new Promise(() => {});
           }
-        } else {
-          return new Promise((resolve, reject) => {
-            refreshQueue.push({
-              resolve: (token: string) => {
-                originalRequest.headers.Authorization = `Bearer ${token}`;
-                resolve(client(originalRequest));
-              },
-              reject: (err: unknown) => {
-                console.warn('[axios] Concurrent request rejected during token refresh:', extractErrorDetail(err));
-                reject(err);
-              },
-            });
-          });
+          return Promise.reject(refreshError);
+        } finally {
+          isRefreshing = false;
         }
+      } else {
+        return new Promise((resolve, reject) => {
+          refreshQueue.push({
+            resolve: (token: string) => {
+              originalRequest.headers.Authorization = `Bearer ${token}`;
+              resolve(client(originalRequest));
+            },
+            reject: (err: unknown) => {
+              console.warn('[axios] Concurrent request rejected during token refresh:', extractErrorDetail(err));
+              reject(err);
+            },
+          });
+        });
       }
-
-      clearTokens();
-      processRefreshQueue(new Error('Authentication failed'), null);
-      // M16+M17: already using replace (consistent with useAuthStore.ts).
-      window.location.replace('/login');
-      // M18: never-resolving promise suppresses UI error flicker during redirect.
-      return new Promise(() => {});
     }
 
     return Promise.reject(error);

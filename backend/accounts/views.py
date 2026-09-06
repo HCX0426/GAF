@@ -26,7 +26,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 from scheduler.models import GameAccountRotation
 from scheduler.serializers import GameAccountRotationSerializer
 from workers.services import (
@@ -656,7 +656,7 @@ class RegisterView(generics.CreateAPIView):
                 {'detail': '用户名已存在或数据冲突'},
                 status=status.HTTP_409_CONFLICT,
             )
-        return Response({
+        response = Response({
             'user': {
                 'id': user.id,
                 'username': user.username,
@@ -665,6 +665,9 @@ class RegisterView(generics.CreateAPIView):
             'access': str(refresh.access_token),
             'refresh': str(refresh),
         }, status=status.HTTP_201_CREATED)
+        # S6 延伸: refresh token 写入 httpOnly Cookie (XSS 防护)
+        set_refresh_cookie(request, response, str(refresh), remember_me=False)
+        return response
 
 
 class InitStatusView(generics.GenericAPIView):
@@ -752,13 +755,54 @@ class SetupView(generics.GenericAPIView):
             ip_address=get_client_ip(request),
         )
 
-        return Response({
+        response = Response({
             'access': str(refresh.access_token),
             'refresh': str(refresh),
             'user': UserSerializer(admin).data,
             'device_type': serializer.validated_data['device_type'],
             'llm_config': serializer.validated_data.get('llm_config', {}),
         }, status=status.HTTP_201_CREATED)
+        # S6 延伸: refresh token 写入 httpOnly Cookie (XSS 防护)
+        set_refresh_cookie(request, response, str(refresh), remember_me=False)
+        return response
+
+
+# ── httpOnly Refresh Cookie (安全评审 2026-09-05, S6 延伸) ─────────────────────
+# 将「活跃账户」的 refresh token 写入 httpOnly Cookie, 而非仅存于前端 JS 可读存储,
+# 以抵御 XSS 窃取 refresh token。多账户切换时目标账户令牌仍走 sessionStorage
+# (gaf_saved_accounts, 仅浏览器会话内存活) 经 body 提交 —— 这是本架构下「无缝多账户
+# 切换」与「XSS 防护」之间的权衡: 活跃会话的 refresh token 不再以 JS 可读形式存在
+# (httpOnly Cookie 不可被 JS 读取), parked 的次级账户令牌保留在 sessionStorage
+# (仅多账户用户、随浏览器会话销毁)。OAuth 重定向流程因 dev 下 Set-Cookie 无法到达
+# 前端同源域, 仍走 legacy body / sessionStorage 机制 (已知 residual)。
+REFRESH_COOKIE_NAME = "gaf_refresh"
+
+
+def _refresh_cookie_max_age(remember_me: bool) -> int | None:
+    if not remember_me:
+        return None  # 会话级 Cookie, 关闭浏览器即失效
+    return int(getattr(settings, "GAF_REMEMBER_ME_DAYS", 30)) * 24 * 3600
+
+
+def set_refresh_cookie(request, response, refresh_token: str, remember_me: bool = False) -> None:
+    """在响应上写入 httpOnly refresh Cookie。"""
+    response.set_cookie(
+        REFRESH_COOKIE_NAME,
+        refresh_token,
+        httponly=True,
+        secure=request.is_secure(),
+        samesite="Lax",
+        path="/",
+        max_age=_refresh_cookie_max_age(remember_me),
+    )
+
+
+def clear_refresh_cookie(response) -> None:
+    response.delete_cookie(REFRESH_COOKIE_NAME, path="/")
+
+
+def get_refresh_cookie(request) -> str | None:
+    return request.COOKIES.get(REFRESH_COOKIE_NAME)
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -793,12 +837,18 @@ class CustomTokenObtainPairView(TokenObtainPairView):
                     action=AuditAction.LOGIN,
                     resource_type=AuditResourceType.USER,
                     resource_id=str(user.id),
-                    details=filter_sensitive_fields({
-                        'method': 'password',
-                        'remember_me': bool(request.data.get('remember_me', False)),
-                    }),
-                    ip_address=get_client_ip(request),
-                )
+                details=filter_sensitive_fields({
+                    'method': 'password',
+                    'remember_me': bool(request.data.get('remember_me', False)),
+                }),
+                ip_address=get_client_ip(request),
+            )
+        # S6 延伸: 将 refresh token 写入 httpOnly Cookie (XSS 防护)
+        if response.status_code == status.HTTP_200_OK:
+            refresh = response.data.get("refresh")
+            if refresh:
+                remember_me = bool(request.data.get("remember_me", False))
+                set_refresh_cookie(request, response, refresh, remember_me)
         return response
 
 
@@ -807,11 +857,52 @@ class CustomTokenRefreshView(TokenRefreshView):
     自定义 Token 刷新视图，使用 CustomTokenRefreshSerializer 以支持 remember_me Token 续期。
 
     POST /api/v2/auth/refresh/
-    入参: { "refresh": "..." }
-    返回: { "access": "...", "refresh": "..." }
+    入参: { "refresh": "..." } 或 httpOnly Cookie (gaf_refresh)
+    返回: { "access": "...", "refresh": "..." } 并刷新 gaf_refresh Cookie
     """
 
     serializer_class = CustomTokenRefreshSerializer
+
+    def get_serializer(self, *args, **kwargs):
+        # S6 延伸: 若 body 未带 refresh, 退回 httpOnly Cookie (XSS 防护)
+        if "data" in kwargs and not kwargs["data"].get("refresh"):
+            cookie = get_refresh_cookie(self.request)
+            if cookie:
+                kwargs = {**kwargs, "data": {**kwargs["data"], "refresh": cookie}}
+        return super().get_serializer(*args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        # 旋转后的 refresh 写回 httpOnly Cookie
+        if response.status_code == status.HTTP_200_OK:
+            refresh = response.data.get("refresh")
+            if refresh:
+                try:
+                    from rest_framework_simplejwt.tokens import RefreshToken as _SimpleJWTRefreshToken
+                    remember_me = bool(_SimpleJWTRefreshToken(refresh).payload.get("remember_me", False))
+                except Exception:
+                    # N183: 不静默吞错 —— 解析失败按会话级 Cookie 处理并记录
+                    logger.debug("S6 Cookie: 解析旋转后 remember_me 失败, 按会话级处理")
+                    remember_me = False
+                set_refresh_cookie(request, response, refresh, remember_me)
+        return response
+
+
+class CustomTokenBlacklistView(TokenBlacklistView):
+    """登出视图: 拉黑 refresh token 并清除 httpOnly Cookie。"""
+
+    def get_serializer(self, *args, **kwargs):
+        # body 未带 refresh 时, 从 httpOnly Cookie 读取
+        if "data" in kwargs and not kwargs["data"].get("refresh"):
+            cookie = get_refresh_cookie(self.request)
+            if cookie:
+                kwargs = {**kwargs, "data": {**kwargs["data"], "refresh": cookie}}
+        return super().get_serializer(*args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        clear_refresh_cookie(response)
+        return response
 
 
 class WorkerTokenViewSet(viewsets.ViewSet):
@@ -1176,11 +1267,14 @@ class Login2FAView(generics.GenericAPIView):
             ip_address=get_client_ip(request),
         )
 
-        return Response({
+        response = Response({
             'access': str(access_token),
             'refresh': str(refresh),
             'user': UserSerializer(user).data,
         }, status=status.HTTP_200_OK)
+        # S6 延伸: refresh token 写入 httpOnly Cookie (XSS 防护)
+        set_refresh_cookie(request, response, str(refresh), remember_me)
+        return response
 
     @staticmethod
     def _create_user_session(request, user, refresh_jti, remember_me):
