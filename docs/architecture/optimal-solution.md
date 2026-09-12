@@ -7,7 +7,7 @@ applies_to_code_paths:
 key_decisions:
   - 四、混合择优策略
   - 五、关键设计决策
-last_updated: 2026-07-12
+last_updated: 2026-09-12
 ---
 
 # GAF 最优方案选择 — 四方对比与实施路线

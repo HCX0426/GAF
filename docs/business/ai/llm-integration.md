@@ -5,7 +5,7 @@ key_decisions:
   - 上下文收集策略
   - 降级策略
   - Phase 4.3-4.7 实现完成：6 个 builtin Skill YAML + dual-schema loader + LLMRouter 4 级降级链 + ContextCollector + TokenUsageTracker + Agent LLM 客户端
-last_updated: 2026-07-04
+last_updated: 2026-09-12
 ---
 
 # GAF LLM 集成设计

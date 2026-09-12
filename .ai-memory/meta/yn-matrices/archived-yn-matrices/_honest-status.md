@@ -1,7 +1,8 @@
 ---
 summary: 文档状态标记/审计 Y/N 矩阵 — 3步验证/审计3棵代码树/Roadmap双向验证
 applies_to: [doc-status, audit, roadmap-verification, reflection]
-last_updated: 2026-07-11
+# 已归档 (Wave 2 精简 2026-07-26): 静态 Y/N 矩阵, 非注入文件; 2026-09-12 复核内容未变
+last_updated: 2026-09-12
 source: Split from yn-matrices.md (Phase 4 Task 4.2)
 ---
 
