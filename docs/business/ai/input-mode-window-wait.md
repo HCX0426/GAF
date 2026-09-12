@@ -1,7 +1,7 @@
 ---
 summary: 输入模式测试 + 窗口后台等待功能设计 — BD2 get_mailbox 点击不生效问题修复方案
 applies_to: [agent, design]
-last_updated: 2026-07-12
+last_updated: 2026-09-12
 ---
 
 # Input Mode Testing & Window-Background-Wait Feature Design

@@ -4,7 +4,7 @@ applies_to: ['backend', 'design']
 key_decisions:
   - 概述
   - Phase 1 监控启用：MonitorManager.start() + 规则热更新通道 + monitor 节点接入 PopupHandler
-last_updated: 2026-07-05
+last_updated: 2026-09-12
 ---
 
 # GAF 监控系统设计

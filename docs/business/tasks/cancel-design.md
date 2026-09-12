@@ -4,7 +4,7 @@ applies_to: ['backend', 'design']
 key_decisions:
   - 概述
   - Phase 6.1-6.4 实现完成：SafePointChecker + CleanupManager + MonitorManager.force_stop_all + force-terminate 端点
-last_updated: 2026-07-05
+last_updated: 2026-09-12
 ---
 
 # GAF 任务取消与清理设计

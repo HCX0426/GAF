@@ -5,7 +5,7 @@ key_decisions:
   - 截图降级链策略
   - SSIM 策略检测
   - 现实状态：截图栈已实现，优化层 helpers 已实现（集成待 P3）
-last_updated: 2026-07-04
+last_updated: 2026-09-12
 ---
 
 # GAF 截图优化设计

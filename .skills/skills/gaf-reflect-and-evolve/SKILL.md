@@ -4,7 +4,7 @@ description: |
   反思 + 演化 skill。AI 接到 bug_fix / refactor 任务时加载。
   commit 后必跑反思。决策树见 gaf-orchestrator（v9 单一权威源）。
 version: 9.0
-updated: 2026-08-22
+updated: 2026-09-12
 load_when:
   - task_type == bug_fix
   - task_type == refactor

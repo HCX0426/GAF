@@ -1,6 +1,6 @@
 # GAF 项目开发规则
 
-> **瘦身版 (TD-369)**: 只保留"宪法"级硬约束 + 索引指针；背景/根因外迁 lessons/failure-modes.md/yn-matrices。禁止写回背景。
+> **口径 (TD-369)**: 只保留宪法级硬约束+索引指针；背景外迁 lessons/failure-modes.md/yn-matrices，禁止写回背景。
 > **注入预算**: 本文件 ≤ 14KB + env-hardrules.md ≤ 4KB，超限由 governance hook 阻塞。
 
 ## AI 元规则文件导航
@@ -13,7 +13,7 @@
 | **中修改** (加 API/组件/修 bug) | 读相关章节 | lessons/README + summaries 按需 | 读对应 1 份 | 跑 3 维 (1/2/7) | 5 项反思 | 加集成 (<120s) | L2 按需 + L3 按需 | commit 时测 |
 | **大修改** (跨模块/架构/新功能) | 完整阅读 | lessons/README + summaries | 读对应规范 | 跑 7 维 + 架构盘点 | 全套 + L1 分发 | 全套 `-n 8` (<600s) | L1 + L2 硬加载 + L3 按需 | commit 时测 |
 
-> **规模分级单一权威源**: §0 上表唯一权威源（§4.6 反思/§4.9 测试/N177/N179 行数判定均引用来），禁止别处重定义阈值（行数 50/500、文件数 1-3/4-10/>10）。
+> **规模分级单一权威源**: §0 上表唯一权威源（§4.6/§4.9/N177/N179 判定均引用），禁止别处重定义阈值。
 
 **小修改快速路径**: 决策树 step_1 → 改码 + `git add`+`git commit`+`git log --oneline -1` → 完成（跳过加载/评估/反思）。
 **三份核心文档**: docs/architecture/ 下 optimal-solution（为什么）/ features-overview（做什么）/ overview（怎么做）。
@@ -159,5 +159,5 @@
 - 命令/脚本/性能测量完整细节见 handbook Part 2（命令使用 N111/N153/N160 + 脚本性能测量 N171 段）
 
 ## 6. 教训分发机制（指针）
-> 权威源 = handbook Part 1（加载机制 + 分级分发表 + promote 闭环 + N## 归档流程）。查 N## → failure-modes.md；查 Y/N → yn-matrices；新 L1 按 handbook 分发。
+> 权威源 = handbook Part 1（加载/分级分发/promote 闭环/N## 归档）。查 N## → failure-modes.md；查 Y/N → yn-matrices；新 L1 按 handbook 分发。
 - spec-context 承载体（B2 大修改）: 必写 `docs/archive/spec-context/<spec-name>-context.md`（用户决策/N151 评估/N167 评分/关键决策/用时），pre-commit 强制；豁免小修改/纯文档/hotfix

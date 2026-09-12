@@ -4,7 +4,7 @@ description: |
   任务执行 skill。AI 接到 new_feature / refactor 任务时加载。
   决策树见 gaf-orchestrator（v9 单一权威源）。
 version: 9.0
-updated: 2026-08-21
+updated: 2026-09-12
 load_when:
   - task_type == new_feature
   - task_type == refactor

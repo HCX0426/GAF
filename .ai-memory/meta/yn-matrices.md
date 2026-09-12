@@ -12,8 +12,8 @@ related_files:
   - .ai-memory/meta/yn-matrices/  # topic 分片
 created_by: AI (N132 文档治理)
 generated: 2026-06-22
-auto_updated: 2026-09-05
-last_manual_edit: 2026-07-26
+auto_updated: 2026-09-12
+last_manual_edit: 2026-09-12
 ---
 
 # Y/N Matrices — 反思清单检查矩阵（N132 集中化）
@@ -39,7 +39,7 @@ last_manual_edit: 2026-07-26
 | ai-autonomy | [§2](archived-yn-matrices/_ai-autonomy.md) | N109, N111, N113/N115/N127 (合并), N151, N172 | AI 决策/推进自决 (2026-07-18 N113/N115/N127 三矩阵合并为单一矩阵); N155 黑屏家族 Y/N 矩阵已迁 §12 misc platform-env; N167 七维度评估已归 §11 refactor-dimensions; N172 主动用 subagent + 真沉淀 (2026-07-18) |
 | honest-status | [§3](archived-yn-matrices/_honest-status.md) | N126 (cross-ref), N128, N129, N130, N157 | 文档状态标记/审计/虚构实现 |
 | cross-layer-sync | [§4](archived-yn-matrices/_cross-layer-sync.md) | N106, N112, N152, N220 | 路径漂移/前后端字段同步 + DRF 分页契约 + 批量重命名归一化 (N220) |
-| misc (concurrency + browser-automation + control-message-routing + platform-env + agent-platform + agent-protocol + api-design) | [§5+§8+§10+§12](archived-yn-matrices/_misc.md) | N116, N146, N131, N148, N154, N155, N211, N213, N216 | 并发状态管理 + native 句柄热循环单例 + Playwright/browser-use + 双向控制消息路由 + 平台环境 (黑屏家族 N154 代码层 + N155 行为层, 迁入) + 窗口设备动态绑定 (N211) + DRF 装饰器顺序 (N213) + 僵尸连接仲裁 (N216) |
+| misc (concurrency + browser-automation + control-message-routing + platform-env + agent-platform + agent-protocol + api-design) | [§5+§8+§10+§12](archived-yn-matrices/_misc.md) | N116, N146, N131, N148, N154, N155, N211, N213, N216, N221 | 并发状态管理 + native 句柄热循环单例 + Playwright/browser-use + 双向控制消息路由 + 平台环境 (黑屏家族 N154 代码层 + N155 行为层, 迁入) + 窗口设备动态绑定 (N211) + DRF 装饰器顺序 (N213) + 僵尸连接仲裁 (N216) + daemon 健康 busy≠不健康判定 (N221) |
 | testing | [§6](_testing.md) | N118, N119, N142, N143, N147, N156, N196, N209/N210, N212, N214 | 测试套件环境依赖 + 复制粘贴/认证图片 + Playwright 前置读代码 + 实机测试四步流程 + E2E 前置构造/服务重启 (N209/N210) + E2E 脚本坑/环境造数 (N212/N214) |
 | i18n | 已合并到 [§2](archived-yn-matrices/_ai-autonomy.md) §N127 i18n 子段 | N127 (部分) | i18n 接入 (Phase 4 A14 合并孤儿文件) |
 | hook-failure (§7) | 已拆分: N150 → [_workflow-commit_](_workflow-commit.md) §7 / N91 → [_workflow-reflection_](archived-yn-matrices/_workflow-reflection.md) §8 | N91, N150 | pre-commit hook 失败 (spec-17 合并孤儿文件; 2026-07-26 _workflow.md 拆分后 N91 迁至 reflection) |

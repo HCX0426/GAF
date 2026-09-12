@@ -1,12 +1,12 @@
 ---
 summary: zxcvbn 替换评估 (Phase 4.5) — 评估前端密码强度库 zxcvbn 替换方案, 仅评估未改代码
 applies_to: [frontend, security, analysis]
-last_updated: 2026-07-12
+last_updated: 2026-09-12
 ---
 
 # zxcvbn Replacement Evaluation (Phase 4.5)
 
-> Status: Evaluation only. No code changes made. Recommendation below.
+> Status: Evaluation only — **Recommendation EXECUTED** (2026-09-12 巡检验证): `frontend/src/utils/passwordStrength.ts` 已迁移至 `@zxcvbn-ts/core`（`ZxcvbnFactory().check()`），本评估建议已落地，代码不再使用 `zxcvbn@4.4.2`。
 
 ## 1. Current Usage Summary
 

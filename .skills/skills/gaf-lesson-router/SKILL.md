@@ -2,7 +2,7 @@
 name: "gaf-lesson-router"
 description: "Routes AI to the right lessons and collects new lessons at task end. Invoke when gaf-orchestrator needs lesson loading or end-of-task reflection."
 version: 9.1
-updated: 2026-08-21
+updated: 2026-09-12
 ---
 
 # gaf-lesson-router — AI 教训路由与收集

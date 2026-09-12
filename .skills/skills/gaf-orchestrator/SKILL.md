@@ -5,7 +5,7 @@ description: |
   决策树根节点判定 task_type，再加载对应 skill + KB。
   v9.0 强化：L1 启动硬加载 + L2 路由硬加载 + L3 按需加载 + 决策树单一权威源。
   对话起始强制判定（2026-08-27 用户决策）：每次对话先加载本 skill 判定 task_type。
-updated: 2026-08-28
+updated: 2026-09-12
 ---
 
 # gaf-orchestrator — GAF AI 唯一入口

@@ -4,7 +4,7 @@ description: |
   Knowledge base 索引 + 场景路由。AI 任务中需要查 KB 时加载。
   决策树见 gaf-orchestrator（v9 单一权威源）。
 version: 9.0
-updated: 2026-08-21
+updated: 2026-09-12
 load_when:
   - task_type == documentation
   - task_type == bug_fix AND need to search lessons/
