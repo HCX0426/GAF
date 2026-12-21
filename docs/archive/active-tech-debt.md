@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-09-05 (TD-426/427 登记: Agent-worker 命名归一化 + 空占位任务清理)"
+last_updated: "2026-12-22 (TD-428 登记: weekly-report 用例 UTC 日界统计为 0)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-09-05 (TD-426/427 登记: Agent-worker 命名归一化 + 空
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 3 项待修 (TD-424 2026-09-01, TD-426/427 2026-09-05)
+> **状态**: 🔧 4 项待修 (TD-424 2026-09-01, TD-426/427 2026-09-05, TD-428 2026-12-22)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -75,6 +75,21 @@ last_updated: "2026-09-05 (TD-426/427 登记: Agent-worker 命名归一化 + 空
 - **修复方案**: 开命名归一化 spec（仿 naming-c-* 5 层 sweep）：① 线协议帧类型 `agent.*`→`worker.*`（含 backend protocol consumers 与 worker client 双向）② 日志前缀 `[AGENT]`→`[WORKER]` ③ `worker/src/client/connection.py` 内部 Agent 概念 → Worker ④ 文档/规范同步
 - **验证标准**: 全仓 grep 协议帧 `"agent\."` 与 `[AGENT]` 归零（兼容层除外）；前后端 + agent e2e 全绿
 - **何时修**: 下一命名归一化 spec（低优先，不影响功能执行）
+
+---
+
+## TD-428: weekly-report 用例在 UTC 日界附近统计为 0（既有时钟依赖，非本次改动引入） (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P2
+- **登记时间**: 2026-12-22
+- **来源**: 落地 2026-12-21 架构评审（P0-2/3/4/5/6、P1-4、P2-6）后跑后端全量时出现，两条用例不在评审基线里
+- **症状**: `backend/tasks/tests/test_analytics_views.py::test_weekly_report_includes_recovery_metrics` 与 `::test_weekly_report_scoped_to_non_admin` 断言 `total_executions`/`recovery_triggered_count` 为 0（期望 2/3），单独跑同样失败；其余用例与评审基线一致（另 2 个 `resource_pack` 失败为基线已知）
+- **根因**: `executions/views.py::weekly_report_view` 用 `timezone.now().date()`（UTC）算本周窗口，再用 `created_at__date`（按 `TIME_ZONE=Asia/Shanghai` 转换）过滤。北京时间 00:00–08:00 之间两者落在不同日期，测试刚创建的记录被排出窗口；已用探针验证：同样的数据把 now 推到 UTC 12-22 后即统计到 3 条
+- **影响**: 每天北京时间 0–8 点跑的 CI/本地全量会出现 2 条假失败
+- **修复方案**: 窗口日期改用 `timezone.localdate()`，`daily_breakdown` 的日期比较也走同一口径（`created_at__date` 本身已按本地时区）
+- **验证标准**: `pytest backend/tasks/tests/test_analytics_views.py -q` 在 UTC 16:00–24:00 时段全绿
+- **何时修**: 下一次动 analytics 视图时一并改（1 行 + 1 条回归用例）
 
 ---
 

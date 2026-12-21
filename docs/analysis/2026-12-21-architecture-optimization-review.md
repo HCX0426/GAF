@@ -2,6 +2,12 @@
 summary: GAF 全栈架构优化评审报告（后端 / Worker / 前端 / 部署 / 测试速度），按 P0/P1/P2 排序，逐项给出 改动 / 目的 / 影响 / 风险 / 验证 / 回滚
 applies_to: ['architecture', 'backend', 'worker', 'frontend', 'deploy', 'testing']
 status: 'draft | 创建: 2026-12-21 | 评审范围: 只读审计，未改任何代码'
+implemented: >
+  2026-12-22 落地进度（对应 commit 见每条条目末尾）：
+  P0-2 / P0-3 / P0-4 / P0-5 / P0-6 / P1-4（第 1–4 条）/ P2-6（第 1–3 条）已实施；
+  P1-4 第 3、5 条（worker/pyproject.toml、修本机 opencv 混装）与 P1-1 / P1-2 / P1-3 / P1-5 / P1-6 / P1-7、
+  P2-1 ~ P2-5 尚未开始。P0-1′ 未采纳为默认 addopts：`--no-migrations` 实测 8 个失败（5 个默认用户 + 2 个
+  resource_pack + 1 个 analytics），比撰写时的 7 个多 1 个（TD-428）。
 verified_baseline: >
   数据来源分三类，正文中逐条标注：
   ①【实测】本机直接运行的命令与输出（CPython 3.12.13 / Django 5.2.20 / pytest 8.4.2 / Node v26.15.1 / npm 11.21.3）；
