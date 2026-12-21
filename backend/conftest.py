@@ -19,6 +19,11 @@ from tasks.factories import TaskExecutionFactory, TaskFactory
 def pytest_configure():
     """Configure Django settings before pytest collects tests."""
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.test")
+    # GafAiConfig.ready() would otherwise load the fastembed ONNX model on a
+    # thread in every xdist worker (~2s each, plus GIL contention). Must be
+    # set before django.setup(); gaf_ai RAG tests still get the retriever
+    # lazily.
+    os.environ.setdefault("GAF_DISABLE_RAG_WARMUP", "1")
     settings.DEBUG = False
 
     import django

@@ -64,7 +64,33 @@ if (!globalWithPolyfills.MeasureRow) {
   globalWithPolyfills.MeasureRow = () => null;
 }
 
-// Set default locale for Chinese text assertions in jsdom
+// Set default locale for Chinese text assertions in jsdom.
+// Node >= 26 defines a `localStorage` getter on globalThis that returns
+// undefined (the Web Storage API is only enabled with a backing file), and
+// vitest's jsdom environment does not overwrite an already-present global —
+// so `localStorage` here can be undefined. Install a memory stub first.
+if (!globalThis.localStorage) {
+  const store = new Map<string, string>();
+  const memoryStorage: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+    key: (index: number) => Array.from(store.keys())[index] ?? null,
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      store.set(key, String(value));
+    },
+  };
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: memoryStorage,
+    configurable: true,
+    writable: true,
+  });
+}
 if (!localStorage.getItem('gaf_locale')) {
   localStorage.setItem('gaf_locale', 'zh-CN');
 }

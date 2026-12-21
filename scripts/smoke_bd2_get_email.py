@@ -2,7 +2,10 @@
 the live game window.
 
 Usage (from GAF root):
-    conda run -n gaf python scripts/test_get_email_real.py
+    conda run -n gaf python scripts/smoke_bd2_get_email.py
+
+Not a pytest test (manual smoke run only; the name deliberately does not
+start with ``test_`` so a bare ``pytest`` at the repo root won't collect it).
 
 Verifies:
 1. DeviceCenter.auto_discover() finds the BD2 game window
@@ -36,7 +39,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
-logger = logging.getLogger("test_get_email_real")
+logger = logging.getLogger("smoke_bd2_get_email")
 
 
 PIPELINE_PATH = GAF_ROOT / "resources" / "BrownDust-II" / "tasks" / "get_email.json"

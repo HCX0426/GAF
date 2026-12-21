@@ -35,6 +35,7 @@ from . import (  # noqa: F401  # noqa: F401  # noqa: F401  # noqa: F401  # noqa:
     nn_recognition,
     notify,  # noqa: F401
     ocr,
+    python_call,  # interface-recovery-design.md §13: 自定义 Python 函数调用节点
     random_delay,
     roi_resolver,
     sort_select,

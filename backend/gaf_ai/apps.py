@@ -1,4 +1,5 @@
 import logging
+import os
 import threading
 
 from django.apps import AppConfig
@@ -32,7 +33,15 @@ class GafAiConfig(AppConfig):
         later call hit the cached singleton. The shared lock in
         ``gaf_ai.rag.get_rag_retriever`` serializes an in-flight warmup with
         any early caller.
+
+        Skipped when ``GAF_DISABLE_RAG_WARMUP=1`` (set by backend/conftest.py
+        for pytest): every xdist worker would otherwise load its own copy of
+        the ONNX model and contend for the GIL. RAG users still get the
+        retriever lazily through ``get_rag_retriever()``.
         """
+        if os.environ.get("GAF_DISABLE_RAG_WARMUP") == "1":
+            logger.debug("RAG warmup disabled by GAF_DISABLE_RAG_WARMUP")
+            return
 
         def _warmup() -> None:
             try:

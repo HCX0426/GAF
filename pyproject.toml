@@ -149,6 +149,10 @@ python_files = ["tests.py", "test_*.py", "*_tests.py"]
 pythonpath = ["backend"]
 # Centralize cache under .cache/ (see [tool.ruff] comment for rationale).
 cache_dir = ".cache/pytest"
+# Bare `pytest` at the repo root collects these three suites. Explicit paths
+# (CI, scripts) still take precedence. worker/ has an __init__.py so its tests
+# import as worker.tests instead of colliding with backend/tests.
+testpaths = ["backend", "worker/tests", "scripts/tests"]
 
 # Test markers for layer-based test splitting (TD-345).
 # Default run: unit + integration (skip e2e tests that need external services).
