@@ -5,7 +5,6 @@ import type { InputRef } from 'antd';
 import { UserOutlined, LockOutlined, MailOutlined, GithubOutlined, GoogleOutlined } from '@ant-design/icons';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
-  register as registerApi,
   getOAuthUrl,
   requestPasswordReset,
   confirmPasswordReset,
@@ -76,7 +75,7 @@ export function LoginPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetNewPassword, setResetNewPassword] = useState('');
   const [registerEnabled, setRegisterEnabled] = useState(true);
-  const { login, login2FA, changePassword } = useAuthStore();
+  const { login, login2FA, register, changePassword } = useAuthStore();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const navigate = useNavigate();
   const passwordRef = useRef<InputRef>(null);
@@ -151,7 +150,9 @@ export function LoginPage() {
   }) => {
     setLoading(true);
     try {
-      await registerApi(values);
+      // register() also signs the user in — the endpoint returns user + tokens,
+      // so the auth store must be updated or AuthGuard sends them back to /login.
+      await register(values);
       message.success(t('login.register_success'));
       navigate('/dashboard');
     } catch (err: unknown) {

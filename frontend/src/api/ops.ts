@@ -51,11 +51,16 @@ export async function fetchSlaMetrics(): Promise<SlaMetric[]> {
 // Analytics dashboard
 // ─────────────────────────────────────────────
 
-/** Step elapsed-time ranking item */
+/**
+ * Step elapsed-time ranking item.
+ * Matches backend `step_heatmap_view` (backend/executions/views.py):
+ * `{'results': [{step_name, total, success_rate, avg_duration}]}`.
+ */
 export interface StepHeatItem {
-  step_type: string;
-  avg_duration_ms: number;
-  execution_count: number;
+  step_name: string;
+  total: number;
+  success_rate: number;
+  avg_duration: number;
 }
 
 /** Daily trend entry — matches backend /analytics/trend/ */
@@ -79,18 +84,29 @@ export interface WeeklyReport {
   recovery_success_rate: number | null;
 }
 
-/** Worker performance record item */
+/**
+ * Worker (agent) performance record item.
+ * Matches backend `agent_performance_view` (backend/executions/views.py):
+ * `{'results': [{agent_id, agent_name, device_name, total_executions,
+ * success_rate, last_seen}]}`.
+ */
 export interface WorkerPerfItem {
+  agent_id: number;
   agent_name: string;
-  execution_count: number;
+  device_name: string;
+  total_executions: number;
   success_rate: number;
-  avg_duration_ms: number;
+  last_seen: string | null;
 }
 
-/** Fetch step elapsed-time heatmap ranking */
+/**
+ * Fetch step elapsed-time heatmap ranking.
+ * Backend returns `{ results: [...] }` (not a bare array); normalize here so
+ * callers always get a flat array.
+ */
 export async function fetchStepHeatmap(): Promise<StepHeatItem[]> {
-  const res = await client.get<StepHeatItem[]>('/analytics/step-heatmap/');
-  return res.data;
+  const res = await client.get<{ results?: StepHeatItem[] }>('/analytics/step-heatmap/');
+  return res.data.results ?? [];
 }
 
 /** Fetch execution trend over time */
@@ -105,10 +121,13 @@ export async function fetchWeeklyReport(): Promise<WeeklyReport> {
   return res.data;
 }
 
-/** Fetch worker performance comparison */
+/**
+ * Fetch worker performance comparison.
+ * Backend returns `{ results: [...] }` (not a bare array); normalize here.
+ */
 export async function fetchWorkerPerformance(): Promise<WorkerPerfItem[]> {
-  const res = await client.get<WorkerPerfItem[]>('/analytics/agent-performance/');
-  return res.data;
+  const res = await client.get<{ results?: WorkerPerfItem[] }>('/analytics/agent-performance/');
+  return res.data.results ?? [];
 }
 
 // ─────────────────────────────────────────────

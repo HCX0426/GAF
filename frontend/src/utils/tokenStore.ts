@@ -4,8 +4,11 @@
  * Access Token in memory + sessionStorage backup (survives page refresh, cleared on tab close).
  * Refresh Token in sessionStorage ONLY (S6: never persisted to localStorage —
  *   survives page refresh but dies with the browser session, closing the
- *   30-day XSS-theft window that localStorage posed). "remember_me" now only
- *   controls username prefill + the checkbox default.
+ *   30-day XSS-theft window that localStorage posed).
+ * The active refresh token lives in the httpOnly Cookie `gaf_refresh`; "remember_me"
+ *   controls its lifetime server-side (30 days vs. browser session), username prefill,
+ *   the checkbox default, and whether initAuth() retries a Cookie-only refresh after
+ *   a browser restart (see useAuthStore.initAuth).
  * Multi-account credentials stored in sessionStorage (S6: same rationale —
  *   switching survives page refresh, not browser restarts).
  *
@@ -18,7 +21,7 @@
 let inMemoryAccessToken: string | null = null;
 
 const ACCESS_TOKEN_KEY = 'access_token'; // sessionStorage only
-const REFRESH_TOKEN_KEY = 'refresh_token'; // localStorage or sessionStorage based on remember_me
+const REFRESH_TOKEN_KEY = 'refresh_token'; // sessionStorage only (legacy OAuth / parked account)
 const REMEMBER_ME_KEY = 'remember_me';
 const SAVED_ACCOUNTS_KEY = 'gaf_saved_accounts';
 

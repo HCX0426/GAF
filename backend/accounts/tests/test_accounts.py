@@ -7,7 +7,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from accounts.factories import AdminUserFactory, UserFactory
-from accounts.models import User
+from accounts.models import AuditLog, User
 from accounts.permissions import RoleBasedPermission
 
 pytestmark = pytest.mark.integration
@@ -287,3 +287,56 @@ class Test2FA(TestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.totp_enabled)
         self.assertIsNone(self.user.totp_secret)
+
+
+class TestAuditLogSearch(TestCase):
+    """审计日志关键字搜索测试 — 回归 AuditLogViewSet 缺少 search_fields 时
+    ?search= 被静默忽略、前端只能把搜索词塞进 resource_type 的问题。"""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username='audit_admin',
+            password='admin123456',
+            role=User.Role.ADMIN,
+        )
+        self.client.force_authenticate(user=self.admin)
+        self.matching = AuditLog.objects.create(
+            user=self.admin,
+            action=AuditLog.Action.UPDATE,
+            resource_type='device',
+            resource_id='exec-7781',
+            ip_address='10.1.2.3',
+        )
+        self.other = AuditLog.objects.create(
+            user=self.admin,
+            action=AuditLog.Action.CREATE,
+            resource_type='script',
+            resource_id='script-42',
+            ip_address='192.168.0.9',
+        )
+
+    def _search(self, term):
+        response = self.client.get('/api/v2/accounts/audit-logs/', {'search': term})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return _unwrap(response)['results']
+
+    def test_search_matches_resource_id(self):
+        """按 resource_id 片段搜索只返回匹配记录"""
+        ids = [row['id'] for row in self._search('7781')]
+        self.assertEqual(ids, [self.matching.id])
+
+    def test_search_matches_username_and_ip(self):
+        """username / ip_address 也在可搜索字段内"""
+        self.assertEqual(len(self._search('audit_admin')), 2)
+        ids = [row['id'] for row in self._search('10.1.2.')]
+        self.assertEqual(ids, [self.matching.id])
+
+    def test_search_without_match_returns_empty(self):
+        """无匹配时返回空结果而不是全量"""
+        self.assertEqual(self._search('no-such-resource'), [])
+
+    def test_search_is_not_treated_as_exact_resource_type(self):
+        """搜索词不再被当成 resource_type 精确匹配"""
+        ids = [row['id'] for row in self._search('dev')]
+        self.assertEqual(ids, [self.matching.id])

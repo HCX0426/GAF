@@ -1,8 +1,9 @@
 /**
  * auth status management Store
  *
- * management user info,Token(Access storage inside storage,Refresh storage localStorage),
- * login / logout / change password / refresh Token etc. operation.
+ * management user info, Access Token (memory + sessionStorage), refresh token
+ * (httpOnly Cookie `gaf_refresh`; "remember me" keeps it alive for 30 days),
+ * login / logout / register / change password / refresh Token etc. operation.
  */
 import { create } from 'zustand';
 import axios from 'axios';
@@ -12,6 +13,7 @@ import {
   changePassword as apiChangePassword,
   refreshToken as apiRefreshToken,
   login2FA as apiLogin2FA,
+  register as apiRegister,
 } from '@/api/auth';
 import { fetchCurrentUser } from '@/api/misc';
 import {
@@ -19,6 +21,7 @@ import {
   getAccessToken,
   clearTokens,
   setRememberMe,
+  getRememberMe,
   setSavedUsername,
   getSavedAccounts,
   removeAccount as removeAccountFromStore,
@@ -62,6 +65,8 @@ interface AuthState {
   tempToken: string | null;
   /** User login */
   login: (username: string, password: string, rememberMe?: boolean) => Promise<void>;
+  /** Self-registration — the backend returns tokens immediately, so this also signs the user in */
+  register: (data: { username: string; email?: string; password: string; confirm_password: string }) => Promise<void>;
   /** User logout */
   logout: () => Promise<void>;
   /** Change password */
@@ -133,6 +138,33 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  /**
+   * Self-registration. The register endpoint returns a user + JWT pair (and sets
+   * the httpOnly refresh Cookie), so registration is also a sign-in: without
+   * this the store stayed unauthenticated and AuthGuard bounced the new user
+   * back to /login right after a successful registration.
+   */
+  register: async (data: { username: string; email?: string; password: string; confirm_password: string }) => {
+    set({ loading: true });
+    try {
+      const res = await apiRegister(data);
+      if (res.access) {
+        setAccessToken(res.access);
+      }
+      set({
+        user: res.user,
+        isAuthenticated: true,
+        accessToken: res.access ?? null,
+        mustChangePassword: res.must_change_password ?? false,
+        loading: false,
+      });
+    } catch (error) {
+      set({ loading: false });
+      // Re-throw so the caller can classify (network / duplicate username / validation)
+      throw error;
+    }
+  },
+
   /** user logout, clear inside storage Token and localStorage and reset status */
   logout: async () => {
     try {
@@ -161,9 +193,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   /** page load when silent recovery auth: use Refresh Token exchange for new Access Token */
   initAuth: async () => {
     // S6 延伸: 活跃 refresh token 已迁移至 httpOnly Cookie, JS 不再持有可读副本。
-    // 仅当存在 Access Token (内存/sessionStorage) 时才尝试静默刷新, 避免未登录时
-    // 每次页面加载都打一次必然 401 的刷新接口。
-    if (!getAccessToken()) {
+    // 两种情况需要静默刷新:
+    //   1. 页面刷新 —— Access Token 还在 sessionStorage, 直接换新;
+    //   2. 浏览器重启后「记住我」—— Access Token (sessionStorage) 已随标签页销毁,
+    //      但 httpOnly Cookie 仍是 30 天有效期, localStorage 的 remember_me 标记是
+    //      唯一线索; 不带 body 调刷新接口, 由后端从 Cookie 取 refresh。
+    // 两个条件都不满足时直接返回, 避免匿名访问每次都打一次必然 401 的刷新接口。
+    const hasAccessToken = !!getAccessToken();
+    const rememberMeCookieOnly = !hasAccessToken && getRememberMe();
+    if (!hasAccessToken && !rememberMeCookieOnly) {
       set({ isRefreshing: false });
       return;
     }

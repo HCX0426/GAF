@@ -1,6 +1,7 @@
 /**
  * performance analysis dashboard page
- * use antd Statistic/Table/Progress show execute stats, step elapsed when ranking, trend, week report,Worker to compare
+ * use antd Statistic/Table/Progress to show execution stats, step duration ranking,
+ * trend, weekly report and worker comparison
  */
 import { useEffect, useState } from 'react';
 import { Card, Row, Col, Statistic, Table, Progress, Spin, Tag, theme as antTheme } from 'antd';
@@ -18,46 +19,24 @@ import {
   fetchAnalyticsTrend,
   fetchWeeklyReport,
   fetchWorkerPerformance,
+  type StepHeatItem,
   type TrendItem,
+  type WeeklyReport,
+  type WorkerPerfItem,
 } from '@/api/ops';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { useTranslation } from '@/i18n';
 import PageWrapper from '@/components/Common/PageWrapper';
 
-/** step elapsed when record item */
-interface StepHeatItem {
-  step_type: string;
-  avg_duration_ms: number;
-  execution_count: number;
-}
-
-/** week report data */
-interface WeeklyReport {
-  total_executions: number;
-  success_count: number;
-  failed_count: number;
-  most_executed_task: string;
-  avg_step_duration_ms: number;
-  success_rate: number;
-  recovery_triggered_count: number;
-  avg_recovery_attempts: number;
-  recovery_success_rate: number | null;
-}
-
-/** Worker performance record item */
-interface WorkerPerfItem {
-  agent_name: string;
-  execution_count: number;
-  success_rate: number;
-  avg_duration_ms: number;
-}
+/** format an average duration (ms) for display */
+const fmtDuration = (v: number | null | undefined) => (Number.isFinite(v) ? Number(v).toFixed(1) : '-');
 
 /** performance analysis dashboard page component */
 export function AnalyticsDashboardPage() {
   const { isAuthenticated } = useAuthStore();
   const { token } = antTheme.useToken();
   const t = useTranslation();
-  const [stats, setStats] = useState({ total: 0, success_rate: 0, avg_duration: 0, running: 0, failed: 0 });
+  const [stats, setStats] = useState({ total: 0, success_rate: 0, avg_duration: 0, failed: 0 });
   const [stepData, setStepData] = useState<StepHeatItem[]>([]);
   const [trendData, setTrendData] = useState<TrendItem[]>([]);
   const [weeklyReport, setWeeklyReport] = useState<WeeklyReport | null>(null);
@@ -80,16 +59,15 @@ export function AnalyticsDashboardPage() {
         fetchWorkerPerformance(),
       ]);
 
-      if (stepRes.status === 'fulfilled') setStepData(Array.isArray(stepRes.value) ? stepRes.value : []);
-      if (trendRes.status === 'fulfilled') setTrendData(Array.isArray(trendRes.value) ? trendRes.value : []);
+      if (stepRes.status === 'fulfilled') setStepData(stepRes.value);
+      if (trendRes.status === 'fulfilled') setTrendData(trendRes.value);
       if (weeklyRes.status === 'fulfilled' && typeof weeklyRes.value === 'object' && weeklyRes.value !== null)
         setWeeklyReport(weeklyRes.value as WeeklyReport);
-      if (workerRes.status === 'fulfilled') setWorkerData(Array.isArray(workerRes.value) ? workerRes.value : []);
+      if (workerRes.status === 'fulfilled') setWorkerData(workerRes.value);
 
       // calculate summary stats — backend trend entries use execution_count +
       // success_rate; success/failed are derived (success_rate is percent).
-      const trends: TrendItem[] =
-        trendRes.status === 'fulfilled' && Array.isArray(trendRes.value) ? trendRes.value : [];
+      const trends: TrendItem[] = trendRes.status === 'fulfilled' ? trendRes.value : [];
       const total = trends.reduce(
         (s: number, t: TrendItem) => s + (Number.isFinite(t.execution_count) ? t.execution_count : 0),
         0,
@@ -105,41 +83,44 @@ export function AnalyticsDashboardPage() {
         0,
       );
       const totalFailed = total - totalSuccess;
+      // average step duration across the top steps returned by the backend
+      const steps: StepHeatItem[] = stepRes.status === 'fulfilled' ? stepRes.value : [];
       const avgDuration =
-        stepData.length > 0 ? stepData.reduce((s, d) => s + d.avg_duration_ms, 0) / stepData.length : 0;
+        steps.length > 0 ? steps.reduce((s, d) => s + (Number(d.avg_duration) || 0), 0) / steps.length : 0;
 
       setStats({
         total,
         success_rate: total > 0 ? Math.round((totalSuccess / total) * 1000) / 10 : 0,
         avg_duration: Math.round(avgDuration),
-        running: trends.filter((t) => (Number.isFinite(t.execution_count) ? t.execution_count : 0) > 0).length,
         failed: totalFailed,
       });
-    } catch {
-      // pass
+    } catch (err) {
+      // allSettled never rejects; only local aggregation could throw. Keep the
+      // page usable and surface the problem in the console instead of silently.
+      console.error('[analytics] failed to aggregate dashboard data', err);
     } finally {
       setLoading(false);
     }
   };
 
-  /** step elapsed when ranking column config */
+  /** step duration ranking column config */
   const stepColumns = [
-    { title: t('analytics.col_step_type'), dataIndex: 'step_type', key: 'step_type' },
+    { title: t('analytics.col_step_name'), dataIndex: 'step_name', key: 'step_name' },
     {
       title: t('analytics.col_avg_duration'),
-      dataIndex: 'avg_duration_ms',
-      key: 'avg_duration_ms',
-      sorter: (a: StepHeatItem, b: StepHeatItem) => a.avg_duration_ms - b.avg_duration_ms,
-      render: (val: number) => <span className="gaf-font-medium">{val.toFixed(1)}</span>,
+      dataIndex: 'avg_duration',
+      key: 'avg_duration',
+      sorter: (a: StepHeatItem, b: StepHeatItem) => (Number(a.avg_duration) || 0) - (Number(b.avg_duration) || 0),
+      render: (val: number) => <span className="gaf-font-medium">{fmtDuration(val)}</span>,
     },
     {
       title: t('analytics.col_relative'),
       key: 'relative',
       render: (_: unknown, record: StepHeatItem) => {
-        const max = Math.max(...stepData.map((d) => d.avg_duration_ms), 1);
+        const max = Math.max(...stepData.map((d) => Number(d.avg_duration) || 0), 1);
         return (
           <Progress
-            percent={Math.round((record.avg_duration_ms / max) * 100)}
+            percent={Math.round(((Number(record.avg_duration) || 0) / max) * 100)}
             size="small"
             showInfo={false}
             strokeColor={token.colorPrimary}
@@ -147,7 +128,7 @@ export function AnalyticsDashboardPage() {
         );
       },
     },
-    { title: t('analytics.col_exec_count'), dataIndex: 'execution_count', key: 'execution_count' },
+    { title: t('analytics.col_exec_count'), dataIndex: 'total', key: 'total' },
   ];
 
   /** trend table column config */
@@ -189,7 +170,8 @@ export function AnalyticsDashboardPage() {
   /** Worker performance column config */
   const agentColumns = [
     { title: t('analytics.col_agent'), dataIndex: 'agent_name', key: 'agent_name' },
-    { title: t('analytics.col_exec_count'), dataIndex: 'execution_count', key: 'execution_count' },
+    { title: t('analytics.col_device'), dataIndex: 'device_name', key: 'device_name' },
+    { title: t('analytics.col_exec_count'), dataIndex: 'total_executions', key: 'total_executions' },
     {
       title: t('analytics.col_success_rate'),
       dataIndex: 'success_rate',
@@ -201,10 +183,10 @@ export function AnalyticsDashboardPage() {
       ),
     },
     {
-      title: t('analytics.col_avg_duration'),
-      dataIndex: 'avg_duration_ms',
-      key: 'avg_duration_ms',
-      render: (v: number) => `${v.toFixed(1)}`,
+      title: t('analytics.col_last_seen'),
+      dataIndex: 'last_seen',
+      key: 'last_seen',
+      render: (v: string | null) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '-'),
     },
   ];
 
@@ -247,10 +229,10 @@ export function AnalyticsDashboardPage() {
           <Col xs={24} sm={12} lg={6}>
             <Card>
               <Statistic
-                title={t('analytics.stat_running_failed')}
-                value={stats.running}
-                suffix={`/ ${stats.failed}`}
-                styles={{ content: { color: stats.failed > 0 ? token.colorWarning : token.colorSuccess } }}
+                title={t('analytics.stat_failed')}
+                value={stats.failed}
+                prefix={<CloseCircleOutlined />}
+                styles={{ content: { color: stats.failed > 0 ? token.colorError : token.colorSuccess } }}
               />
             </Card>
           </Col>
@@ -261,7 +243,7 @@ export function AnalyticsDashboardPage() {
           <Table
             columns={stepColumns}
             dataSource={stepData || []}
-            rowKey="step_type"
+            rowKey="step_name"
             size="small"
             pagination={false}
             locale={{ emptyText: t('analytics.empty_step') }}
@@ -346,7 +328,7 @@ export function AnalyticsDashboardPage() {
               <Table
                 columns={agentColumns}
                 dataSource={workerData || []}
-                rowKey="agent_name"
+                rowKey="agent_id"
                 size="small"
                 pagination={false}
                 locale={{ emptyText: t('analytics.empty_agent') }}

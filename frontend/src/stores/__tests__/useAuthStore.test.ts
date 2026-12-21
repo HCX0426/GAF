@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useAuthStore } from '@/stores/useAuthStore';
 import * as tokenStore from '@/utils/tokenStore';
+import { register as apiRegister, refreshToken as apiRefreshToken } from '@/api/auth';
+import { fetchCurrentUser } from '@/api/misc';
 
 // Mock the auth API layer so the store can be tested in isolation.
 vi.mock('@/api/auth', () => ({
@@ -9,7 +11,16 @@ vi.mock('@/api/auth', () => ({
   changePassword: vi.fn(),
   refreshToken: vi.fn(),
   login2FA: vi.fn(),
+  register: vi.fn(),
 }));
+
+vi.mock('@/api/misc', () => ({
+  fetchCurrentUser: vi.fn(),
+}));
+
+const mockedRegister = vi.mocked(apiRegister);
+const mockedRefreshToken = vi.mocked(apiRefreshToken);
+const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
 
 describe('authStore', () => {
   beforeEach(() => {
@@ -79,5 +90,60 @@ describe('authStore', () => {
     const state = useAuthStore.getState();
     expect(state.requires2FA).toBe(false);
     expect(state.tempToken).toBeNull();
+  });
+
+  it('register should sign the user in (the register endpoint returns tokens)', async () => {
+    const user = { id: 7, username: 'newbie', role: 'viewer' } as import('@/types/models').User;
+    mockedRegister.mockResolvedValueOnce({
+      access: 'new-access',
+      refresh: 'new-refresh',
+      user,
+    } as unknown as Awaited<ReturnType<typeof apiRegister>>);
+
+    await useAuthStore.getState().register({
+      username: 'newbie',
+      password: 'pw',
+      confirm_password: 'pw',
+    });
+
+    const state = useAuthStore.getState();
+    expect(state.isAuthenticated).toBe(true);
+    expect(state.user?.username).toBe('newbie');
+    expect(state.accessToken).toBe('new-access');
+    expect(tokenStore.getAccessToken()).toBe('new-access');
+    expect(state.loading).toBe(false);
+  });
+
+  it('initAuth should skip the refresh call for anonymous visitors', async () => {
+    tokenStore.setRememberMe(false);
+    mockedRefreshToken.mockClear();
+
+    await useAuthStore.getState().initAuth();
+
+    expect(mockedRefreshToken).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().isRefreshing).toBe(false);
+  });
+
+  it('initAuth should recover the session from the httpOnly Cookie after a browser restart', async () => {
+    // Browser restart: sessionStorage (access token) is gone, only the
+    // remember-me flag in localStorage and the refresh Cookie survive.
+    tokenStore.clearTokens();
+    tokenStore.setRememberMe(true);
+    const user = { id: 3, username: 'returning', role: 'admin' } as import('@/types/models').User;
+    mockedRefreshToken.mockResolvedValueOnce({ access: 'recovered-access' } as Awaited<
+      ReturnType<typeof apiRefreshToken>
+    >);
+    mockedFetchCurrentUser.mockResolvedValueOnce(user);
+
+    await useAuthStore.getState().initAuth();
+
+    expect(mockedRefreshToken).toHaveBeenCalledTimes(1);
+    // No override token — the backend falls back to reading the Cookie.
+    expect(mockedRefreshToken).toHaveBeenCalledWith();
+    const state = useAuthStore.getState();
+    expect(state.isAuthenticated).toBe(true);
+    expect(state.user?.username).toBe('returning');
+    expect(state.accessToken).toBe('recovered-access');
+    expect(state.isRefreshing).toBe(false);
   });
 });

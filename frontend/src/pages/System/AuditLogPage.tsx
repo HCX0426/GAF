@@ -95,7 +95,20 @@ export function AuditLogPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [searchText, setSearchText] = useState('');
+  // 输入框的实时值与真正发给后端的搜索词分开：输入时只更新 searchText,
+  // 防抖 400ms 后才写入 debouncedSearch, 避免每个字符都触发一次列表请求。
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [actionFilter, setActionFilter] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchText.trim());
+      // 搜索条件变化时回到第一页, 否则会停在超出新结果集的页码上看到空表。
+      // 与 debouncedSearch 同一次更新提交, 只触发一次列表请求。
+      setPage(1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchText]);
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
@@ -122,18 +135,19 @@ export function AuditLogPage() {
       const res = await fetchAuditLogs({
         page,
         page_size: pageSize,
-        search: searchText || undefined,
+        // 搜索走 DRF SearchFilter (?search=), 由后端 search_fields 决定范围;
+        // 不再把关键字当成 resource_type 精确匹配。
+        search: debouncedSearch || undefined,
         action: actionFilter || undefined,
-        resource_type: searchText || undefined,
       });
       setLogs(res.results ?? []);
       setTotal(res.count ?? 0);
-    } catch {
-      // Error message handled silently
+    } catch (err) {
+      console.error('[auditLog] failed to load audit logs', err);
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, searchText, actionFilter]);
+  }, [page, pageSize, debouncedSearch, actionFilter]);
 
   useEffect(() => {
     loadLogs();
@@ -240,8 +254,10 @@ export function AuditLogPage() {
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             onSearch={() => {
+              // 回车立即生效: 直接同步防抖值, 不额外触发请求
+              // (loadLogs 由 debouncedSearch 变化驱动)。
+              setDebouncedSearch(searchText.trim());
               setPage(1);
-              loadLogs();
             }}
           />
           <Button icon={<ReloadOutlined />} onClick={() => loadLogs()}>

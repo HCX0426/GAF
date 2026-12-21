@@ -1994,3 +1994,7 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AuditLogSerializer
     queryset = AuditLog.objects.all().select_related('user')
     filterset_fields = ["action", "resource_type"]
+    # 关键字搜索：前端 ?search= 之前没有任何后端消费者（SearchFilter 生效但
+    # 无 search_fields 时直接忽略参数），页面于是把搜索词塞进 resource_type,
+    # 结果只能是「资源类型恰好等于关键字」的日志。这里显式声明可搜索字段。
+    search_fields = ["user__username", "action", "resource_type", "resource_id", "ip_address"]
