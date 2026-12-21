@@ -35,7 +35,7 @@ spec-2026-07-27-execution-path-unification 之前，GAF 有两条执行路径（
 | **数据模型** | `Task.task_definition` (JSONField, 含 `nodes`) | `Task.task_definition` (JSONField, 含 `module`) |
 | **Backend 入口** | `TaskViewSet.execute` / `PipelineViewSet.execute` → `dispatch_task`；TaskChain 节点 → `dispatch_task`（`force_agent_id` 固定链 Agent, B1 2026-08-27） | 同左 → `dispatch_task` |
 | **Agent 接收** | `MessageHandler.handle_task_assign`（统一入口，`handle_pipeline_execute` 已删除） | 同左 |
-| **Agent 执行** | `TaskOrchestrator.execute_pipeline` → `PipelineEngine` | `TaskOrchestrator.execute_pipeline` → `_execute_state_machine_dispatch` |
+| **Agent 执行** | `TaskOrchestrator.execute_pipeline` → `PipelineEngine` | `TaskOrchestrator.execute_pipeline` → `TaskExecutor.execute("state_machine")` → `StateMachineEngine` |
 | **CLI 工具** | `manage.py run_pipeline <id> [--wait]` | 同左（`task_definition.module` 字段分发） |
 | **支持动作** | ✅ 48 个 agent 注册节点（后端 catalog 52，含 4 类 legacy）（含识别/控制流/设备生命周期） | ✅ Python 模块自定义（`build_state_machine` 工厂） |
 | **节点内控制流** | ✅ `pre_verify` / `post_verify` / `retry` / `fallback` / `continue_on_error` | 由 Python 代码自行实现 |
@@ -153,8 +153,9 @@ pipeline JSON 无 `edges` 字段时，`PipelineGraph.from_dict` 按 `nodes` 列�
 - ✅ Backend `Task.task_definition` 可存状态机 JSON（含 `module` 字段）
 - ✅ Frontend `Tasks/Editor.tsx` 有 state_machine tab
 - ✅ `worker/src/core/state_machine.py` 的 `StateMachine` 类实现完整
-- ✅ **spec-2026-07-27 阶段 6 起**：`execute_pipeline` 检测 `task_definition.module` 字段
-  自动分发到 `_execute_state_machine_dispatch`（设备切换沿用原 chain 语义）
+- ✅ **spec-2026-07-27 阶段 6 / TD-354 起**：`execute_pipeline` 检测 `task_definition.module` 字段
+  自动交给 `TaskExecutor.execute("state_machine", ...)`（`StateMachineEngine`），
+  与 pipeline 模式共用同一条执行入口
 
 ### 3.2 task_definition JSON 示例
 

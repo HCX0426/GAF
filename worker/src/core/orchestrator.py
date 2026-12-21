@@ -70,8 +70,8 @@ class TaskOrchestrator:
         # concurrency tracked in docs/archive/active-tech-debt.md (TD-P3).
         self._task_exec_lock = threading.RLock()
         # P0-4 fix (AI 可调试性, 2026-07-27): orchestrator-level structured
-        # logger. Lazily created at the start of execute_pipeline /
-        # _execute_state_machine_dispatch and cleared at the end. Shared
+        # logger. Lazily created at the start of execute_pipeline and
+        # cleared at the end. Shared
         # execution_id with the engine so task.start/complete/... events
         # and node.execute.complete events land in the same JSONL file.
         # cancel_task / pause_task / resume_task read this to emit their
@@ -154,116 +154,6 @@ class TaskOrchestrator:
         """
         return self.execute_pipeline(task_definition, device_id=device_id)
 
-    def _execute_state_machine_dispatch(
-        self,
-        task_definition: dict[str, Any],
-        device_id: str | None = None,
-    ) -> AutoResult:
-        """state_machine 模式分发入口 (spec-2026-07-27 阶段 6).
-
-        从原 ``execute_task`` 的 state_machine 分支迁移而来。state_machine
-        走 Python 模块 hook (StateMachine callables 不能 JSON 序列化),
-        设备切换沿用原 chain 语义 (set_active_device 全局切换 + finally 恢复).
-
-        Args:
-            task_definition: 含 ``module`` 字段的 dict.
-            device_id: Optional explicit target device id.
-
-        Returns:
-            AutoResult with state machine execution result
-        """
-        with self._task_exec_lock:
-            self._task_definition = task_definition
-            self._state = TaskState.RUNNING
-            self._current_step_index = 0
-            start_time = time.monotonic()
-            # state_machine 设备切换（保留原 chain 语义: 全局 set_active_device）
-            prev_active = None
-            if device_id is not None:
-                prev_active = self._device_manager.get_active_device_id()
-                if not self._device_manager.set_active_device(device_id):
-                    self._state = TaskState.FAILED
-                    return fail_result(
-                        error_msg=f"设备不存在或不可用: device_id={device_id}",
-                        elapsed_time=time.monotonic() - start_time,
-                    )
-            try:
-                return self._execute_state_machine(task_definition, start_time)
-            finally:
-                if prev_active is not None:
-                    self._device_manager.set_active_device(prev_active)
-
-    def _execute_state_machine(self, task_definition: dict[str, Any], start_time: float) -> AutoResult:
-        """State-machine execution: import Python module and run StateMachine.
-
-        StateMachine actions/transitions are Python callables that cannot be
-        JSON-serialized, so state_machine mode requires a Python module hook.
-        The module must expose::
-
-            def build_state_machine(device_manager, image_processor) -> StateMachine:
-                ...
-
-        The module path is read from ``task_definition["module"]`` (dotted
-        import path, e.g. ``"custom_tasks.browndust.guild_fsm"``). Optional
-        ``max_iterations`` may be set in ``task_definition`` (default 1000).
-        """
-        import importlib
-
-        module_path = task_definition.get("module")
-        if not module_path:
-            self._state = TaskState.FAILED
-            return fail_result(
-                error_msg="state_machine 模式缺少 module 字段",
-                elapsed_time=time.monotonic() - start_time,
-            )
-
-        try:
-            module = importlib.import_module(module_path)
-        except ImportError as exc:
-            self._state = TaskState.FAILED
-            return fail_result(
-                error_msg=f"state_machine 模块导入失败: {module_path} — {exc}",
-                elapsed_time=time.monotonic() - start_time,
-            )
-
-        builder = getattr(module, "build_state_machine", None)
-        if not callable(builder):
-            self._state = TaskState.FAILED
-            return fail_result(
-                error_msg=f"模块 {module_path} 未暴露 build_state_machine(device_manager, image_processor) 工厂函数",
-                elapsed_time=time.monotonic() - start_time,
-            )
-
-        try:
-            machine = builder(self._device_manager, self._image_processor)
-        except Exception as exc:
-            self._state = TaskState.FAILED
-            return fail_result(
-                error_msg=f"build_state_machine 调用失败: {exc}",
-                elapsed_time=time.monotonic() - start_time,
-            )
-
-        max_iterations = int(task_definition.get("max_iterations", 1000))
-        try:
-            result = machine.run(max_iterations=max_iterations)
-        except Exception as exc:
-            self._state = TaskState.FAILED
-            return fail_result(
-                error_msg=f"状态机执行异常: {exc}",
-                elapsed_time=time.monotonic() - start_time,
-            )
-
-        elapsed = time.monotonic() - start_time
-        result.elapsed_time = elapsed
-        if result.success:
-            self._state = TaskState.COMPLETED
-            if self._on_task_complete:
-                self._on_task_complete(result)
-        else:
-            self._state = TaskState.FAILED
-            if self._on_task_failed:
-                self._on_task_failed(result)
-        return result
 
     def cancel_task(self, execution_id: str = "") -> None:
         """取消当前任务 — 真正把取消信号送进正在执行的 PipelineEngine.
@@ -559,7 +449,8 @@ class TaskOrchestrator:
 
         spec-2026-07-27-execution-path-unification 阶段 6: 本方法现已成为
         唯一执行入口。state_machine 模式（task_definition 含 ``module`` 字段）
-        在此处分发到 ``_execute_state_machine``；其余情况走 PipelineEngine。
+        与 pipeline 模式统一交给 ``TaskExecutor.execute``（state_machine 走
+        ``StateMachineEngine``，pipeline 走 ``PipelineEngine``）。
 
         Multi-device concurrency: this method does NOT touch
         ``DeviceManager._active_device_id``. Each call resolves its own device
