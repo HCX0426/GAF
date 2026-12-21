@@ -36,6 +36,36 @@ ExecutionStep = apps.get_model('tasks', 'ExecutionStep')
 logger = logging.getLogger(__name__)
 
 
+def _analytics_executions(user):
+    """analytics 端点统一的执行口径：admin 看全站，其余角色只看自己触发的执行。
+
+    这些端点的 required_permission 都是 ``view``，viewer/operator 也能访问；
+    不收敛的话非 admin 用户会看到全站执行统计（越权读取他人数据）。
+    """
+    qs = TaskExecution.objects.all()
+    if getattr(user, 'role', None) != 'admin':
+        qs = qs.filter(triggered_by=user)
+    return qs
+
+
+def _analytics_steps(user):
+    """与 ``_analytics_executions`` 同口径的步骤级查询集。"""
+    qs = ExecutionStep.objects.all()
+    if getattr(user, 'role', None) != 'admin':
+        qs = qs.filter(task_result__triggered_by=user)
+    return qs
+
+
+def _analytics_tasks(user):
+    """与 ``_analytics_executions`` 同口径的任务查询集（仅含该用户有执行记录的任务）。"""
+    from tasks.models import Task
+
+    qs = Task.objects.all()
+    if getattr(user, 'role', None) != 'admin':
+        qs = qs.filter(executions__triggered_by=user).distinct()
+    return qs
+
+
 @extend_schema(
     tags=['executions'],
     summary='List pipeline steps for an execution',
@@ -658,12 +688,26 @@ def trend_view(request):
     从 TaskExecution 表按日期聚合执行量、成功率、平均耗时趋势。
     """
     # @api_view allowed: analytics time-series aggregation, not model CRUD
-    days = int(request.query_params.get('days', '7').rstrip('/'))
+    raw_days = request.query_params.get('days', '7').rstrip('/')
+    try:
+        days = int(raw_days)
+    except (TypeError, ValueError):
+        return unified_response(
+            message='days 参数必须为整数',
+            code=ErrorCode.INVALID_PARAMS,
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not 1 <= days <= 365:
+        return unified_response(
+            message='days 参数需在 1-365 之间',
+            code=ErrorCode.INVALID_PARAMS,
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     today = timezone.now().date()
     cutoff = today - timedelta(days=days)
 
     daily_stats = defaultdict(lambda: {'count': 0, 'success': 0, 'duration_total': 0, 'duration_count': 0})
-    executions = TaskExecution.objects.filter(created_at__date__gte=cutoff)
+    executions = _analytics_executions(request.user).filter(created_at__date__gte=cutoff)
 
     for ex in executions:
         d = ex.created_at.strftime('%Y-%m-%d')
@@ -712,7 +756,7 @@ def step_heatmap_view(request):
     # @api_view allowed: analytics aggregation over ExecutionStep, not model CRUD
     from django.db.models import Avg, Count, Q
 
-    steps = ExecutionStep.objects.values('step_name').annotate(
+    steps = _analytics_steps(request.user).values('step_name').annotate(
         total=Count('id'),
         success_count=Count('id', filter=Q(status='success')),
         avg_duration=Avg('duration'),
@@ -750,11 +794,17 @@ def agent_performance_view(request):
     from workers.models import Worker
 
     # 修复: 获取所有 Agent，不过滤 status 以显示全部
-    agents = Worker.objects.all().prefetch_related('devices')[:10]
+    agents = list(Worker.objects.all().prefetch_related('devices'))
+    scoped = _analytics_executions(request.user)
+
+    if getattr(request.user, 'role', None) != 'admin':
+        # 非 admin 只展示自己有过执行记录的 Agent（与其可见的执行口径一致）
+        agents = [a for a in agents if scoped.filter(agent_id=a.id).exists()]
+    agents = agents[:10]
     result = []
 
     for agent in agents:
-        executions = TaskExecution.objects.filter(agent_id=agent.id)
+        executions = scoped.filter(agent_id=agent.id)
         total = executions.count()
         success = executions.filter(status='success').count()
 
@@ -794,7 +844,7 @@ def weekly_report_view(request):
     today = timezone.now().date()
     week_start = today - timedelta(days=today.weekday())
 
-    week_executions = TaskExecution.objects.filter(
+    week_executions = _analytics_executions(request.user).filter(
         created_at__date__gte=week_start,
         created_at__date__lte=today,
     )
@@ -826,7 +876,7 @@ def weekly_report_view(request):
         .order_by('-count')
         .first()
     )
-    raw_avg = ExecutionStep.objects.filter(
+    raw_avg = _analytics_steps(request.user).filter(
         task_result__created_at__date__gte=week_start,
         task_result__created_at__date__lte=today,
         status='success',
@@ -886,13 +936,12 @@ def task_stats_view(request):
     返回任务级别的聚合统计
     """
     # @api_view allowed: cross-model analytics (Task + TaskExecution), not model CRUD
-    from tasks.models import Task
-
-    tasks = Task.objects.all()[:20]
+    tasks = _analytics_tasks(request.user)[:20]
+    scoped = _analytics_executions(request.user)
     result = []
 
     for task in tasks:
-        execs = TaskExecution.objects.filter(task_id=task.id)
+        execs = scoped.filter(task_id=task.id)
         total = execs.count()
         success = execs.filter(status='success').count()
 

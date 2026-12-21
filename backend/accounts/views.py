@@ -900,9 +900,32 @@ class CustomTokenBlacklistView(TokenBlacklistView):
         return super().get_serializer(*args, **kwargs)
 
     def post(self, request, *args, **kwargs):
+        # 登出前先解析 refresh 的 jti, 以便把对应 UserSession 置为非活跃 ——
+        # 否则会话列表里已登出的设备仍然显示为在线, 只能等它自然过期。
+        jti = self._current_refresh_jti(request)
         response = super().post(request, *args, **kwargs)
         clear_refresh_cookie(response)
+        if jti and response.status_code < status.HTTP_400_BAD_REQUEST:
+            UserSession.objects.filter(refresh_token_jti=jti, is_active=True).update(is_active=False)
         return response
+
+    @staticmethod
+    def _current_refresh_jti(request):
+        """从 body 或 httpOnly Cookie 取 refresh token 的 jti; 解析失败返回 None。"""
+        refresh_str = None
+        try:
+            refresh_str = request.data.get("refresh")
+        except Exception:  # noqa: BLE001 — 非 JSON/form body 时退回 Cookie
+            logger.debug("登出: 读取 body 中的 refresh 失败, 改用 Cookie")
+        if not refresh_str:
+            refresh_str = get_refresh_cookie(request)
+        if not refresh_str:
+            return None
+        try:
+            return str(RefreshToken(refresh_str).payload.get("jti", "")) or None
+        except Exception:  # noqa: BLE001 — token 非法/已过期不应阻断登出
+            logger.warning("登出: 解析 refresh token 失败, 跳过 UserSession 状态同步", exc_info=True)
+            return None
 
 
 class WorkerTokenViewSet(viewsets.ViewSet):

@@ -82,3 +82,97 @@ def test_task_stats_includes_recovery_metrics(user, task):
     assert item['recovery_triggered_count'] == 2
     assert item['avg_recovery_attempts'] == pytest.approx(2.0, abs=0.01)
     assert item['recovery_success_rate'] == 50.0
+
+
+# ---------------------------------------------------------------------------
+# 权限口径与参数校验：viewer/operator 只能看到自己触发的执行
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def viewer(db):
+    from accounts.models import User
+    return User.objects.create_user(
+        username='analytics_viewer', password='viewerpass', role='viewer'
+    )
+
+
+@pytest.fixture
+def other_user(db):
+    from accounts.models import User
+    return User.objects.create_user(
+        username='analytics_other', password='otherpass', role='operator'
+    )
+
+
+@pytest.fixture
+def scoped_executions(task, user, viewer):
+    """admin 1 条成功 + viewer 1 条成功 + viewer 1 条失败"""
+    _make_execution(task, user, 0, 'success')
+    _make_execution(task, viewer, 0, 'success')
+    _make_execution(task, viewer, 0, 'failed')
+
+
+def test_weekly_report_scoped_to_non_admin(scoped_executions, viewer, user):
+    resp = _auth_client(viewer).get('/api/v2/analytics/weekly-report/')
+    assert resp.status_code == 200, resp.data
+    assert resp.data['data']['total_executions'] == 2
+
+    # admin 仍是全站口径
+    resp = _auth_client(user).get('/api/v2/analytics/weekly-report/')
+    assert resp.data['data']['total_executions'] == 3
+
+
+def test_task_stats_scoped_to_non_admin(task, scoped_executions, viewer):
+    resp = _auth_client(viewer).get('/api/v2/analytics/task-stats/')
+    assert resp.status_code == 200, resp.data
+    item = next(r for r in resp.data['data']['results'] if r['task_id'] == task.id)
+    assert item['total_executions'] == 2
+    assert item['success_rate'] == 50.0
+
+
+def test_trend_scoped_to_non_admin(scoped_executions, viewer):
+    resp = _auth_client(viewer).get('/api/v2/analytics/trend/?days=7')
+    assert resp.status_code == 200, resp.data
+    body = resp.data if 'trend' in resp.data else resp.data['data']
+    assert sum(p['execution_count'] for p in body['trend']) == 2
+
+
+def test_trend_rejects_non_integer_days(viewer):
+    resp = _auth_client(viewer).get('/api/v2/analytics/trend/?days=abc')
+    assert resp.status_code == 400
+
+
+def test_trend_rejects_out_of_range_days(viewer):
+    for days in ('0', '-3', '400'):
+        resp = _auth_client(viewer).get(f'/api/v2/analytics/trend/?days={days}')
+        assert resp.status_code == 400, days
+
+
+def test_step_heatmap_scoped_to_non_admin(task, user, viewer):
+    from tasks.models import ExecutionStep
+
+    def _step(owner, name):
+        ex = _make_execution(task, owner, 0, 'success')
+        ExecutionStep.objects.create(
+            task_result=ex,
+            step_name=name,
+            step_index=0,
+            step_type='action',
+            status='success',
+        )
+
+    _step(user, 'admin-only-step')
+    _step(viewer, 'viewer-step')
+
+    resp = _auth_client(viewer).get('/api/v2/analytics/step-heatmap/')
+    assert resp.status_code == 200, resp.data
+    body = resp.data if 'results' in resp.data else resp.data['data']
+    names = {s['step_name'] for s in body['results']}
+    assert 'viewer-step' in names
+    assert 'admin-only-step' not in names
+
+
+def test_agent_performance_scoped_to_non_admin(scoped_executions, viewer):
+    resp = _auth_client(viewer).get('/api/v2/analytics/agent-performance/')
+    assert resp.status_code == 200, resp.data

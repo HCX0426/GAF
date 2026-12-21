@@ -1,4 +1,5 @@
 import contextlib
+import logging
 import time
 
 from django.conf import settings
@@ -15,6 +16,8 @@ from accounts import crypto
 from accounts.models import APIKey, AuditLog, GameAccount, GameAccountGroup, LoginHistory, User, UserSession
 from gamestate.models import GameProfile
 from resources.serializers import ResourcePackSerializer
+
+logger = logging.getLogger(__name__)
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -444,30 +447,82 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
     def validate(self, attrs):
         """
         刷新 Token，若原 Token 为"记住我" Token，则新 Token 沿用延长有效期。
+
+        刷新会旋转 jti（ROTATE_REFRESH_TOKENS），因此这里必须同步：
+        - 新 access token 的 ``session_jti`` claim 指向新 jti；
+        - 对应 UserSession 的 ``refresh_token_jti`` 改到新 jti（否则设备列表的
+          ``is_current`` 恒为 False，踢人接口也认不出当前会话）。
         """
         from rest_framework_simplejwt.settings import api_settings
 
         refresh = RefreshToken(attrs['refresh'])
         was_remember_me = refresh.payload.get('remember_me', False)
+        old_jti = str(refresh.payload.get('jti', ''))
+        user_id = refresh.payload.get('user_id')
 
-        data = {'access': str(refresh.access_token)}
+        if not api_settings.ROTATE_REFRESH_TOKENS:
+            access_token = refresh.access_token
+            if old_jti:
+                access_token['session_jti'] = old_jti
+            return {'access': str(access_token)}
 
-        if api_settings.ROTATE_REFRESH_TOKENS:
-            if api_settings.BLACKLIST_AFTER_ROTATION:
-                with contextlib.suppress(AttributeError):
-                    refresh.blacklist()
+        if api_settings.BLACKLIST_AFTER_ROTATION:
+            with contextlib.suppress(AttributeError):
+                refresh.blacklist()
 
-            refresh.set_jti()
-            refresh.set_exp()
+        refresh.set_jti()
+        refresh.set_exp()
 
-            if was_remember_me:
-                remember_days = getattr(settings, 'GAF_REMEMBER_ME_DAYS', 30)
-                refresh['remember_me'] = True
-                refresh['exp'] = int(time.time()) + remember_days * 86400
+        if was_remember_me:
+            remember_days = getattr(settings, 'GAF_REMEMBER_ME_DAYS', 30)
+            refresh['remember_me'] = True
+            refresh['exp'] = int(time.time()) + remember_days * 86400
 
-            data['refresh'] = str(refresh)
+        new_jti = str(refresh.payload.get('jti', ''))
+        access_token = refresh.access_token
+        if new_jti:
+            access_token['session_jti'] = new_jti
 
-        return data
+        self._sync_user_session(user_id, old_jti, new_jti, was_remember_me)
+
+        return {
+            'access': str(access_token),
+            'refresh': str(refresh),
+        }
+
+    @staticmethod
+    def _sync_user_session(user_id, old_jti, new_jti, was_remember_me):
+        """把 UserSession 的 jti 从旧值改到旋转后的新值。
+
+        旧记录不存在（例如会话已被踢/登出，或本用户从未建过 UserSession）时静默跳过，
+        刷新本身不应因此失败。
+        """
+        if not (user_id and old_jti and new_jti and old_jti != new_jti):
+            return
+
+        from datetime import timedelta
+
+        from django.utils.timezone import now
+
+        from accounts.models import UserSession
+
+        if was_remember_me:
+            expires_at = now() + timedelta(days=getattr(settings, 'GAF_REMEMBER_ME_DAYS', 30))
+        else:
+            from rest_framework_simplejwt.settings import api_settings as jwt_settings
+            expires_at = now() + jwt_settings.REFRESH_TOKEN_LIFETIME
+
+        try:
+            UserSession.objects.filter(user_id=user_id, refresh_token_jti=old_jti).update(
+                refresh_token_jti=new_jti,
+                expires_at=expires_at,
+                last_activity=now(),
+            )
+        except Exception:  # noqa: BLE001 — unique 冲突等不应中断刷新
+            logger.warning(
+                'UserSession jti 同步失败 user_id=%s old_jti=%s new_jti=%s',
+                user_id, old_jti, new_jti, exc_info=True,
+            )
 
 
 class GameAccountSerializer(serializers.ModelSerializer):

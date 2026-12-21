@@ -443,6 +443,102 @@ class TestLogoutAllOthersAPI(TestCase):
         self.assertIn('0', _unwrap(response)['detail'])
 
 
+class TestRefreshKeepsSessionInSync(TestCase):
+    """刷新旋转 jti 后，access.session_jti 与 UserSession 必须同步到新 jti。
+
+    回归背景：ROTATE_REFRESH_TOKENS=True 时每次刷新都会换 jti，
+    此前新 access 不带 session_jti、UserSession 仍记旧 jti，
+    导致会话列表 is_current 恒为 False、登出后设备仍显示在线。
+    """
+
+    def setUp(self):
+        self.client = APIClient()
+        self.user = User.objects.create_user(
+            username='refresh_sync_user',
+            password='testpass123',
+            role=User.Role.OPERATOR,
+        )
+        response = self.client.post(
+            '/api/v2/accounts/auth/login/',
+            {'username': 'refresh_sync_user', 'password': 'testpass123'},
+            format='json',
+            HTTP_USER_AGENT='Mozilla/5.0 Chrome/120',
+        )
+        body = _unwrap(response)
+        self.access_token = body['access']
+        self.refresh_token = body['refresh']
+        self.session = self.user.sessions.get()
+
+    def _refresh(self, refresh_str):
+        response = self.client.post(
+            '/api/v2/accounts/auth/refresh/',
+            {'refresh': refresh_str},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return _unwrap(response)
+
+    def test_refresh_syncs_session_jti(self):
+        """刷新后 access.session_jti 与新 refresh 的 jti 一致，UserSession 同步更新"""
+        body = self._refresh(self.refresh_token)
+        new_jti = str(RefreshToken(body['refresh']).payload['jti'])
+        self.assertNotEqual(new_jti, self.session.refresh_token_jti)
+
+        self.assertEqual(AccessToken(body['access']).payload.get('session_jti'), new_jti)
+
+        self.session.refresh_from_db()
+        self.assertEqual(self.session.refresh_token_jti, new_jti)
+        self.assertTrue(self.session.is_active)
+        # 同步是原地更新，不应多出会话行
+        self.assertEqual(self.user.sessions.count(), 1)
+
+    def test_session_list_marks_current_after_refresh(self):
+        """刷新后会话列表仍把当前会话标为 is_current"""
+        body = self._refresh(self.refresh_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {body["access"]}')
+        response = self.client.get('/api/v2/accounts/auth/sessions/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        rows = _unwrap(response)
+        if isinstance(rows, dict):
+            rows = rows.get('results', rows.get('sessions', []))
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]['is_current'])
+
+    def test_logout_deactivates_session(self):
+        """登出后对应 UserSession 置为非活跃"""
+        response = self.client.post(
+            '/api/v2/accounts/auth/logout/',
+            {'refresh': self.refresh_token},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.session.refresh_from_db()
+        self.assertFalse(self.session.is_active)
+
+    def test_logout_after_refresh_deactivates_rotated_session(self):
+        """刷新后再用新令牌登出，会话同样置为非活跃"""
+        body = self._refresh(self.refresh_token)
+        response = self.client.post(
+            '/api/v2/accounts/auth/logout/',
+            {'refresh': body['refresh']},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.session.refresh_from_db()
+        self.assertFalse(self.session.is_active)
+
+    def test_logout_with_invalid_token_does_not_break(self):
+        """refresh 非法时登出仍返回错误码而非 500，且不动会话状态"""
+        response = self.client.post(
+            '/api/v2/accounts/auth/logout/',
+            {'refresh': 'not-a-token'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.session.refresh_from_db()
+        self.assertTrue(self.session.is_active)
+
+
 class Test2FALoginCreatesSession(TestCase):
     """2FA 登录流程创建 UserSession 测试"""
 
