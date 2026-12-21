@@ -184,6 +184,7 @@ sudo bash /opt/gaf/deploy/deploy.sh update
 | `CORS_ALLOWED_ORIGINS` | ✅ | 前端域名 (逗号分隔) |
 | `SECURE_SSL_REDIRECT` | HTTPS 时设 `true` | 强制 HTTPS 重定向 |
 | `SESSION_COOKIE_SECURE` / `CSRF_COOKIE_SECURE` | HTTPS 时设 `true` | Cookie 仅 HTTPS 传输 |
+| `GAF_CELERY_MODE` | Docker 部署不设 | `celery` / `eager`，默认 `eager`。**Docker 部署由 `docker-compose.yml` 显式设为 `celery`**（compose 里起了 `celery-beat` 服务）；裸机部署只起 daphne 时省略该变量，沿用默认 `eager`（此时定时任务由进程内 APScheduler 处理，无需单独起 beat） |
 
 ### nginx 配置要点
 

@@ -1,3 +1,21 @@
+# 容器部署显式钉住调度模式：compose 里起了 celery-worker / celery-beat，
+# 调度必须走 Celery Beat，不能退化成 base.py 的 eager 默认值（eager 下
+# beat_schedule 不会被调度，daphne 进程内的 APScheduler 反而会起来）。
+# 裸机部署（只起 daphne）不设这两个变量，沿用 .env / 默认值。
+x-app-env: &app-env
+  DJANGO_SETTINGS_MODULE: config.settings.prod
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://redis:6379/1
+  CELERY_RESULT_BACKEND: redis://redis:6379/2
+  CHANNEL_LAYERS_HOST: redis
+  GAF_CELERY_MODE: celery
+  CELERY_TASK_ALWAYS_EAGER: 'false'
+  # TD-334: SECRET_KEY 默认值与 base.py 一致, prod 启动时 base.py 会 fail-fast
+  SECRET_KEY: ${SECRET_KEY:-django-insecure-gaf-dev-change-me-in-production}
+  DEBUG: 'False'
+  # N196: 统一调试模式（与 .env 的 GAF_DEBUG 同步）
+  GAF_DEBUG: ${GAF_DEBUG:-0}
+
 services:
   redis:
     image: redis:7-alpine
@@ -12,19 +30,10 @@ services:
   backend:
     build: ./backend
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings.prod
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/1
-      CELERY_RESULT_BACKEND: redis://redis:6379/2
-      CHANNEL_LAYERS_HOST: redis
-      # TD-334: SECRET_KEY 默认值与 base.py 一致, prod 启动时 base.py 会 fail-fast
-      SECRET_KEY: ${SECRET_KEY:-django-insecure-gaf-dev-change-me-in-production}
-      DEBUG: 'False'
+      <<: *app-env
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost,http://127.0.0.1}
       SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-false}
-      # N196: 统一调试模式（与 .env 的 GAF_DEBUG 同步）
-      GAF_DEBUG: ${GAF_DEBUG:-0}
     ports:
       - '8000:8000'
     healthcheck:
@@ -46,16 +55,7 @@ services:
   celery-worker:
     build: ./backend
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings.prod
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/1
-      CELERY_RESULT_BACKEND: redis://redis:6379/2
-      CHANNEL_LAYERS_HOST: redis
-      # TD-334: SECRET_KEY 默认值与 base.py 一致, prod 启动时 base.py 会 fail-fast
-      SECRET_KEY: ${SECRET_KEY:-django-insecure-gaf-dev-change-me-in-production}
-      DEBUG: 'False'
-      # N196: 统一调试模式
-      GAF_DEBUG: ${GAF_DEBUG:-0}
+      <<: *app-env
     depends_on:
       redis:
         condition: service_healthy
@@ -64,16 +64,7 @@ services:
   celery-beat:
     build: ./backend
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings.prod
-      REDIS_URL: redis://redis:6379/0
-      CELERY_BROKER_URL: redis://redis:6379/1
-      CELERY_RESULT_BACKEND: redis://redis:6379/2
-      CHANNEL_LAYERS_HOST: redis
-      # TD-334: SECRET_KEY 默认值与 base.py 一致, prod 启动时 base.py 会 fail-fast
-      SECRET_KEY: ${SECRET_KEY:-django-insecure-gaf-dev-change-me-in-production}
-      DEBUG: 'False'
-      # N196: 统一调试模式
-      GAF_DEBUG: ${GAF_DEBUG:-0}
+      <<: *app-env
     depends_on:
       redis:
         condition: service_healthy
