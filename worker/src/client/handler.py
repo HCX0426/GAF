@@ -24,6 +24,7 @@ from core.context_vars import (
 from core.error_codes import NodeErrorCode
 from core.orchestrator import TaskOrchestrator
 from devices.screenshot_cache import compute_frame_hash, get_default_cache
+from engine.context import PipelineState
 
 logger = logging.getLogger(__name__)
 
@@ -409,6 +410,8 @@ class MessageHandler:
                     )
                 else:
                     error_msg = result.error_msg or "未知错误"
+                    # P0-2 fix: 取消不是失败, backend 需要区分 (否则会按失败走通知/诊断链路)
+                    cancelled = getattr(result, "state", None) == PipelineState.CANCELLED
                     logger.info("任务 %s 执行失败: %s", execution_id, error_msg)
                     self._send_to_server(
                         "task.result",
@@ -417,6 +420,7 @@ class MessageHandler:
                             "task_id": task_id,
                             "success": False,
                             "error_msg": error_msg,
+                            "cancelled": cancelled,
                             # Task 4.44 (P2-21): 透传 task 级 error_code, 让 backend 能按错误码分类
                             "error_code": getattr(result, "error_code", "") or NodeErrorCode.UNKNOWN.value,
                             "data": result.data,
@@ -704,11 +708,15 @@ class MessageHandler:
         由 ``_dispatch_to_handler`` 从 WS 帧顶层提取. 设置 ContextVar 以便后续
         上行帧 (send_message) 能从 ContextVar 取 trace_id.
         """
-        task_id = data.get("task_id", "")
-        logger.info("收到取消任务指令: task_id=%s", task_id)
+        # P0-2 fix: backend 的 task.cancel payload 只带 execution_id, 不带 task_id
+        # (见 backend/tasks/services/task_service.py::cancel). 旧实现只读 task_id,
+        # 于是 cancel 永远退化成 "取消当前任何在跑的任务", 多实例并发时会误杀别人的流水线.
+        execution_id = data.get("execution_id", "") or data.get("task_id", "")
+        reason = data.get("reason", "")
+        logger.info("收到取消任务指令: execution_id=%s reason=%s", execution_id, reason)
         if trace_id:
             current_user_trace_id.set(trace_id)
-        self._orchestrator.cancel_task()
+        self._orchestrator.cancel_task(execution_id=execution_id)
 
     # spec-35 Phase 4.4 (2026-07-19): handle_device_command and
     # handle_config_update methods deleted. Both were dead code:

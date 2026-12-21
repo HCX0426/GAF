@@ -590,12 +590,17 @@ class WorkerConsumer(AsyncWebsocketConsumer):
         # (_search_similar_errors_via_jsonl / get_structured_log) 和
         # pack_execution_logs 读取。
         structured_log_path = payload.get("structured_log_path", "") or ""
+        # P0-2: worker 对"用户取消"回报 success=False + cancelled=True.
+        # 取消不是故障 — 不打失败监控点, 前端日志记 WARN 而不是 ERROR,
+        # 否则每次手动取消都会触发失败通知.
+        cancelled = bool(payload.get("cancelled", False))
 
         logger.info(
-            "任务结果: agent_id=%s, execution_id=%s, success=%s, elapsed=%ss, error_code=%s, trace_id=%s, structured_log=%s",
+            "任务结果: agent_id=%s, execution_id=%s, success=%s, cancelled=%s, elapsed=%ss, error_code=%s, trace_id=%s, structured_log=%s",
             self.agent_id,
             execution_id,
             success,
+            cancelled,
             elapsed_time,
             error_code or "<none>",
             frame["trace_id"],
@@ -618,7 +623,7 @@ class WorkerConsumer(AsyncWebsocketConsumer):
             # (含 OCR/模板匹配/步骤超时等) 是目前 dev 环境最真实的监控事件源,
             # 通过 EventBus.persist 落 MonitorEvent, 供通知中心升级链路消费.
             # 只有失败才打点 (成功是常态, 避免 MonitorEvent 刷屏).
-            if not success:
+            if not success and not cancelled:
                 await self._publish_task_failure_event(execution_id, error_msg, error_code, frame)
             # TD-267 fix: release ConcurrencyController slot + restore
             # Device.status to ONLINE. The wiring was lost in spec-29c
@@ -629,8 +634,10 @@ class WorkerConsumer(AsyncWebsocketConsumer):
 
         # Forward the final result to the frontend execution log so users can see
         # why a task failed directly in the ExecutionMonitorPanel.
-        log_level = "OK" if success else "ERROR"
+        log_level = "OK" if success else ("WARN" if cancelled else "ERROR")
         log_message = f"[task.result] execution={execution_id} success={success}"
+        if cancelled:
+            log_message += " cancelled=true"
         if error_msg:
             log_message += f" error={error_msg}"
         await async_broadcast_to_dashboard(

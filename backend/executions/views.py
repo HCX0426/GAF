@@ -186,7 +186,16 @@ def execution_intervene_view(request, pk):
                 'resume': TaskExecution.Status.RUNNING,
                 'cancel': TaskExecution.Status.CANCELLED,
             }
-            if action in status_map:
+            if action == 'cancel':
+                # P0-2 fix: only flipping the DB status left the agent running;
+                # TaskService.cancel also sends task.cancel over the agent's
+                # channel group, releases the concurrency slot and restores
+                # the device. Keep the single entry point used by task.cancel API.
+                cancel_reason = reason or '用户手动取消'
+                from tasks.services import TaskService
+
+                execution = TaskService().cancel(execution, reason=cancel_reason)
+            elif action in status_map:
                 execution.status = status_map[action]
                 execution.save(update_fields=['status'])
 

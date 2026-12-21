@@ -541,7 +541,9 @@ class PipelineNodeExecutionMixin:
         while elapsed < seconds:
             if self._cancel_event.is_set():
                 logger.debug("%s interrupted by cancel signal", label)
-                self._cancel_event.clear()
+                # P0-2 fix: 不要在这里 clear(). 以前清掉取消信号后 return, 主循环
+                # 再查 _cancel_event 时已经看不到取消, 流水线继续往下跑 —
+                # "取消停不掉任务" 的根因之一. 保留信号, 让主循环在节点边界退出.
                 return
             if self._step_cancel_event.is_set():  # TD-353: 步骤超时
                 logger.debug("%s interrupted by step cancel signal", label)

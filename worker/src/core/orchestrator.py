@@ -79,6 +79,20 @@ class TaskOrchestrator:
         self._orchestrator_logger: StructuredLogger | None = None
         self._orchestrator_exec_id: str = ""
 
+        # P0-2 fix (cancel 传导): `cancel_task()` 以前只翻 `_state`, 碰不到真正
+        # 在跑的 PipelineEngine, 所以 task.cancel 停不掉流水线, 任务还会跑完并
+        # 上报"完成". 这里持有:
+        #   _cancel_requests — 粘性取消标记集合 (execution_id). PipelineEngine
+        #     .execute() 开头会 `_cancel_event.clear()`, 太早到达的 cancel 会被
+        #     吞掉, 因此 orchestrator 自己记一份, 在 engine.execute() 前补发.
+        #     只记带 execution_id 的取消; 不带 execution_id 的取消 (CLI / 旧调用方)
+        #     只作用于"此刻在跑的 engine", 不设粘性标记, 免得杀掉下一次执行.
+        #   _active_engines — execution_id → 正在执行的 engine, 让 cancel 指令
+        #     能按 execution_id 精确定位到对应流水线 (多实例并发时不能乱杀).
+        self._cancel_requests: set[str] = set()
+        self._cancel_lock = threading.Lock()
+        self._active_engines: dict[str, Any] = {}
+
         # spec 阶段 3 — 任务 3.1: 抽出 Verifier 模块。
         # Verifier 通过 lambda 闭包引用 self._device_manager /
         # self._image_processor，所以测试 patch
@@ -251,16 +265,49 @@ class TaskOrchestrator:
                 self._on_task_failed(result)
         return result
 
-    def cancel_task(self) -> None:
-        """取消当前任务"""
+    def cancel_task(self, execution_id: str = "") -> None:
+        """取消当前任务 — 真正把取消信号送进正在执行的 PipelineEngine.
+
+        P0-2 fix: 之前只翻 ``self._state``, 正在跑的 ``engine.execute()`` 完全
+        感知不到, 于是任务继续跑完, 之后的结果映射又把状态改写回
+        COMPLETED/FAILED — 表现为"取消无效, 还回报完成".
+
+        Args:
+            execution_id: 后端 ``task.cancel`` 帧里的 execution_id. 非空时只
+                取消该次执行; 为空 (CLI / 旧调用方) 时取消所有在跑的 engine.
+        """
         self._state = TaskState.CANCELLED
         self._delay_manager.interrupt()
-        logger.info("任务已标记为取消")
+        with self._cancel_lock:
+            if execution_id:
+                # 指定了 execution_id: 只可能命中这一次执行. engine 还没注册
+                # (cancel 比 engine.load() 先到) 时就把标记留着, 由这次执行
+                # 自己在 execute() 前补发, 绝不误杀其他并发实例的流水线.
+                self._cancel_requests.add(execution_id)
+                engine = self._active_engines.get(execution_id)
+                engines = [(execution_id, engine)] if engine is not None else []
+            else:
+                # 无 execution_id (CLI / 旧调用方): 只能作用于当前在跑的 engine.
+                # 不设粘性标记 — 没有 id 的取消无法绑定到将来的某一次执行,
+                # 留着只会把下一次运行也一起取消.
+                engines = list(self._active_engines.items())
+        for engine_exec_id, engine in engines:
+            try:
+                engine.cancel()
+                logger.info(
+                    "取消信号已送达 PipelineEngine: execution_id=%s", engine_exec_id or "<cli>",
+                )
+            except Exception as exc:
+                logger.warning(
+                    "向 PipelineEngine 发送取消信号失败 (execution_id=%s): %s",
+                    engine_exec_id or "<cli>", exc,
+                )
+        logger.info("任务已标记为取消: execution_id=%s, engines=%d", execution_id or "<all>", len(engines))
         # P0-4: emit orchestrator trace so AI can see when/why cancel happened.
         self._emit_orchestrator_event(
             event="orchestrator.task.cancelled",
             task_state=TaskState.CANCELLED.value,
-            extra={"cancel_reason": "user_requested"},
+            extra={"cancel_reason": "user_requested", "execution_id": execution_id},
         )
 
     def pause_task(self) -> None:
@@ -1068,6 +1115,26 @@ class TaskOrchestrator:
                 )
                 monitor = None
 
+        # P0-2 fix: register the live engine so cancel_task() can reach it, and
+        # replay a cancel that arrived before the engine existed (engine.execute()
+        # clears its own _cancel_event at start, so a pre-execute cancel would
+        # otherwise be lost).
+        #
+        # CLI / 旧调用方不带 execution_id, 不能都挤到同一个 "" key 上互相覆盖,
+        # 用 engine 身份生成一个匿名 key (取消无 execution_id 时会遍历全部).
+        engine_key_p0 = execution_id_p0 or f"__anon_{id(engine)}"
+        cancelled_p0 = False
+        with self._cancel_lock:
+            self._active_engines[engine_key_p0] = engine
+            cancel_pending = bool(execution_id_p0) and execution_id_p0 in self._cancel_requests
+        if cancel_pending:
+            cancelled_p0 = True
+            engine.cancel()
+            logger.info(
+                "[ORCHESTRATOR] 执行前已收到取消请求, 直接终止: execution_id=%s",
+                execution_id_p0,
+            )
+
         try:
             # Task 1.1 (B7 重试单节点, P0-1): forward start_step_index +
             # previous_results so engine skips the first N nodes and re-runs
@@ -1094,6 +1161,29 @@ class TaskOrchestrator:
         finally:
             if monitor:
                 monitor.stop()
+            # P0-2 fix: 在注销前先读一遍粘性标记 — 执行期间到达的取消只留在这里,
+            # engine 的 _cancel_event 可能因节点执行路径 (例如 delay 中断) 被清掉,
+            # 靠它判定"这次是被取消的"更可靠. 然后注销 engine, 并消费标记, 免得
+            # 泄漏到之后复用同一 execution_id 的新执行.
+            with self._cancel_lock:
+                if execution_id_p0 and execution_id_p0 in self._cancel_requests:
+                    cancelled_p0 = True
+                if self._active_engines.get(engine_key_p0) is engine:
+                    del self._active_engines[engine_key_p0]
+                if execution_id_p0:
+                    self._cancel_requests.discard(execution_id_p0)
+
+        # P0-2 fix: 被取消的执行必须如实回报 — 以前 state=CANCELLED 也会带着
+        # success=True 回到 handler, 前端看到"完成". 这里统一归一化:
+        # 取消 → success=False + error_msg, 且不再走 LLM 失败诊断 (取消不是故障).
+        if getattr(result, "state", None) == PipelineState.CANCELLED:
+            cancelled_p0 = True
+        if cancelled_p0:
+            result.success = False
+            if not getattr(result, "error_msg", ""):
+                result.error_msg = "任务已取消"
+            with contextlib.suppress(AttributeError):
+                result.state = PipelineState.CANCELLED
 
         # Attach the structured JSONL log path to the result so upstream
         # (handler → WS → backend) can read it for LLM diagnosis
@@ -1110,7 +1200,8 @@ class TaskOrchestrator:
         # surfacing the error to the user. The diagnosis is attached to
         # result.data["llm_diagnosis"] (non-blocking — LLM failure
         # leaves the original result unchanged).
-        if (not result.success and llm_client is not None
+        # P0-2 fix: 用户主动取消不是故障, 不做 LLM 诊断 (白花一次调用).
+        if (not result.success and not cancelled_p0 and llm_client is not None
                 and effective_debug_mode):
             diagnosis = self._llm_diagnose_pipeline_failure(
                 llm_client=llm_client,
@@ -1135,10 +1226,11 @@ class TaskOrchestrator:
         # 返回的是 fail_result (AutoResult), 没有 state 属性 (PipelineResult 才有).
         # 此时 result.success=False, 应映射到 TaskState.FAILED.
         result_state = getattr(result, "state", None)
-        if result_state == PipelineState.COMPLETED:
-            self._state = TaskState.COMPLETED
-        elif result_state == PipelineState.CANCELLED:
+        is_cancelled_p0 = cancelled_p0 or result_state == PipelineState.CANCELLED
+        if is_cancelled_p0:
             self._state = TaskState.CANCELLED
+        elif result_state == PipelineState.COMPLETED:
+            self._state = TaskState.COMPLETED
         else:
             self._state = TaskState.FAILED
 
@@ -1165,7 +1257,7 @@ class TaskOrchestrator:
         }
         if first_failed_error_code_p0:
             end_event_extra["first_failed_error_code"] = first_failed_error_code_p0
-        if result_state == PipelineState.COMPLETED:
+        if result_state == PipelineState.COMPLETED and not is_cancelled_p0:
             self._emit_orchestrator_event(
                 event="orchestrator.task.complete",
                 task_state=TaskState.COMPLETED.value,
@@ -1175,7 +1267,7 @@ class TaskOrchestrator:
                 pipeline_name=pipeline_json.get("metadata", {}).get("pipeline_name", "") if isinstance(pipeline_json, dict) else "",
                 extra=end_event_extra,
             )
-        elif result_state == PipelineState.CANCELLED:
+        elif is_cancelled_p0:
             self._emit_orchestrator_event(
                 event="orchestrator.task.cancelled",
                 task_state=TaskState.CANCELLED.value,

@@ -533,6 +533,105 @@ class TestExecutePipeline:
 
 
 # ============================================================
+# P0-2: cancel propagation
+# ============================================================
+
+
+class TestCancelPropagation:
+    """cancel_task() must reach the running PipelineEngine and report honestly.
+
+    Before P0-2 the orchestrator only flipped ``self._state``; the engine kept
+    running to completion and the result came back as success=True.
+    """
+
+    def _fake_engine(self, engine_cls, result):
+        engine_inst = engine_cls.return_value
+        engine_inst.execute.return_value = result
+        return engine_inst
+
+    def test_cancel_before_execute_is_replayed(self, orchestrator):
+        """cancel arriving before engine exists must still cancel that run."""
+        with patch("engine.pipeline_engine.PipelineEngine") as engine_cls:
+            engine_inst = self._fake_engine(
+                engine_cls, _build_pipeline_result(success=True, state_str="completed")
+            )
+            orchestrator.cancel_task(execution_id="exec-early")
+            result = orchestrator.execute_pipeline({"nodes": []}, execution_id="exec-early")
+
+        engine_inst.cancel.assert_called_once()
+        assert result.success is False
+        assert result.state == PipelineState.CANCELLED
+        assert result.error_msg == "任务已取消"
+        assert orchestrator.state == TaskState.CANCELLED
+        # Sticky marker consumed — a later run with the same id is not cancelled.
+        assert "exec-early" not in orchestrator._cancel_requests
+        assert orchestrator._active_engines == {}
+
+    def test_cancel_during_execute_reaches_engine(self, orchestrator):
+        """cancel_task(execution_id) while execute() is running calls engine.cancel()."""
+        seen = {}
+
+        def _execute(**_kwargs):
+            # Simulate the backend's task.cancel frame landing mid-run.
+            orchestrator.cancel_task(execution_id="exec-live")
+            seen["active"] = dict(orchestrator._active_engines)
+            return _build_pipeline_result(success=False, state_str="cancelled")
+
+        with patch("engine.pipeline_engine.PipelineEngine") as engine_cls:
+            engine_inst = engine_cls.return_value
+            engine_inst.execute.side_effect = _execute
+            result = orchestrator.execute_pipeline({"nodes": []}, execution_id="exec-live")
+
+        engine_inst.cancel.assert_called_once()
+        assert seen["active"]["exec-live"] is engine_inst
+        assert result.success is False
+        assert orchestrator.state == TaskState.CANCELLED
+        assert orchestrator._active_engines == {}
+
+    def test_engine_cancelled_state_forces_success_false(self, orchestrator):
+        """Even if the engine reports CANCELLED with success=True, upstream sees failure."""
+        with patch("engine.pipeline_engine.PipelineEngine") as engine_cls:
+            self._fake_engine(
+                engine_cls, _build_pipeline_result(success=True, state_str="cancelled")
+            )
+            result = orchestrator.execute_pipeline({"nodes": []}, execution_id="exec-x")
+
+        assert result.success is False
+        assert result.error_msg == "任务已取消"
+        assert orchestrator.state == TaskState.CANCELLED
+
+    def test_cancel_marker_is_per_execution(self, orchestrator):
+        """A run without that execution_id must not be killed by another's marker."""
+        orchestrator.cancel_task(execution_id="other-exec")
+
+        with patch("engine.pipeline_engine.PipelineEngine") as engine_cls:
+            engine_inst = self._fake_engine(
+                engine_cls, _build_pipeline_result(success=True, state_str="completed")
+            )
+            result = orchestrator.execute_pipeline({"nodes": []}, execution_id="mine")
+
+        engine_inst.cancel.assert_not_called()
+        assert result.success is True
+        assert orchestrator.state == TaskState.COMPLETED
+        # The other execution's marker survives for its own run.
+        assert "other-exec" in orchestrator._cancel_requests
+
+    def test_cancel_without_execution_id_does_not_set_sticky_marker(self, orchestrator):
+        """CLI-style cancel (no id) hits live engines only, never future runs."""
+        orchestrator.cancel_task()
+
+        assert orchestrator._cancel_requests == set()
+        with patch("engine.pipeline_engine.PipelineEngine") as engine_cls:
+            engine_inst = self._fake_engine(
+                engine_cls, _build_pipeline_result(success=True, state_str="completed")
+            )
+            result = orchestrator.execute_pipeline({"nodes": []})
+
+        engine_inst.cancel.assert_not_called()
+        assert result.success is True
+
+
+# ============================================================
 # _llm_diagnose_pipeline_failure
 # ============================================================
 
