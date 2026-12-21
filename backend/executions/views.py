@@ -595,15 +595,20 @@ def unattended_logs_view(request):
     if date_param:
         try:
             report_dt = datetime.strptime(date_param, '%Y-%m-%d')
-            tz_now = timezone.now()
-            day_start = tz_now.replace(
-                year=report_dt.year, month=report_dt.month, day=report_dt.day,
-                hour=0, minute=0, second=0, microsecond=0,
-            )
-            day_end = day_start + timedelta(days=1)
-            logs_qs = logs_qs.filter(created_at__gte=day_start, created_at__lt=day_end)
         except ValueError:
-            pass
+            logger.warning('unattended_logs_view: 非法 date 参数 %r', date_param)
+            return unified_response(
+                message='date 参数格式无效，需为 YYYY-MM-DD',
+                code=ErrorCode.INVALID_PARAMS,
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        tz_now = timezone.now()
+        day_start = tz_now.replace(
+            year=report_dt.year, month=report_dt.month, day=report_dt.day,
+            hour=0, minute=0, second=0, microsecond=0,
+        )
+        day_end = day_start + timedelta(days=1)
+        logs_qs = logs_qs.filter(created_at__gte=day_start, created_at__lt=day_end)
 
     if search_param:
         logs_qs = logs_qs.filter(action_taken__icontains=search_param)

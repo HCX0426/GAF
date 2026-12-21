@@ -419,8 +419,14 @@ class PluginSandboxExecViewTests(PluginViewTestBase):
         fake_process.pid = 4242
 
         # Mock os.path.exists to True (both extract_dir and entry_path checks)
-        # and mock subprocess.Popen to avoid starting a real process
+        # and mock subprocess.Popen to avoid starting a real process.
+        # Popen is mocked here, so _spawn_sandbox_process 里的沙箱日志路径也要替换,
+        # 否则每次跑测试都会在 debug/plugins/ 留一个空日志文件。
+        tmpdir = tempfile.mkdtemp(prefix='gaf-sandbox-test-')
+        self.addCleanup(shutil.rmtree, tmpdir, True)
         with mock.patch('plugins.views.subprocess.Popen', return_value=fake_process), \
+             mock.patch('plugins.views._sandbox_log_path',
+                        return_value=os.path.join(tmpdir, 'sandbox.log')), \
              mock.patch('plugins.views.os.path.exists', return_value=True):
             resp = self.client.post(f'/api/v2/plugins/{pkg.pk}/sandbox-exec/')
 
@@ -431,3 +437,19 @@ class PluginSandboxExecViewTests(PluginViewTestBase):
         sb = PluginSandbox.objects.filter(plugin=pkg, status='running').first()
         self.assertIsNotNone(sb)
         self.assertEqual(sb.pid, 4242)
+
+    def test_reaper_marks_sandbox_stopped_on_clean_exit(self):
+        """回收线程：子进程正常退出后把 running 记录迁到 stopped。"""
+        from plugins import views as plugin_views
+
+        pkg = PluginPackage.objects.create(name='sb-exit', version='1.0', is_installed=True)
+        sandbox = PluginSandbox.objects.create(plugin=pkg, pid=5150, status='running')
+
+        fake_process = mock.Mock()
+        fake_process.wait.return_value = 0
+
+        plugin_views._reap_sandbox_process(5150, fake_process)
+
+        sandbox.refresh_from_db()
+        self.assertEqual(sandbox.status, PluginSandbox.Status.STOPPED)
+        self.assertNotIn(5150, plugin_views._sandbox_processes)

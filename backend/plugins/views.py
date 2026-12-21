@@ -6,11 +6,14 @@ import logging
 import os
 import subprocess
 import tempfile
+import threading
+import time
 import zipfile
 from pathlib import Path
 
 import yaml
 from django.conf import settings
+from django.db import close_old_connections
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiTypes, extend_schema
 from gaf_core.audit_constants import AuditAction, AuditResourceType, get_client_ip
@@ -24,6 +27,110 @@ from accounts.permissions import RoleBasedPermission
 from .models import PluginPackage, PluginSandbox
 
 logger = logging.getLogger(__name__)
+
+# 本进程启动的沙箱子进程: pid -> Popen. 用于回收 (wait) 与确认运行状态。
+# Popen 对象必须被持有 —— 一旦被垃圾回收, subprocess 会发出 ResourceWarning,
+# 且父进程拿不到退出码, 子进程退出后留下的表项永远不会被清理。
+_sandbox_processes: dict[int, subprocess.Popen] = {}
+_sandbox_processes_lock = threading.Lock()
+
+# 等待子进程退出的上限 (秒)。插件是长驻进程, 回收线程会一直阻塞在 wait(),
+# 只有测试或进程异常退出时才会很快返回。
+_SANDBOX_REAP_TIMEOUT = 60
+
+
+def _sandbox_log_path(plugin_name: str, version: str) -> str:
+    """沙箱子进程 stdout/stderr 落盘路径 (<DEBUG_DIR>/plugins/<name>-<version>-<ts>.log)。"""
+    log_dir = Path(settings.DEBUG_DIR) / 'plugins'
+    log_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = ''.join(c if c.isalnum() or c in '-_.' else '_' for c in plugin_name)
+    safe_version = ''.join(c if c.isalnum() or c in '-_.' else '_' for c in version)
+    return str(log_dir / f'{safe_name}-{safe_version}-{time.time_ns()}.log')
+
+
+def _reap_sandbox_process(pid: int, process: subprocess.Popen) -> None:
+    """在后台线程里 wait() 子进程, 回收退出码与 _sandbox_processes 表项。
+
+    插件是长驻进程: 单次 wait 超时后不放弃, 而是循环等下去 —— 必须一直持有
+    Popen 对象, 否则子进程退出时没人收尸 (POSIX 下留僵尸), 退出码也拿不到。
+    """
+    try:
+        returncode = None
+        while True:
+            try:
+                returncode = process.wait(timeout=_SANDBOX_REAP_TIMEOUT)
+                break
+            except subprocess.TimeoutExpired:
+                # 仍在运行 — 正常情况, 不阻塞、不 kill, 继续等。
+                logger.debug('PluginSandbox: pid=%s still running after %ss', pid, _SANDBOX_REAP_TIMEOUT)
+        logger.info('PluginSandbox: pid=%s exited with code %s', pid, returncode)
+        # 插件结束后把 DB 记录从 running 迁走, 否则 "已在运行中" 的 409
+        # 会永久挡住这个插件的下一次启动。
+        _mark_sandbox_finished(
+            pid,
+            PluginSandbox.Status.STOPPED if returncode == 0 else PluginSandbox.Status.ERROR,
+        )
+    except Exception as e:  # noqa: BLE001 - 回收线程不能抛
+        logger.warning('PluginSandbox: reap pid=%s failed: %s', pid, e, exc_info=True)
+    finally:
+        with _sandbox_processes_lock:
+            _sandbox_processes.pop(pid, None)
+
+
+def _mark_sandbox_finished(pid: int, new_status) -> None:
+    """把该 pid 的 running 沙箱记录迁到终态 (回收线程内调用, 需自管 DB 连接)。"""
+    try:
+        close_old_connections()
+        PluginSandbox.objects.filter(pid=pid, status=PluginSandbox.Status.RUNNING).update(status=new_status)
+    except Exception as e:  # noqa: BLE001 - 回收线程不能抛
+        logger.warning('PluginSandbox: update status for pid=%s failed: %s', pid, e, exc_info=True)
+    finally:
+        close_old_connections()
+
+
+def _terminate_sandbox_process(process: subprocess.Popen) -> None:
+    """启动后出错时的回滚: 结束刚拉起的子进程并注销。"""
+    pid = getattr(process, 'pid', None)
+    try:
+        process.kill()
+        process.wait(timeout=5)
+    except Exception as e:  # noqa: BLE001 - 回滚路径不能抛
+        logger.warning('PluginSandbox: kill pid=%s failed: %s', pid, e)
+    if pid is not None:
+        with _sandbox_processes_lock:
+            _sandbox_processes.pop(pid, None)
+
+
+def _spawn_sandbox_process(entry_path: str, extract_dir: str) -> subprocess.Popen:
+    """启动插件子进程, 输出重定向到文件, 并登记后台回收线程。
+
+    不再用 ``stdout=PIPE``: 父进程从不读 pipe, 插件输出写满 OS pipe buffer
+    (~64KB) 后子进程会永久阻塞; 父进程丢掉 Popen 对象还会泄漏 fd。
+    """
+    log_path = _sandbox_log_path(Path(extract_dir).parent.name, Path(extract_dir).name)
+    log_file = open(log_path, 'ab')  # noqa: SIM115 - 由子进程继承, 父进程立刻关闭
+    try:
+        process = subprocess.Popen(
+            ['python', entry_path],
+            cwd=extract_dir,
+            stdin=subprocess.DEVNULL,
+            stdout=log_file,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+    finally:
+        # 子进程已继承 fd, 父进程不再需要这份句柄 (否则每个沙箱泄漏一个 fd)。
+        log_file.close()
+
+    with _sandbox_processes_lock:
+        _sandbox_processes[process.pid] = process
+    threading.Thread(
+        target=_reap_sandbox_process,
+        args=(process.pid, process),
+        name=f'plugin-sandbox-reaper-{process.pid}',
+        daemon=True,
+    ).start()
+    return process
 
 
 def _safe_extract_zip(zf: zipfile.ZipFile, dest_dir: str) -> None:
@@ -481,14 +588,9 @@ class PluginSandboxExecView(APIView):
         if not os.path.exists(entry_path):
             return Response({'error': f'入口文件不存在: {entry_point}'}, status=status.HTTP_400_BAD_REQUEST)
 
+        process = None
         try:
-            process = subprocess.Popen(
-                ['python', entry_path],
-                cwd=extract_dir,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                start_new_session=True,
-            )
+            process = _spawn_sandbox_process(entry_path, extract_dir)
 
             sandbox = PluginSandbox.objects.create(
                 plugin=pkg,
@@ -517,8 +619,13 @@ class PluginSandboxExecView(APIView):
             })
         except Exception as e:
             logger.error("PluginSandboxExec: failed: %s", e, exc_info=True)
+            # 子进程已拉起但落库/审计失败: 必须结束它, 否则 API 报错的同时
+            # 有个无人追踪的插件进程在后台跑。
+            if process is not None:
+                _terminate_sandbox_process(process)
             PluginSandbox.objects.create(
                 plugin=pkg,
+                pid=process.pid if process is not None else None,
                 status=PluginSandbox.Status.ERROR,
             )
             return Response({'error': f'沙箱启动失败: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

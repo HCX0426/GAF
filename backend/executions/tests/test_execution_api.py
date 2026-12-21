@@ -446,3 +446,13 @@ class UnattendedLogsViewTests(BaseExecutionTestCase):
         for group in response.data['grouped_by_device_account']:
             for log in group['logs']:
                 self.assertTrue(required_fields.issubset(log.keys()))
+
+    def test_invalid_date_returns_400(self):
+        """非法 date 参数应返回 400，而不是静默忽略过滤条件"""
+        request = self.factory.get('/api/executions/unattended-logs/?date=2026-99-99')
+        force_authenticate(request, user=self.user)
+        response = unattended_logs_view(request)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data['code'], 1001)  # ErrorCode.INVALID_PARAMS
+        self.assertIsNone(response.data['data'])
