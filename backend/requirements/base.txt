@@ -27,3 +27,6 @@ langchain>=1.0,<2.0
 langgraph>=1.0,<2.0
 langchain-openai>=1.0,<2.0
 langchain-core>=1.0,<2.0
+# device_bridge/platforms/windows 在 backend 进程内加载并 import win32*/comtypes.
+pywin32>=305; sys_platform == "win32"
+comtypes>=1.2; sys_platform == "win32"

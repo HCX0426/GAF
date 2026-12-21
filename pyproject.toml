@@ -47,6 +47,12 @@ dependencies = [
     # 声明 — 与 APScheduler 同类的 "requirements 有、pyproject 无" 配置漂移,
     # 裸机 prod 环境首个请求即 ModuleNotFoundError.
     "whitenoise>=6.7,<7.0",
+    # backend/device_bridge/platforms/windows/ 在 backend 进程内加载
+    # (workers/view_sets/*, workers/worker_runtime.py), 其中 discovery.py /
+    # ld_opengl.py 直接 import win32gui/win32process/win32api/win32con.
+    # 此前只在 worker/requirements.txt 声明, 而 worker/src 并不 import 它们.
+    "pywin32>=305; sys_platform == \"win32\"",
+    "comtypes>=1.2; sys_platform == \"win32\"",
 ]
 
 [project.optional-dependencies]

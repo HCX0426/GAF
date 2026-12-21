@@ -24,18 +24,36 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Supported OpenCV template matching methods
-MATCH_METHODS = {
-    "TM_SQDIFF": cv2.TM_SQDIFF,
-    "TM_SQDIFF_NORMED": cv2.TM_SQDIFF_NORMED,
-    "TM_CCORR": cv2.TM_CCORR,
-    "TM_CCORR_NORMED": cv2.TM_CCORR_NORMED,
-    "TM_CCOEFF": cv2.TM_CCOEFF,
-    "TM_CCOEFF_NORMED": cv2.TM_CCOEFF_NORMED,
-}
+# Supported OpenCV template matching methods. Resolved lazily (see
+# _match_methods / _sqdiff_methods): evaluating cv2.TM_* at import time turns
+# a broken cv2 install into an import-time failure for the whole
+# `engine.nodes` package instead of a clear error at this node.
+_MATCH_METHOD_NAMES = (
+    "TM_SQDIFF",
+    "TM_SQDIFF_NORMED",
+    "TM_CCORR",
+    "TM_CCORR_NORMED",
+    "TM_CCOEFF",
+    "TM_CCOEFF_NORMED",
+)
+_SQDIFF_METHOD_NAMES = ("TM_SQDIFF", "TM_SQDIFF_NORMED")
 
-# Methods where lower value = better match (need to invert confidence)
-SQDIFF_METHODS = {cv2.TM_SQDIFF, cv2.TM_SQDIFF_NORMED}
+
+def _resolve_cv2_method(name: str) -> int:
+    try:
+        return getattr(cv2, name)
+    except AttributeError as exc:  # pragma: no cover - broken cv2 install
+        raise RuntimeError(
+            f"cv2 缺少常量 {name}（cv2 安装不完整或退化成 namespace package）：{cv2}"
+        ) from exc
+
+
+def _match_methods() -> dict[str, int]:
+    return {name: _resolve_cv2_method(name) for name in _MATCH_METHOD_NAMES}
+
+
+def _sqdiff_methods() -> set[int]:
+    return {_resolve_cv2_method(name) for name in _SQDIFF_METHOD_NAMES}
 
 
 def _get_template_config_value(config: dict) -> Any:
@@ -791,7 +809,7 @@ class TemplateMatchNode(PipelineNode):
             result_map = cv2.matchTemplate(search_region, scaled_template, cv_method)
             _, max_val, _, max_loc = cv2.minMaxLoc(result_map)
 
-            if cv_method in SQDIFF_METHODS:
+            if cv_method in _sqdiff_methods():
                 _, min_val, _, min_loc = cv2.minMaxLoc(result_map)
                 confidence = 1.0 - min_val
                 match_loc = min_loc
@@ -976,7 +994,7 @@ class TemplateMatchNode(PipelineNode):
         # transformer is present.
         roi_coord_type_str = str(self.config.get("roi_coord_type", "base")).lower()
 
-        cv_method = MATCH_METHODS.get(method_name, cv2.TM_CCOEFF_NORMED)
+        cv_method = _match_methods().get(method_name, cv2.TM_CCOEFF_NORMED)
 
         if transformer is not None:
             with Timer("pipeline.node.template_match", tags={"node_id": self.id, "node_type": "template_match"}):
@@ -1099,7 +1117,7 @@ class TemplateMatchNode(PipelineNode):
                 result_map = cv2.matchTemplate(search_region, template, cv_method)
                 _, max_val, _, max_loc = cv2.minMaxLoc(result_map)
 
-                if cv_method in SQDIFF_METHODS:
+                if cv_method in _sqdiff_methods():
                     _, min_val, _, min_loc = cv2.minMaxLoc(result_map)
                     confidence = 1.0 - min_val
                     match_loc = min_loc
