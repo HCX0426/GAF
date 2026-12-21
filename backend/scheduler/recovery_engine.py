@@ -792,11 +792,38 @@ def _resolve_agent_or_device_owner(target_id):
         return None, None
 
 
+def _agent_device_id_for(agent_id, device_id):
+    """把 DB ``Device.id`` 翻译成 agent 侧 device_id 字符串.
+
+    agent 端 ``DeviceManager`` 以字符串键存设备 (``windows-hwnd-{hwnd}`` /
+    ``windows-title-{title}`` / ``{id}``)，DB 主键在 agent 上并不存在。
+    只发 target_id 时 agent 无法定位目标，只能误用 active device。
+
+    Returns:
+        agent 侧 device_id 字符串；解析不出时返回 ``''``（agent 端按
+        target_id 自行兜底，或显式报错）。
+    """
+    from protocol.services import map_db_device_ids_to_agent_strings
+
+    try:
+        mapped = map_db_device_ids_to_agent_strings(agent_id, [device_id])
+    except Exception:
+        logger.warning(
+            'device.command: 无法把 device_id=%s 映射为 agent device_id',
+            device_id, exc_info=True,
+        )
+        return ''
+    return mapped[0] if mapped else ''
+
+
 def _action_device_command(action_type, target_id, config):
     """通过 WS device.command 帧派发命令到 agent 拥有的设备.
 
     Device 命令: restart_app / relogin / notify_only / restart_emulator /
     reconnect_adb / switch_backup.
+
+    payload 同时携带 ``target_id``（DB Device.id）与 ``agent_device_id``
+    （agent 侧标识），agent 端据此定位设备而不是落到 active device。
     """
     from asgiref.sync import async_to_sync
     from channels.layers import get_channel_layer
@@ -819,6 +846,8 @@ def _action_device_command(action_type, target_id, config):
             'error': 'cannot resolve agent for target_id',
         }
 
+    agent_device_id = _agent_device_id_for(agent_id, device_id)
+
     async_to_sync(channel_layer.group_send)(
         f'agent_{agent_id}',
         {
@@ -826,6 +855,7 @@ def _action_device_command(action_type, target_id, config):
             'payload': {
                 'command': action_type,
                 'target_id': target_id,
+                'agent_device_id': agent_device_id,
                 'config': config,
             },
         },
@@ -837,6 +867,7 @@ def _action_device_command(action_type, target_id, config):
         'target_id': target_id,
         'details': {
             'agent_id': agent_id,
+            'agent_device_id': agent_device_id,
         },
     }
 

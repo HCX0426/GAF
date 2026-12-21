@@ -24,6 +24,10 @@ def _make_handler() -> MessageHandler:
     orch = MagicMock()
     orch._device_manager = MagicMock()
     orch._device_manager.get_active_device.return_value = None
+    # device.command resolves its target through get_device(); default to
+    # "no such device" so a test only resolves what it explicitly registers.
+    orch._device_manager.get_device.return_value = None
+    orch._device_manager._devices = {}
     handler = MessageHandler(orch)
     handler.send_callback = MagicMock()
     # _send_to_server gates on self._loop + is_running() before calling
@@ -76,11 +80,11 @@ class TestHandleDeviceCommand:
         assert args["success"] is False
         assert "emulator_type" in args["output"]["error"]
 
-    def test_reconnect_adb_uses_active_device(self):
+    def test_reconnect_adb_resolves_target_device(self):
         handler = _make_handler()
         device = MagicMock()
         device.device_id = "dev1"
-        handler._orchestrator._device_manager.get_active_device.return_value = device
+        handler._orchestrator._device_manager.get_device.return_value = device
         handler.handle_device_command(
             {"command": "reconnect_adb", "target_id": 7, "config": {}}
         )
@@ -89,11 +93,26 @@ class TestHandleDeviceCommand:
         assert args["success"] is True
         assert args["output"]["device_id"] == "dev1"
 
+    def test_reconnect_adb_no_target_uses_active_device(self):
+        handler = _make_handler()
+        device = MagicMock()
+        device.device_id = "dev1"
+        handler._orchestrator._device_manager.get_active_device.return_value = device
+        handler.handle_device_command({"command": "reconnect_adb", "config": {}})
+        device.connect.assert_called_once()
+
     def test_reconnect_adb_no_device_reports_error(self):
         handler = _make_handler()
         handler.handle_device_command(
             {"command": "reconnect_adb", "target_id": 7, "config": {}}
         )
+        args = handler.send_callback.call_args.args[1]
+        assert args["success"] is False
+        assert "not found" in args["output"]["error"]
+
+    def test_reconnect_adb_without_target_and_no_active_device(self):
+        handler = _make_handler()
+        handler.handle_device_command({"command": "reconnect_adb", "config": {}})
         args = handler.send_callback.call_args.args[1]
         assert args["success"] is False
         assert "no active device" in args["output"]["error"]
@@ -141,9 +160,9 @@ class TestRestartAppExecutor:
 
     def _handler_with_device(self, device_type: str) -> MessageHandler:
         handler = _make_handler()
-        handler._orchestrator._device_manager.get_active_device.return_value = (
-            self._device(device_type)
-        )
+        device = self._device(device_type)
+        handler._orchestrator._device_manager.get_active_device.return_value = device
+        handler._orchestrator._device_manager.get_device.return_value = device
         return handler
 
     def test_android_force_stop_then_monkey_launch(self):
@@ -230,14 +249,134 @@ class TestRestartAppExecutor:
         assert args["success"] is False
         assert "config.command" in args["output"]["error"]
 
-    def test_no_active_device_reports_error(self):
+    def test_no_target_and_no_active_device_reports_error(self):
         handler = _make_handler()
         handler.handle_device_command(
-            {"command": "restart_app", "target_id": 9, "config": {}}
+            {"command": "restart_app", "config": {"package": "com.x"}}
         )
         args = handler.send_callback.call_args.args[1]
         assert args["success"] is False
         assert "requires an active device" in args["output"]["error"]
+
+    def test_unresolvable_target_reports_error_instead_of_active_device(self):
+        """多设备 agent: target 解析不到时必须报错, 不能落到 active device."""
+        handler = _make_handler()
+        active = MagicMock()
+        active.device_id = "dev-active"
+        handler._orchestrator._device_manager.get_active_device.return_value = active
+        with patch("engine.nodes.app_control._run_adb") as mock_run:
+            handler.handle_device_command(
+                {
+                    "command": "restart_app",
+                    "target_id": 99,
+                    "agent_device_id": "windows-hwnd-404",
+                    "config": {"package": "com.x"},
+                }
+            )
+        mock_run.assert_not_called()
+        args = handler.send_callback.call_args.args[1]
+        assert args["success"] is False
+        assert "target device not found" in args["output"]["error"]
+        assert "windows-hwnd-404" in args["output"]["error"]
+
+
+class TestDeviceCommandTargetResolution:
+    """device.command must act on the backend-named target, not active device."""
+
+    def test_agent_device_id_selects_non_active_device(self):
+        handler = _make_handler()
+        active = MagicMock()
+        active.device_id = "dev-active"
+        target = MagicMock()
+        target.device_id = "windows-hwnd-777"
+        handler._orchestrator._device_manager.get_active_device.return_value = active
+
+        def _get(device_id):
+            return {"windows-hwnd-777": target}.get(device_id)
+
+        handler._orchestrator._device_manager.get_device.side_effect = _get
+        handler.handle_device_command(
+            {
+                "command": "reconnect_adb",
+                "target_id": 12,
+                "agent_device_id": "windows-hwnd-777",
+            }
+        )
+        target.connect.assert_called_once()
+        active.connect.assert_not_called()
+        args = handler.send_callback.call_args.args[1]
+        assert args["success"] is True
+        assert args["output"]["device_id"] == "windows-hwnd-777"
+        assert args["device_id"] == "windows-hwnd-777"
+
+    def test_restart_app_targets_named_device(self):
+        handler = _make_handler()
+        active = MagicMock()
+        active.device_type = "windows"
+        active.device_id = "dev-active"
+        target = MagicMock()
+        target.device_type = "emulator"
+        target.device_id = "adb-emulator-1"
+        handler._orchestrator._device_manager.get_active_device.return_value = active
+
+        def _get(device_id):
+            return {"adb-emulator-1": target}.get(device_id)
+
+        handler._orchestrator._device_manager.get_device.side_effect = _get
+        with patch(
+            "engine.nodes.app_control._run_adb",
+            side_effect=[(0, "", ""), (0, "", "")],
+        ) as mock_run:
+            handler.handle_device_command(
+                {
+                    "command": "restart_app",
+                    "target_id": 3,
+                    "agent_device_id": "adb-emulator-1",
+                    "config": {"package": "com.x"},
+                }
+            )
+        assert mock_run.call_count == 2
+        args = handler.send_callback.call_args.args[1]
+        assert args["success"] is True
+        assert args["output"]["device_type"] == "emulator"
+        assert args["device_id"] == "adb-emulator-1"
+
+    def test_windows_target_matched_by_window_handle_attribute(self):
+        """target_id 直接是 hwnd 时按属性扫描命中."""
+        handler = _make_handler()
+        device = MagicMock()
+        device.device_id = "windows-hwnd-555"
+        device.name = "MuMu"
+        device._window_title = "MuMu模拟器12"
+        device._window_mgr.hwnd = 555
+        device._serial = ""
+        device._adb_serial = ""
+        handler._orchestrator._device_manager._devices = {"x": device}
+        handler.handle_device_command(
+            {"command": "reconnect_adb", "target_id": "555"}
+        )
+        device.connect.assert_called_once()
+        args = handler.send_callback.call_args.args[1]
+        assert args["success"] is True
+        assert args["device_id"] == "windows-hwnd-555"
+
+    def test_no_target_falls_back_to_active_device(self):
+        handler = _make_handler()
+        active = MagicMock()
+        active.device_id = "dev-active"
+        handler._orchestrator._device_manager.get_active_device.return_value = active
+        handler.handle_device_command({"command": "reconnect_adb"})
+        active.connect.assert_called_once()
+
+    def test_no_device_manager_reports_error(self):
+        handler = _make_handler()
+        handler._orchestrator._device_manager = None
+        handler.handle_device_command(
+            {"command": "reconnect_adb", "target_id": 4}
+        )
+        args = handler.send_callback.call_args.args[1]
+        assert args["success"] is False
+        assert "no device manager" in args["output"]["error"]
 
 
 class TestNotifyOnlyExecutor:

@@ -2840,6 +2840,60 @@ class TestExecuteRecoveryActionRealActions(TestCase):
                 send_args = device_command_calls[0].args
                 self.assertEqual(send_args[1]['payload']['command'], action_type)
                 self.assertEqual(send_args[1]['payload']['target_id'], device.id)
+                # DB Device.id is meaningless to the agent; the payload must
+                # also carry the agent-side id (windows-title-{name} here,
+                # since this device has no window_handle).
+                self.assertEqual(
+                    send_args[1]['payload']['agent_device_id'],
+                    f'windows-title-{device.name}',
+                )
+
+    def test_device_command_payload_carries_agent_side_device_id(self):
+        """agent_device_id 按 map_db_device_ids_to_agent_strings 规则映射.
+
+        Windows + window_handle → ``windows-hwnd-{hwnd}``；非 Windows →
+        ``str(Device.id)``。agent 端据此定位设备，而不是落到 active device。
+        """
+        from workers.models import Device as DeviceModel
+
+        windows_device = _make_device(self.agent, name='hwnd-device')
+        windows_device.window_handle = '123456'
+        windows_device.save(update_fields=['window_handle'])
+        android_device = DeviceModel.objects.create(
+            agent=self.agent,
+            name='emulator-device',
+            device_type=DeviceModel.DeviceType.EMULATOR,
+            status=DeviceModel.Status.ONLINE,
+        )
+
+        cases = [
+            (windows_device, 'windows-hwnd-123456'),
+            (android_device, str(android_device.id)),
+        ]
+        for device, expected in cases:
+            with (
+                patch('channels.layers.get_channel_layer') as mock_get_layer,
+                patch('asgiref.sync.async_to_sync') as mock_async,
+            ):
+                mock_layer = MagicMock()
+                mock_get_layer.return_value = mock_layer
+                mock_send = MagicMock(return_value=None)
+                mock_async.return_value = mock_send
+
+                result = execute_recovery_action(
+                    action_type='restart_app',
+                    target_id=device.id,
+                    config={},
+                )
+
+            self.assertTrue(result['success'], f'got: {result}')
+            self.assertEqual(result['details']['agent_device_id'], expected)
+            payload = next(
+                c.args[1]['payload'] for c in mock_send.call_args_list
+                if len(c.args) == 2
+                and c.args[1].get('type') == 'device.command'
+            )
+            self.assertEqual(payload['agent_device_id'], expected)
 
     def test_device_command_action_unresolvable_target_returns_error(self):
         """target_id 无法解析到 agent 时返回 success=False."""

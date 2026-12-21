@@ -753,27 +753,31 @@ class MessageHandler:
         never a fake success.
 
         Args:
-            data: ``{"command": "...", "target_id": ..., "config": {...}}``
+            data: ``{"command": "...", "target_id": ...,
+                "agent_device_id": "...", "config": {...}}``
             trace_id: WS frame top-level trace_id, passed by
                 _dispatch_to_handler.
         """
         command = data.get("command", "")
         target_id = data.get("target_id")
+        agent_device_id = str(data.get("agent_device_id", "") or "")
         config = data.get("config", {}) or {}
         if trace_id:
             current_user_trace_id.set(trace_id)
         logger.info(
-            "[AGENT] 收到设备恢复命令: command=%s, target_id=%s",
-            command, target_id,
+            "[AGENT] 收到设备恢复命令: command=%s, target_id=%s, agent_device_id=%s",
+            command, target_id, agent_device_id,
         )
 
         success = False
         output: dict[str, Any] = {}
 
         device_manager = getattr(self._orchestrator, "_device_manager", None)
-        active_device = None
-        if device_manager is not None:
-            active_device = device_manager.get_active_device()
+        # Device-bound commands act on the target the backend named, never on
+        # whichever device happens to be active (an agent may host several).
+        target_device, target_error = self._resolve_device_for_command(
+            target_id, agent_device_id, device_manager,
+        )
 
         if command == "restart_emulator":
             from devices.emulator_controller import EmulatorController
@@ -794,17 +798,24 @@ class MessageHandler:
                 except Exception as exc:
                     output["error"] = f"restart_emulator failed: {exc}"
         elif command == "reconnect_adb":
-            if active_device is None:
+            if target_error:
+                output["error"] = target_error
+            elif target_device is None:
                 output["error"] = "no active device to reconnect"
             else:
                 try:
-                    active_device.connect()
+                    target_device.connect()
                     success = True
-                    output["device_id"] = getattr(active_device, "device_id", "")
+                    output["device_id"] = getattr(target_device, "device_id", "")
                 except Exception as exc:
                     output["error"] = f"reconnect_adb failed: {exc}"
         elif command == "restart_app":
-            success, output = self._exec_restart_app(active_device, config)
+            if target_error:
+                success, output = False, {"error": target_error}
+            else:
+                success, output = self._exec_restart_app(target_device, config)
+                if target_device is not None:
+                    output["device_id"] = getattr(target_device, "device_id", "")
         elif command == "notify_only":
             success, output = self._exec_notify_only(config)
         elif command in ("relogin", "switch_backup", "switch_account",
@@ -825,15 +836,97 @@ class MessageHandler:
         else:
             output["error"] = f"unknown device command: {command}"
 
-        self._send_to_server(
-            "device.action_result",
-            {
-                "command": command,
-                "target_id": target_id,
-                "success": success,
-                "output": output,
-                "execution_id": data.get("execution_id", ""),
-            },
+        result_payload: dict[str, Any] = {
+            "command": command,
+            "target_id": target_id,
+            "success": success,
+            "output": output,
+            "execution_id": data.get("execution_id", ""),
+        }
+        if target_device is not None:
+            result_payload["device_id"] = getattr(target_device, "device_id", "")
+        self._send_to_server("device.action_result", result_payload)
+
+    def _resolve_device_for_command(
+        self,
+        target_id: Any,
+        agent_device_id: str,
+        device_manager: Any,
+    ) -> tuple[Any | None, str]:
+        """Resolve the device a ``device.command`` frame is addressed to.
+
+        The backend sends ``target_id`` = DB ``Device.id`` (an integer it
+        uses for its own rows), which is NOT the agent-side ``device_id``
+        string (``windows-hwnd-{hwnd}`` / ``windows-title-{title}`` /
+        ``adb-{type}-{hash}``). It also sends ``agent_device_id``, the agent
+        identifier produced by the same rule as
+        ``protocol.services.map_db_device_ids_to_agent_strings``. A command
+        must never silently act on the active device when the target cannot
+        be resolved — that restarts the wrong game.
+
+        Resolution order:
+        1. ``agent_device_id`` (authoritative when the backend supplied it).
+        2. ``str(target_id)`` as an agent device_id (emulator devices are
+           keyed by the backend id in some flows).
+        3. Windows hwnd / window title candidates derived from target_id.
+        4. Attribute scan (hwnd / title / name / serial) against target_id.
+
+        Returns:
+            ``(device, "")`` on success, ``(None, "")`` when no target was
+            given (caller falls back to the active device), or
+            ``(None, "<error>")`` when a target was given but not found.
+        """
+        target_text = str(target_id).strip() if target_id is not None else ""
+        has_target = bool(target_text) or bool(agent_device_id)
+        if not has_target:
+            return device_manager.get_active_device() if device_manager else None, ""
+        if device_manager is None:
+            return None, "agent has no device manager; cannot resolve target device"
+
+        candidates: list[str] = []
+        if agent_device_id:
+            candidates.append(agent_device_id)
+        if target_text:
+            candidates.extend([
+                target_text,
+                f"windows-hwnd-{target_text}",
+                f"windows-title-{target_text}",
+            ])
+        for candidate in candidates:
+            dev = device_manager.get_device(candidate)
+            if dev is not None:
+                logger.info(
+                    "device.command 命中设备: id=%s (target_id=%s, agent_device_id=%s)",
+                    dev.device_id, target_id, agent_device_id,
+                )
+                return dev, ""
+
+        # Last resort: attribute scan so a renamed/derived id still matches.
+        hwnd_hint = _parse_hwnd(target_text)
+        for dev in getattr(device_manager, "_devices", {}).values():
+            if (
+                (agent_device_id and getattr(dev, "device_id", "") == agent_device_id)
+                or (target_text and target_text in (
+                    str(getattr(dev, "name", "")),
+                    str(getattr(dev, "_window_title", "") or ""),
+                    self._device_serial(dev),
+                ))
+                or (
+                    hwnd_hint
+                    and _parse_hwnd(
+                        getattr(getattr(dev, "_window_mgr", None), "hwnd", None),
+                    ) == hwnd_hint
+                )
+            ):
+                logger.info(
+                    "device.command 按属性命中设备: id=%s (target_id=%s)",
+                    dev.device_id, target_id,
+                )
+                return dev, ""
+
+        return None, (
+            f"target device not found on agent: target_id={target_id}, "
+            f"agent_device_id={agent_device_id or '-'}"
         )
 
     def _exec_restart_app(
