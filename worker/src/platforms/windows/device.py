@@ -200,6 +200,18 @@ class WindowsDevice(BaseDevice):
             record_screenshot()
         return result
 
+    def _raise_on_input_failure(self, result: Any, action: str) -> None:
+        """把输入 handler 的失败结果转成异常。
+
+        ``click()`` 等方法的契约是返回 ``None`` (见 ``BaseDevice.click``), 上层
+        节点只能靠 ``DeviceError`` 感知失败。这里若只记日志, 节点会把「点击
+        被 UIPI 拒绝 / PostMessage 投递失败」当成成功继续往下走。
+        """
+        if result is None or getattr(result, "success", True):
+            return
+        error = getattr(result, "error", None) or f"{action} 失败"
+        raise DeviceError(f"{action} failed: {error}")
+
     @require_operable
     def click(self, x: int, y: int) -> None:
         """Click at coordinates using current input mode (foreground/background).
@@ -208,27 +220,33 @@ class WindowsDevice(BaseDevice):
         `set_dpi_ratio()` 必须在调用前由 orchestrator 注入 (DPI=100% 时 ratio=1.0,
         logical == physical)。内部 `_input_handler.click` 会调
         `_logical_to_physical()` 转 physical 后传给 ClientToScreen/SendInput。
+
+        Raises:
+            DeviceError: 输入事件未真正注入 (UIPI 拒绝、前台锁定等)。
         """
         target = self._get_target()
         result = self._input_handler.click(target, x, y)
-        if not result.success:
-            logger.warning("Click failed: %s", result.error)
+        self._raise_on_input_failure(result, f"click at ({x}, {y})")
 
     @require_operable
     def key_press(self, key: str) -> None:
-        """Press a key using current input mode"""
+        """Press a key using current input mode
+
+        Raises:
+            DeviceError: 按键事件未真正注入。
+        """
         target = self._get_target()
         result = self._input_handler.key_press(target, key)
-        if not result.success:
-            logger.warning("Key press failed: %s", result.error)
+        self._raise_on_input_failure(result, f"key_press {key}")
 
     @require_operable
     def key_combo(self, modifiers: list[str], key: str) -> None:
         """Press a real modifier+key combo (TD-398)."""
         target = self._get_target()
         result = self._input_handler.key_combo(target, modifiers, key)
-        if not result.success:
-            logger.warning("Key combo failed: %s", result.error)
+        self._raise_on_input_failure(
+            result, f"key_combo {'+'.join([*modifiers, key])}"
+        )
 
     def set_dpi_ratio(self, ratio: float) -> None:
         """Set the logical-to-physical DPI scale ratio on the input handler.
@@ -269,11 +287,14 @@ class WindowsDevice(BaseDevice):
 
     @require_operable
     def text_input(self, text: str) -> None:
-        """Input text using current input mode (Unicode supported in SendInput mode)"""
+        """Input text using current input mode (Unicode supported in SendInput mode)
+
+        Raises:
+            DeviceError: 一个字符都没有真正注入。
+        """
         target = self._get_target()
         result = self._input_handler.text_input(target, text)
-        if not result.success:
-            logger.warning("Text input failed: %s", result.error)
+        self._raise_on_input_failure(result, f"text_input ({len(text)} chars)")
 
     @require_operable
     def swipe(self, x1: int, y1: int, x2: int, y2: int, duration: int = 300) -> None:
@@ -288,11 +309,15 @@ class WindowsDevice(BaseDevice):
             x1, y1: Start coordinates (logical / client pixel)
             x2, y2: End coordinates (logical / client pixel)
             duration: Swipe duration in milliseconds (default 300ms)
+
+        Raises:
+            DeviceError: 滑动事件未真正注入。
         """
         target = self._get_target()
         result = self._input_handler.swipe(target, x1, y1, x2, y2, duration_ms=duration)
-        if not result.success:
-            logger.warning("Swipe failed: %s", result.error)
+        self._raise_on_input_failure(
+            result, f"swipe ({x1}, {y1}) -> ({x2}, {y2})"
+        )
 
     @require_operable
     def get_resolution(self) -> tuple[int, int]:

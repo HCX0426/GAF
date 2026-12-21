@@ -131,7 +131,8 @@ class TestOutboxFlush:
                 # 第二帧发送前连接断开 → send_message 内部会把帧重新入队
                 conn._ws = None
                 conn._connected = False
-            return await real_send(msg_type, data)
+            # 必须转发 _enqueue_on_failure, 否则和真实调用链不符
+            return await real_send(msg_type, data, _enqueue_on_failure=_enqueue_on_failure)
 
         with patch.object(conn, "send_message", new=AsyncMock(side_effect=_fake_send)):
             asyncio.run(conn._flush_outbox())
@@ -139,6 +140,34 @@ class TestOutboxFlush:
         # task.result 发送时连接断开 → 帧重新入队
         assert len(conn._outbox) == 1
         assert conn._outbox[0][0] == "task.result"
+
+    def test_flush_requeues_on_send_exception(self):
+        """send_message 抛异常时, 失败帧及其后帧按原顺序回到队列头部."""
+        conn = _make_connection()
+        conn._ws = MagicMock()
+        conn._ws.send = AsyncMock()
+        conn._connected = True
+        conn._outbox.append(("task.progress", {"execution_id": "1"}))
+        conn._outbox.append(("task.result", {"execution_id": "1", "success": True}))
+        conn._outbox.append(("event.ack", {"ack_type": "task.dispatch"}))
+
+        calls = {"n": 0}
+
+        async def _fake_send(msg_type, data, _enqueue_on_failure=True):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                # 重放进行中又有新帧入队 (走 append, 落在队列尾部)
+                conn._outbox.append(("task.progress", {"execution_id": "2"}))
+            if calls["n"] == 2:
+                raise ConnectionError("ws send failed")
+
+        with patch.object(conn, "send_message", new=AsyncMock(side_effect=_fake_send)):
+            asyncio.run(conn._flush_outbox())
+
+        types = [m for m, _ in conn._outbox]
+        # 第 2 帧失败, 第 2~3 帧按原顺序重新入队到头部, 重放期间新入队的帧排在后面
+        assert types == ["task.result", "event.ack", "task.progress"]
+        assert conn._outbox[-1][1]["execution_id"] == "2"
 
 
 class TestDispatchAck:
@@ -244,7 +273,7 @@ class TestOutboxStoreIntegration:
             if calls["n"] == 2:
                 conn._ws = None
                 conn._connected = False
-            return await real_send(msg_type, data)
+            return await real_send(msg_type, data, _enqueue_on_failure=_enqueue_on_failure)
 
         with patch.object(conn, "send_message", new=AsyncMock(side_effect=_fake_send)):
             asyncio.run(conn._flush_outbox())
@@ -262,3 +291,52 @@ class TestOutboxStoreIntegration:
         asyncio.run(conn.send_message("task.result", {"execution_id": "1"}))
 
         assert len(conn._outbox) == 1
+
+    def test_init_truncates_over_capacity_and_store(self, tmp_path):
+        """持久化帧数超过 OUTBOX_MAX_SIZE 时丢弃最旧帧, 并同步删掉 store 对应行."""
+        from client.outbox_store import OutboxStore
+
+        store = OutboxStore(tmp_path / "outbox.db")
+        total = OUTBOX_MAX_SIZE + 10
+        for i in range(total):
+            store.enqueue("task.progress", {"execution_id": str(i)})
+
+        conn = _make_connection(outbox_store=store)
+
+        assert len(conn._outbox) == OUTBOX_MAX_SIZE
+        # 保留的是最新的 OUTBOX_MAX_SIZE 帧 (最旧的 10 帧被丢弃)
+        assert conn._outbox[0][1]["execution_id"] == "10"
+        assert conn._outbox[-1][1]["execution_id"] == str(total - 1)
+        # 内存与磁盘一致: store 也只剩 OUTBOX_MAX_SIZE 行, 首行对应队列首帧
+        assert store.count() == OUTBOX_MAX_SIZE
+        assert store.load_all()[0][1]["execution_id"] == "10"
+
+    def test_flush_exception_deletes_only_delivered_rows(self, tmp_path):
+        """重放中途抛异常: store 只删已送达的行, 失败帧的行保留."""
+        store, conn = self._make_store_conn(tmp_path)
+        conn._ws = MagicMock()
+        conn._ws.send = AsyncMock()
+        conn._connected = True
+        frames = [
+            ("task.progress", {"execution_id": "1"}),
+            ("task.result", {"execution_id": "1", "success": True}),
+            ("event.ack", {"ack_type": "task.dispatch"}),
+        ]
+        for msg_type, data in frames:
+            conn._outbox.append((msg_type, data))
+            store.enqueue(msg_type, data)
+
+        calls = {"n": 0}
+
+        async def _fake_send(msg_type, data, _enqueue_on_failure=True):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise ConnectionError("ws send failed")
+
+        with patch.object(conn, "send_message", new=AsyncMock(side_effect=_fake_send)):
+            asyncio.run(conn._flush_outbox())
+
+        # 只有第 1 帧送达 → store 删 1 行, 剩 2 行且顺序不变
+        assert store.count() == 2
+        assert [row[0] for row in store.load_all()] == ["task.result", "event.ack"]
+        assert [m for m, _ in conn._outbox] == ["task.result", "event.ack"]

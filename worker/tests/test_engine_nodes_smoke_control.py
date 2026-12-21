@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -28,6 +29,7 @@ import engine.nodes.loop  # noqa: F401
 import engine.nodes.maa_actions  # noqa: F401
 import engine.nodes.monitor  # noqa: F401
 import engine.nodes.sub_pipeline  # noqa: F401
+from core.error_codes import NodeErrorCode
 from engine.node import PIPELINE_NODE_REGISTRY
 
 pytestmark = pytest.mark.unit
@@ -577,6 +579,9 @@ class TestMonitorNode:
         assert "未知监控操作" in result.error_msg
 
     def test_skip_story_succeeds(self, mock_context):
+        mm = MagicMock()
+        mm.story_skipper.check_and_skip.return_value = True
+        mock_context.monitor_manager = mm
         node = _make_node("monitor", config={
             "action": "skip_story", "skip_key": "space",
         })
@@ -586,22 +591,85 @@ class TestMonitorNode:
         assert result.data["skipped"] is True
         assert result.data["skip_key"] == "space"
 
-    def test_report_error_succeeds(self, mock_context):
+    def test_skip_story_no_monitor_manager_returns_fail(self, mock_context):
+        mock_context.monitor_manager = None
+        node = _make_node("monitor", config={"action": "skip_story"})
+        result = node.execute(mock_context)
+        assert result.success is False
+        assert "monitor_manager" in result.error_msg.lower()
+
+    def test_skip_story_no_skipper_returns_fail(self, mock_context):
+        # 真实 MonitorManager 只创建 PopupHandler, 没有 story_skipper —
+        # 以前节点会假装跳过成功, 现在必须如实失败。
+        mm = MagicMock(spec=["popup_handler"])
+        mock_context.monitor_manager = mm
+        node = _make_node("monitor", config={"action": "skip_story"})
+        result = node.execute(mock_context)
+        assert result.success is False
+        assert result.error_code == NodeErrorCode.PARAM_INVALID
+        assert "story_skipper" in result.error_msg
+
+    def test_skip_story_no_template_match_returns_fail(self, mock_context):
+        mm = MagicMock()
+        mm.story_skipper.check_and_skip.return_value = False
+        mock_context.monitor_manager = mm
+        node = _make_node("monitor", config={"action": "skip_story"})
+        result = node.execute(mock_context)
+        assert result.success is False
+        assert result.error_code == NodeErrorCode.NO_MATCH
+
+    def test_skip_story_passes_context_device(self, mock_context):
+        mm = MagicMock()
+        mm.story_skipper.check_and_skip.return_value = True
+        mock_context.monitor_manager = mm
+        mock_context.device = MagicMock()
+        node = _make_node("monitor", config={"action": "skip_story"})
+        node.execute(mock_context)
+        assert mm.story_skipper.check_and_skip.call_args.kwargs["device"] is mock_context.device
+
+    def test_report_error_returns_fail(self, mock_context):
+        # agent 侧没有异常上报通道: report_error 以前返回 reported=True,
+        # 让 pipeline 以为异常已上报。现在必须如实失败。
         node = _make_node("monitor", config={
             "action": "report_error", "report_url": "http://example.com/report",
         })
         result = node.execute(mock_context)
-        assert result.success is True
-        assert result.data["action"] == "report_error"
-        assert result.data["reported"] is True
-        assert result.data["report_url"] == "http://example.com/report"
+        assert result.success is False
+        assert result.error_code == NodeErrorCode.PARAM_INVALID
+        assert "未实现" in result.error_msg
 
-    def test_screenshot_monitor_succeeds(self, mock_context):
-        node = _make_node("monitor", config={"action": "screenshot_monitor"})
+    def test_screenshot_monitor_succeeds(self, mock_context, tmp_path):
+        device = MagicMock()
+        device.capture_screen.return_value = np.zeros((720, 1280, 3), np.uint8)
+        mock_context.device = device
+        target = tmp_path / "shot.png"
+        node = _make_node("monitor", config={
+            "action": "screenshot_monitor", "save_path": str(target),
+        })
         result = node.execute(mock_context)
         assert result.success is True
         assert result.data["action"] == "screenshot_monitor"
         assert result.data["screenshot_taken"] is True
+        assert result.data["save_path"] == str(target)
+        assert target.is_file() and target.stat().st_size > 0
+        assert result.data["width"] == 1280
+        assert result.data["height"] == 720
+
+    def test_screenshot_monitor_without_device_returns_fail(self, mock_context):
+        mock_context.device = None
+        node = _make_node("monitor", config={"action": "screenshot_monitor"})
+        result = node.execute(mock_context)
+        assert result.success is False
+        assert result.error_code == NodeErrorCode.DEVICE_DISCONNECTED
+
+    def test_screenshot_monitor_empty_screen_returns_fail(self, mock_context):
+        device = MagicMock()
+        device.capture_screen.return_value = None
+        mock_context.device = device
+        node = _make_node("monitor", config={"action": "screenshot_monitor"})
+        result = node.execute(mock_context)
+        assert result.success is False
+        assert result.error_code == NodeErrorCode.DEVICE_ERROR
 
     def test_popup_no_monitor_manager_returns_fail(self, mock_context):
         # context.monitor_manager is None (MagicMock default returns a Mock,
@@ -634,9 +702,12 @@ class TestMonitorNode:
         assert result.data["popup_count"] == 1
 
     def test_stores_result_in_context(self, mock_context):
-        node = _make_node("monitor", node_id="mon1",
-                          config={"action": "skip_story"})
-        node.execute(mock_context)
+        mm = MagicMock()
+        mm.popup_handler.check_and_handle.return_value = True
+        mock_context.monitor_manager = mm
+        node = _make_node("monitor", node_id="mon1", config={"action": "popup"})
+        result = node.execute(mock_context)
+        assert result.success is True
         assert "mon1_monitor_result" in mock_context.variables
 
 

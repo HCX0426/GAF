@@ -131,7 +131,14 @@ class WindowManager:
         logger.info("绑定窗口句柄: hwnd=%s, title=%s, class=%s", hwnd, self._window_title, self._window_class)
 
     def activate(self) -> bool:
-        """激活窗口到前台"""
+        """激活窗口到前台
+
+        ``SetForegroundWindow`` 在前台锁定时会返回 0 且不做任何事，所以必须
+        检查返回值并用 ``GetForegroundWindow`` 复核，不能无条件下报成功。
+
+        Returns:
+            窗口是否确实已成为前台窗口
+        """
         if not self._hwnd:
             logger.warning("未设置窗口句柄，无法激活")
             return False
@@ -139,7 +146,19 @@ class WindowManager:
         if user32.IsIconic(self._hwnd):
             user32.ShowWindow(self._hwnd, 9)  # SW_RESTORE
 
-        user32.SetForegroundWindow(self._hwnd)
+        if user32.GetForegroundWindow() == self._hwnd:
+            logger.debug("窗口已在前台: hwnd=%s", self._hwnd)
+            return True
+
+        result = user32.SetForegroundWindow(self._hwnd)
+        if not result:
+            logger.warning(
+                "SetForegroundWindow 失败 (hwnd=%s, result=%s)，"
+                "前台锁定未解除；可改用 bring_to_foreground() 的 Alt 键技巧",
+                self._hwnd, result,
+            )
+            return False
+
         logger.debug("已激活窗口: hwnd=%s", self._hwnd)
         return True
 

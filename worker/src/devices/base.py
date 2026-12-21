@@ -108,12 +108,22 @@ class BaseDevice(ABC):
         Args:
             x: X 坐标 (坐标系见上方契约)
             y: Y 坐标 (坐标系见上方契约)
+
+        Raises:
+            DeviceError: 输入事件没有真正注入系统 (UIPI 拒绝、前台锁定、
+                PostMessage 投递失败等)。返回值是 ``None``, 所以**失败只能靠
+                异常上报** —— 子类不得吞掉底层失败只打日志, 否则上层节点会
+                把「什么都没发出去」当成点击成功。
         """
         ...
 
     @abstractmethod
     def key_press(self, key: str) -> None:
-        """按下按键"""
+        """按下按键。
+
+        Raises:
+            DeviceError: 按键事件没有真正注入, 见 ``click()``。
+        """
         ...
 
     def key_combo(self, modifiers: list[str], key: str) -> None:
@@ -129,7 +139,11 @@ class BaseDevice(ABC):
 
     @abstractmethod
     def text_input(self, text: str) -> None:
-        """输入文本"""
+        """输入文本。
+
+        Raises:
+            DeviceError: 一个字符都没有真正注入, 见 ``click()``。
+        """
         ...
 
     @abstractmethod

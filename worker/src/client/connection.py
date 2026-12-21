@@ -186,11 +186,23 @@ class WorkerConnection:
         if outbox_store is not None:
             restored = outbox_store.load_all()
             if restored:
-                logger.warning(
-                    "[AGENT->SERVER][connection] 从持久化 outbox 恢复 %d 帧 (上次进程未完成重放)",
-                    len(restored),
-                )
-                for msg_type, data in restored:
+                # deque(maxlen=N) 在 append 超限时静默丢最旧帧, 而 store 里的行
+                # 不会自己消失 —— 内存和磁盘就此错位 (后续 delete_first_n 删错行).
+                # 这里显式只保留最后 N 条, 并把被挤掉的旧行从磁盘删掉.
+                dropped = max(0, len(restored) - OUTBOX_MAX_SIZE)
+                if dropped:
+                    outbox_store.delete_first_n(dropped)
+                    logger.warning(
+                        "[AGENT->SERVER][connection] 持久化 outbox 有 %d 帧超过上限 %d, "
+                        "丢弃最旧 %d 帧后恢复 %d 帧",
+                        len(restored), OUTBOX_MAX_SIZE, dropped, OUTBOX_MAX_SIZE,
+                    )
+                else:
+                    logger.warning(
+                        "[AGENT->SERVER][connection] 从持久化 outbox 恢复 %d 帧 (上次进程未完成重放)",
+                        len(restored),
+                    )
+                for msg_type, data in restored[dropped:]:
                     self._outbox.append((msg_type, data))
 
     def _next_seq(self) -> int:
@@ -448,30 +460,54 @@ class WorkerConnection:
             len(pending),
         )
         sent_count = 0
+        interrupted = False
         for msg_type, data in pending:
             if not self._ws or not self._connected:
                 logger.warning(
                     "[AGENT->SERVER][connection] 重放中断: 连接再次断开, 剩余 %d 帧重新入队",
                     len(pending) - sent_count,
                 )
-                # 剩余帧重新入队, 等待下次重连; 已成功帧从 store 删除
-                remaining = pending[sent_count:]
-                for m, d in remaining:
-                    self._outbox.append((m, d))
-                if self._outbox_store is not None and sent_count > 0:
-                    self._outbox_store.delete_first_n(sent_count)
-                return
+                interrupted = True
+                break
             try:
                 # _enqueue_on_failure=False: 发送失败时由本函数处理重入队,
                 # 避免 send_message 内部重复写 store
                 await self.send_message(msg_type, data, _enqueue_on_failure=False)
-                sent_count += 1
             except Exception as exc:
+                # 以前这里只打日志就继续循环: 该帧既没进 outbox 也没进 store,
+                # 而 sent_count 之后的 delete_first_n 还会把它当成已送达删掉 ——
+                # 直接丢帧. 现在中断重放, 失败帧及后续帧全部重新入队.
                 logger.exception(
-                    "[AGENT->SERVER][connection] 出站队列重放失败: msg_type=%s, error=%s",
-                    msg_type, exc,
+                    "[AGENT->SERVER][connection] 出站队列重放失败: msg_type=%s, error=%s, "
+                    "剩余 %d 帧重新入队",
+                    msg_type, exc, len(pending) - sent_count,
+                )
+                interrupted = True
+                break
+            if not self._ws or not self._connected:
+                # send_message 的「未连接早退」会静默 return, 不能当成已送达.
+                logger.warning(
+                    "[AGENT->SERVER][connection] 重放中断: 发送后连接已断开, "
+                    "msg_type=%s 及之后 %d 帧重新入队",
+                    msg_type, len(pending) - sent_count,
+                )
+                interrupted = True
+                break
+            sent_count += 1
+
+        if interrupted:
+            remaining = pending[sent_count:]
+            # 逆序 appendleft 恢复到队头, 保持 FIFO; 期间新入队的帧排在它们后面.
+            for m, d in reversed(remaining):
+                self._outbox.appendleft((m, d))
+            if len(self._outbox) > OUTBOX_MAX_SIZE:
+                logger.warning(
+                    "[AGENT->SERVER][connection] 重放中断后队列溢出 (%d > %d), "
+                    "被挤出的是重放期间新入队的帧 (store 行保留, 下次重启再重放)",
+                    len(self._outbox), OUTBOX_MAX_SIZE,
                 )
         if self._outbox_store is not None and sent_count > 0:
+            # 只删真正送达的行; 重新入队的帧 (persist=False) 在 store 中仍有记录.
             self._outbox_store.delete_first_n(sent_count)
 
     async def listen(self, handler) -> None:

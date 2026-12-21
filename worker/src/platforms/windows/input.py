@@ -556,8 +556,17 @@ class WindowsInputHandler:
             )
 
             size = ctypes.sizeof(INPUT)
-            for inp in (move, down, up):
-                user32.SendInput(1, ctypes.byref(inp), size)
+            # SendInput 返回实际注入的事件数；被 UIPI/前台锁定拒绝时返回 0。
+            # 不检查就会把「什么都没发出去」当成点击成功上报。
+            for name, inp in (("move", move), ("down", down), ("up", up)):
+                sent = user32.SendInput(1, ctypes.byref(inp), size)
+                if sent != 1:
+                    return fail_result(
+                        error_msg=(
+                            f"SendInput({name}) 注入失败: sent={sent} (期望 1), "
+                            f"target={target} at ({x},{y})"
+                        )
+                    )
                 time.sleep(0.01)
 
             return success_result(data={"x": x, "y": y, "button": button})
@@ -591,9 +600,23 @@ class WindowsInputHandler:
             "middle": WM_MBUTTONUP,
         }.get(button, WM_LBUTTONUP)
 
-        user32.PostMessageW(hwnd, WM_MOUSEMOVE, 0, lparam)
-        user32.PostMessageW(hwnd, button_down_msg, wparam_down, lparam)
-        user32.PostMessageW(hwnd, button_up_msg, wparam_up, lparam)
+        # PostMessageW 返回 0 表示消息没进目标窗口队列（句柄失效/权限不足）。
+        # 三个消息任一失败都不能当点击成功，否则上层会以为弹窗已关。
+        sent = 0
+        for msg, wparam in (
+            (WM_MOUSEMOVE, 0),
+            (button_down_msg, wparam_down),
+            (button_up_msg, wparam_up),
+        ):
+            if user32.PostMessageW(hwnd, msg, wparam, lparam):
+                sent += 1
+        if sent != 3:
+            return fail_result(
+                error_msg=(
+                    f"PostMessageW 点击失败: {sent}/3 条消息投递成功, "
+                    f"hwnd={hex(hwnd)} at ({x},{y})"
+                )
+            )
 
         return success_result(data={"x": x, "y": y, "button": button, "hwnd": hex(hwnd)})
 
@@ -830,9 +853,15 @@ class WindowsInputHandler:
         lparam_down = 0x00000001
         lparam_up = 0xC0000001
 
-        user32.PostMessageW(hwnd, WM_KEYDOWN, vk, lparam_down)
+        if not user32.PostMessageW(hwnd, WM_KEYDOWN, vk, lparam_down):
+            return fail_result(
+                error_msg=f"PostMessageW(WM_KEYDOWN) 失败: key={key}, hwnd={hex(hwnd)}"
+            )
         time.sleep(0.03)
-        user32.PostMessageW(hwnd, WM_KEYUP, vk, lparam_up)
+        if not user32.PostMessageW(hwnd, WM_KEYUP, vk, lparam_up):
+            return fail_result(
+                error_msg=f"PostMessageW(WM_KEYUP) 失败: key={key}, hwnd={hex(hwnd)}"
+            )
 
         return success_result(data={"key": key, "vk": vk, "hwnd": hex(hwnd)})
 
@@ -947,6 +976,10 @@ class WindowsInputHandler:
                 time.sleep(0.01)
 
             logger.debug("Text input via SendInput: %d/%d chars sent", char_count, len(text))
+            if text and char_count == 0:
+                return fail_result(
+                    error_msg=f"SendInput 文本输入全部失败: 0/{len(text)} 字符注入成功"
+                )
             return success_result(data={"chars_sent": char_count, "total": len(text)})
 
     def _text_input_postmessage(self, target: str, text: str) -> AutoResult:
@@ -961,6 +994,17 @@ class WindowsInputHandler:
             if result:
                 char_count += 1
             time.sleep(0.01)
+
+        # PostMessage 对 UIPI 拒绝/窗口销毁同样返回 0；全失败时不能报成功。
+        if text and char_count == 0:
+            return fail_result(
+                error_msg=f"PostMessageW 文本输入全部失败: 0/{len(text)} 字符投递成功, hwnd={hex(hwnd)}"
+            )
+        if char_count != len(text):
+            logger.warning(
+                "PostMessage text input partial: %d/%d chars, hwnd=%s",
+                char_count, len(text), hex(hwnd),
+            )
 
         return success_result(data={"chars_sent": char_count, "total": len(text), "hwnd": hex(hwnd)})
 
@@ -1110,7 +1154,14 @@ class WindowsInputHandler:
                     time=0, dwExtraInfo=None,
                 )),
             )
-            user32.SendInput(1, ctypes.byref(down), size)
+            down_sent = user32.SendInput(1, ctypes.byref(down), size)
+            if down_sent != 1:
+                return fail_result(
+                    error_msg=(
+                        f"SendInput(MOUSEEVENTF_LEFTDOWN) 注入失败: sent={down_sent}, "
+                        f"hwnd={hwnd} at ({x1},{y1})"
+                    )
+                )
 
             for i in range(steps + 1):
                 t = i / steps if steps > 0 else 1
@@ -1143,7 +1194,15 @@ class WindowsInputHandler:
                     time=0, dwExtraInfo=None,
                 )),
             )
-            user32.SendInput(1, ctypes.byref(up), size)
+            up_sent = user32.SendInput(1, ctypes.byref(up), size)
+            if up_sent != 1:
+                # 抬起事件丢失会让鼠标一直保持按下状态，必须如实上报。
+                return fail_result(
+                    error_msg=(
+                        f"SendInput(MOUSEEVENTF_LEFTUP) 注入失败: sent={up_sent}, "
+                        f"hwnd={hwnd} at ({x2},{y2}) (鼠标可能仍处于按下状态)"
+                    )
+                )
 
             return success_result(data={
                 "from": {"x": x1, "y": y1},
@@ -1162,7 +1221,12 @@ class WindowsInputHandler:
 
         # Mouse down at start position (wparam = MK_LBUTTON = 0x0001)
         lparam_down = (y1 << 16) | (x1 & 0xFFFF)
-        user32.PostMessageW(hwnd, WM_LBUTTONDOWN, 0x0001, lparam_down)
+        if not user32.PostMessageW(hwnd, WM_LBUTTONDOWN, 0x0001, lparam_down):
+            return fail_result(
+                error_msg=(
+                    f"PostMessageW(WM_LBUTTONDOWN) 失败: hwnd={hex(hwnd)} at ({x1},{y1})"
+                )
+            )
 
         for i in range(steps + 1):
             t = i / steps if steps > 0 else 1
@@ -1174,7 +1238,13 @@ class WindowsInputHandler:
 
         # Mouse up at end position
         lparam_up = (y2 << 16) | (x2 & 0xFFFF)
-        user32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam_up)
+        if not user32.PostMessageW(hwnd, WM_LBUTTONUP, 0, lparam_up):
+            return fail_result(
+                error_msg=(
+                    f"PostMessageW(WM_LBUTTONUP) 失败: hwnd={hex(hwnd)} at ({x2},{y2})"
+                    " (目标窗口可能仍认为鼠标按下)"
+                )
+            )
 
         return success_result(data={
             "from": {"x": x1, "y": y1},
