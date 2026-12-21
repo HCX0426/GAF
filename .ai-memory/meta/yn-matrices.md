@@ -12,7 +12,7 @@ related_files:
   - .ai-memory/meta/yn-matrices/  # topic 分片
 created_by: AI (N132 文档治理)
 generated: 2026-06-22
-auto_updated: 2026-09-12
+auto_updated: 2026-12-21
 last_manual_edit: 2026-09-12
 ---
 

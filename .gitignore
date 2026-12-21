@@ -114,11 +114,12 @@ Desktop.ini
 *.log.*
 
 # Debug (root-level only — /debug/ anchored to avoid matching backend/debug/ app)
+# backend/debug/ 是 Django app（INSTALLED_APPS 引用），必须入库；只忽略其中的运行产物目录
 debug_screenshots/
 /debug/
 worker/debug/
 worker/src/debug/
-backend/debug/
+backend/debug/20*/
 
 # Test mock side-effect dirs (tests that fail to set MagicMock return_value create these)
 MagicMock/
