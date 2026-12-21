@@ -74,7 +74,7 @@ last_manual_edit: 2026-08-24
 | `cryptography` | `>=43.0,<44.0` | 加密 |
 | `rapidocr-onnxruntime` | `>=1.3` | OCR (默认) |
 | `paddleocr` | `>=2.9` | OCR (高精度备选) |
-| `opencv-python-headless` | `>=4.10` | 图像处理 (no GUI) |
+| `opencv-python-headless` | `>=4.10,<5.0` | 图像处理 (no GUI; 封顶 5.0: 5.x 移除 KAZE/AKAZE/BRISK 绑定) |
 | `chromadb` | `>=0.4.0` | 向量数据库 (RAG) |
 | `pyotp` | `>=2.9,<3.0` | OTP (2FA) |
 | `requests` | `>=2.31,<3.0` | HTTP client |
@@ -154,7 +154,7 @@ last_manual_edit: 2026-08-24
 | 包 | 版本范围 | 用途 |
 |----|---------|------|
 | `websockets` | `>=12.0` | WebSocket 客户端 (与 backend 通信) |
-| `opencv-python` | `>=4.8.0` | 图像处理 (与 backend headless 共存需隔离) |
+| `opencv-python` | `>=4.8.0,<5.0` | 图像处理 (与 backend headless 共存需隔离; 封顶 5.0 同 backend) |
 | `numpy` | `>=1.24.0` | 数组 |
 | `adbutils` | `>=1.2.0` | ADB 高级封装 |
 | `Pillow` | `>=10.0.0` | 图像 |

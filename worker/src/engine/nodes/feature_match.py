@@ -24,17 +24,33 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Supported feature detectors
-DETECTORS = {
-    "sift": cv2.SIFT_create,
-    "orb": cv2.ORB_create,
-    "kaze": cv2.KAZE_create,
-    "akaze": cv2.AKAZE_create,
-    "brisk": cv2.BRISK_create,
+# Supported feature detectors — name → cv2 factory attribute.
+# 按名字惰性解析, 不在 import 时取 cv2.<X>_create: OpenCV 5.x 移除了
+# KAZE/AKAZE/BRISK 的 Python 绑定, module-level 直接引用会让整个
+# engine.nodes 注册表 import 失败 (所有节点一起不可用), 而实际业务只用 orb/sift.
+DETECTOR_FACTORIES = {
+    "sift": "SIFT_create",
+    "orb": "ORB_create",
+    "kaze": "KAZE_create",
+    "akaze": "AKAZE_create",
+    "brisk": "BRISK_create",
 }
 
 # Detectors that produce float descriptors (use L2 norm), others use Hamming
 L2_DETECTORS = {"sift", "kaze", "akaze"}
+
+
+def _available_detectors() -> dict[str, Any]:
+    """返回当前 cv2 真正提供的检测器工厂 (名字 → callable).
+
+    OpenCV 版本不同可用集合不同 (5.x 去掉 kaze/akaze/brisk), 调用方据此
+    报错时列出的是"这个环境实际能用"的选项.
+    """
+    return {
+        name: getattr(cv2, attr)
+        for name, attr in DETECTOR_FACTORIES.items()
+        if hasattr(cv2, attr)
+    }
 
 
 def _build_fail_diagnostics(
@@ -299,11 +315,19 @@ class FeatureMatchNode(PipelineNode):
         ransac_threshold = self.config.get("ransac_threshold", 5.0)
 
         # Validate detector
-        detector_factory = DETECTORS.get(method)
+        detector_factory = getattr(cv2, DETECTOR_FACTORIES[method], None) if method in DETECTOR_FACTORIES else None
         if detector_factory is None:
             elapsed = time.monotonic() - start
+            if method in DETECTOR_FACTORIES:
+                # 已知方法但当前 OpenCV 未提供 (5.x 移除 kaze/akaze/brisk).
+                reason = (
+                    f"当前 OpenCV {getattr(cv2, '__version__', '?')} 不支持特征检测方法: {method}，"
+                    f"可用: {sorted(_available_detectors())}"
+                )
+            else:
+                reason = f"不支持的特征检测方法: {method}，可选: {sorted(_available_detectors())}"
             return fail_result(
-                error_msg=f"不支持的特征检测方法: {method}，可选: {list(DETECTORS.keys())}",
+                error_msg=reason,
                 data=_build_fail_diagnostics(self, context),
                 elapsed_time=elapsed,
                 error_code=NodeErrorCode.PARAM_INVALID,
