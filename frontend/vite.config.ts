@@ -133,7 +133,6 @@ export default defineConfig(({ mode }) => {
             // Only split node_modules; app code is split per-route by React.lazy.
             if (!id.includes('node_modules')) return undefined;
             // Match on the path segment after node_modules to avoid false positives
-            // (e.g. 'react-intl' would match a naive 'react' substring check).
             // Strip everything up to and including 'node_modules/' then inspect.
             const segments = id.split(/[\\/]/);
             const nmIdx = segments.lastIndexOf('node_modules');
@@ -142,23 +141,18 @@ export default defineConfig(({ mode }) => {
             const isScoped = segments[nmIdx + 1].startsWith('@');
             const pkgName = isScoped ? `${segments[nmIdx + 1]}/${segments[nmIdx + 2]}` : segments[nmIdx + 1];
 
-            // React core + router + intl (but NOT react-resizable-panels, react-is, etc.)
+            // React core + router (NOT react-resizable-panels, react-is, etc.)
             if (
               pkgName === 'react' ||
               pkgName === 'react-dom' ||
               pkgName === 'react-router-dom' ||
-              pkgName === 'react-router' ||
-              pkgName === 'react-intl'
+              pkgName === 'react-router'
             ) {
               return 'vendor-react';
             }
             // Ant Design + icons
             if (pkgName === 'antd' || pkgName === '@ant-design') {
               return 'vendor-antd';
-            }
-            // Monaco editor (heavy, only loaded by code editor pages)
-            if (pkgName === 'monaco-editor' || pkgName === '@monaco-editor') {
-              return 'vendor-monaco';
             }
             // React Flow (used only by PipelineEditor)
             if (pkgName === '@xyflow') {

@@ -4,7 +4,6 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn';
 import { useAuthStore } from './stores/useAuthStore';
@@ -17,22 +16,6 @@ import './styles/components.css';
 
 // Set default dayjs locale globally (zh-cn) so that all dayjs() calls use it
 dayjs.locale('zh-cn');
-
-/**
- * TD-335 P0 #4: react-query QueryClient.
- * Stale time 30s matches the previous manual refetch cadence on most pages;
- * refetchOnWindowFocus off because device/task lists are polling-driven via
- * WebSocket subscriptions, not user-focus driven.
- */
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      refetchOnWindowFocus: false,
-      retry: 1,
-    },
-  },
-});
 
 /** P1-4: initialize cross-tab auth sync (storage event listener) */
 initCrossTabSync();
@@ -50,10 +33,11 @@ installGlobalErrorHandlers();
 /** init auth state (restored from localStorage/sessionStorage) */
 useAuthStore.getState().initAuth();
 
+// React Query (TD-335) was removed: the 5 *Query hooks it would have wired
+// up had zero callers and the provider was dead weight. Server state is
+// managed by Zustand stores (useAuthStore/useDeviceStore/useTaskStore/...).
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
+    <App />
   </StrictMode>,
 );

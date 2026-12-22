@@ -18,15 +18,16 @@ vi.mock('@/api/auth', () => ({
   getInitStatus: vi.fn().mockResolvedValue({ register_enabled: true }),
 }));
 
-// Mock password strength (zxcvbn is heavy)
+// Mock password strength (zxcvbn is heavy; now async — component awaits it)
 vi.mock('@/utils/passwordStrength', () => ({
-  evaluatePasswordStrength: () => ({
-    percent: 0,
-    label: '弱',
-    colorToken: 'colorError',
-    crackTime: 'instant',
-    suggestions: [],
-  }),
+  evaluatePasswordStrength: () =>
+    Promise.resolve({
+      percent: 0,
+      label: '弱',
+      colorToken: 'colorError',
+      crackTime: 'instant',
+      suggestions: [],
+    }),
 }));
 
 beforeEach(() => {

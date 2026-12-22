@@ -12,15 +12,34 @@ import {
 } from '@/api/auth';
 import { getRememberMeDefault, getSavedUsername } from '@/utils/tokenStore';
 import { classifyError, ErrorType } from '@/utils/errorHandler';
-import { evaluatePasswordStrength } from '@/utils/passwordStrength';
+import { evaluatePasswordStrength, type PasswordStrengthResult } from '@/utils/passwordStrength';
 import { useTranslation } from '@/i18n';
 
-/** Password strength indicator using zxcvbn */
+/** Password strength indicator using zxcvbn (lazily imported) */
 function PasswordStrength({ password }: { password: string }) {
   const t = useTranslation();
   const { token } = antTheme.useToken();
-  const strength = evaluatePasswordStrength(password);
-  const strengthColor = token[strength.colorToken as keyof typeof token] as string;
+  const [strength, setStrength] = useState<PasswordStrengthResult | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!password) {
+      setStrength(null);
+      return;
+    }
+    evaluatePasswordStrength(password)
+      .then((s) => {
+        if (active) setStrength(s);
+      })
+      .catch(() => {
+        if (active) setStrength(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [password]);
+
+  const strengthColor = token[(strength?.colorToken ?? 'colorTextQuaternary') as keyof typeof token] as string;
 
   return (
     <div className="gaf-mb-lg">
@@ -29,7 +48,7 @@ function PasswordStrength({ password }: { password: string }) {
         <div
           className="gaf-h-full"
           style={{
-            width: `${strength.percent}%`,
+            width: `${strength?.percent ?? 0}%`,
             background: strengthColor,
             borderRadius: 2,
             transition: 'width 0.3s, background 0.3s',
@@ -39,16 +58,16 @@ function PasswordStrength({ password }: { password: string }) {
       {/* Strength label and crack time */}
       <div className="gaf-mb-xs gaf-flex-between">
         <span className="gaf-text-xs gaf-font-medium" style={{ color: strengthColor }}>
-          {t('login.password_strength', { label: strength.label })}
+          {t('login.password_strength', { label: strength?.label ?? '未输入' })}
         </span>
-        {password && (
+        {password && strength && (
           <span className="gaf-text-xs" style={{ color: token.colorTextTertiary }}>
             {t('login.password_crack_time', { time: strength.crackTime })}
           </span>
         )}
       </div>
       {/* Suggestions */}
-      {strength.suggestions.length > 0 && password && (
+      {strength && strength.suggestions.length > 0 && password && (
         <div className="gaf-text-xs" style={{ color: token.colorWarning }}>
           {t('login.password_suggestions', { suggestions: strength.suggestions.join('，') })}
         </div>

@@ -1,253 +1,77 @@
 /**
  * Lightweight i18n framework.
  * Supports zh-CN / en-US / ja-JP / ko-KR, plus "system" (follow browser language).
- * Persists language preference via localStorage; no react-intl dependency.
+ * Persists language preference via localStorage.
+ *
+ * zh-CN is bundled eagerly (default language — first paint must not wait on a
+ * dynamic import). en-US / ja-JP / ko-KR are lazily loaded via
+ * import.meta.glob so each becomes its own chunk and only downloads when the
+ * user switches away from the default. During the brief load the previous
+ * messages stay visible; `setLocale` notifies subscribers once ready.
  */
 import { useCallback, useSyncExternalStore } from 'react';
-import type { SupportedLocale, RealLocale } from './types';
+import type { SupportedLocale, RealLocale, LocaleMessages } from './types';
 
-import { accounts } from './locales/accounts';
-import { ailab } from './locales/ailab';
-import { analytics } from './locales/analytics';
-import { apiKeys } from './locales/apiKeys';
-import { auditLog } from './locales/auditLog';
-import { backup } from './locales/backup';
-import { common } from './locales/common';
-import { config } from './locales/config';
-import { dashboard } from './locales/dashboard';
-import { debug } from './locales/debug';
-import { deviceCenter } from './locales/deviceCenter';
-import { devices } from './locales/devices';
-import { emulator } from './locales/emulator';
-import { executions } from './locales/executions';
-import { executionReplay } from './locales/executionReplay';
-import { featureFlags } from './locales/featureFlags';
-import { gameAccounts } from './locales/gameAccounts';
-import { gameProfiles } from './locales/gameProfiles';
-import { layout } from './locales/layout';
-import { login } from './locales/login';
-import { logCenter } from './locales/logCenter';
-import { marketplace } from './locales/marketplace';
-import { monitors } from './locales/monitors';
-import { nodePropertyPanel } from './locales/nodePropertyPanel';
-import { notifications } from './locales/notifications';
-import { oauthCallback } from './locales/oauthCallback';
-import { ops } from './locales/ops';
-import { pageUnderConstruction } from './locales/pageUnderConstruction';
-import { pipelineEditor } from './locales/pipelineEditor';
-import { plugins } from './locales/plugins';
-import { qa } from './locales/qa';
-import { resourcePacks } from './locales/resourcePacks';
-import { resources } from './locales/resources';
-import { scheduledTasks } from './locales/scheduledTasks';
-import { settings } from './locales/settings';
-import { setup } from './locales/setup';
-import { sidebar } from './locales/sidebar';
-import { skills } from './locales/skills';
-import { skillMarket } from './locales/skillMarket';
-import { sla } from './locales/sla';
-import { taskStudio } from './locales/taskStudio';
-import { tasks } from './locales/tasks';
-import { templateAnnotation } from './locales/templateAnnotation';
-import { templateEffectiveness } from './locales/templateEffectiveness';
-import { unattendedStrategy } from './locales/unattendedStrategy';
-import { windowMgmt } from './locales/windowMgmt';
+export type { SupportedLocale, RealLocale, LocaleMessages } from './types';
 
-export type { SupportedLocale, RealLocale } from './types';
+// --- zh-CN: eager (default locale, needed for first paint) ---
+// Each module exports a `Record<RealLocale, ...>`; we take only the 'zh-CN' slice.
+const zhCNModules = import.meta.glob<{ default?: LocaleMessages }>('./locales/*.ts', {
+  eager: true,
+});
+const zhCNSlices: Record<string, Record<string, string>> = {};
+for (const [path, mod] of Object.entries(zhCNModules)) {
+  // Each locale file exports a single named const (e.g. `export const accounts`),
+  // so the module namespace has one entry; grab that value and take its zh-CN slice.
+  const value = (mod as { [k: string]: LocaleMessages })['default']
+    ?? (Object.values(mod as { [k: string]: LocaleMessages })[0] ?? {});
+  zhCNSlices[path] = value['zh-CN'] ?? {};
+}
 
 const messages: Record<RealLocale, Record<string, string>> = {
-  'zh-CN': {
-    ...accounts['zh-CN'],
-    ...ailab['zh-CN'],
-    ...analytics['zh-CN'],
-    ...apiKeys['zh-CN'],
-    ...auditLog['zh-CN'],
-    ...backup['zh-CN'],
-    ...common['zh-CN'],
-    ...config['zh-CN'],
-    ...dashboard['zh-CN'],
-    ...debug['zh-CN'],
-    ...deviceCenter['zh-CN'],
-    ...devices['zh-CN'],
-    ...emulator['zh-CN'],
-    ...executions['zh-CN'],
-    ...executionReplay['zh-CN'],
-    ...featureFlags['zh-CN'],
-    ...gameAccounts['zh-CN'],
-    ...gameProfiles['zh-CN'],
-    ...layout['zh-CN'],
-    ...login['zh-CN'],
-    ...logCenter['zh-CN'],
-    ...marketplace['zh-CN'],
-    ...monitors['zh-CN'],
-    ...nodePropertyPanel['zh-CN'],
-    ...notifications['zh-CN'],
-    ...oauthCallback['zh-CN'],
-    ...ops['zh-CN'],
-    ...pageUnderConstruction['zh-CN'],
-    ...pipelineEditor['zh-CN'],
-    ...plugins['zh-CN'],
-    ...qa['zh-CN'],
-    ...resourcePacks['zh-CN'],
-    ...resources['zh-CN'],
-    ...scheduledTasks['zh-CN'],
-    ...settings['zh-CN'],
-    ...setup['zh-CN'],
-    ...sidebar['zh-CN'],
-    ...skills['zh-CN'],
-    ...skillMarket['zh-CN'],
-    ...sla['zh-CN'],
-    ...taskStudio['zh-CN'],
-    ...tasks['zh-CN'],
-    ...templateAnnotation['zh-CN'],
-    ...templateEffectiveness['zh-CN'],
-    ...unattendedStrategy['zh-CN'],
-    ...windowMgmt['zh-CN'],
-  },
-  'en-US': {
-    ...accounts['en-US'],
-    ...ailab['en-US'],
-    ...analytics['en-US'],
-    ...apiKeys['en-US'],
-    ...auditLog['en-US'],
-    ...backup['en-US'],
-    ...common['en-US'],
-    ...config['en-US'],
-    ...dashboard['en-US'],
-    ...debug['en-US'],
-    ...deviceCenter['en-US'],
-    ...devices['en-US'],
-    ...emulator['en-US'],
-    ...executions['en-US'],
-    ...executionReplay['en-US'],
-    ...featureFlags['en-US'],
-    ...gameAccounts['en-US'],
-    ...gameProfiles['en-US'],
-    ...layout['en-US'],
-    ...login['en-US'],
-    ...logCenter['en-US'],
-    ...marketplace['en-US'],
-    ...monitors['en-US'],
-    ...nodePropertyPanel['en-US'],
-    ...notifications['en-US'],
-    ...oauthCallback['en-US'],
-    ...ops['en-US'],
-    ...pageUnderConstruction['en-US'],
-    ...pipelineEditor['en-US'],
-    ...plugins['en-US'],
-    ...qa['en-US'],
-    ...resourcePacks['en-US'],
-    ...resources['en-US'],
-    ...scheduledTasks['en-US'],
-    ...settings['en-US'],
-    ...setup['en-US'],
-    ...sidebar['en-US'],
-    ...skills['en-US'],
-    ...skillMarket['en-US'],
-    ...sla['en-US'],
-    ...taskStudio['en-US'],
-    ...tasks['en-US'],
-    ...templateAnnotation['en-US'],
-    ...templateEffectiveness['en-US'],
-    ...unattendedStrategy['en-US'],
-    ...windowMgmt['en-US'],
-  },
-  'ja-JP': {
-    ...accounts['ja-JP'],
-    ...ailab['ja-JP'],
-    ...analytics['ja-JP'],
-    ...apiKeys['ja-JP'],
-    ...auditLog['ja-JP'],
-    ...backup['ja-JP'],
-    ...common['ja-JP'],
-    ...config['ja-JP'],
-    ...dashboard['ja-JP'],
-    ...debug['ja-JP'],
-    ...deviceCenter['ja-JP'],
-    ...devices['ja-JP'],
-    ...emulator['ja-JP'],
-    ...executions['ja-JP'],
-    ...executionReplay['ja-JP'],
-    ...featureFlags['ja-JP'],
-    ...gameAccounts['ja-JP'],
-    ...gameProfiles['ja-JP'],
-    ...login['ja-JP'],
-    ...logCenter['ja-JP'],
-    ...marketplace['ja-JP'],
-    ...monitors['ja-JP'],
-    ...nodePropertyPanel['ja-JP'],
-    ...notifications['ja-JP'],
-    ...oauthCallback['ja-JP'],
-    ...ops['ja-JP'],
-    ...pageUnderConstruction['ja-JP'],
-    ...pipelineEditor['ja-JP'],
-    ...plugins['ja-JP'],
-    ...qa['ja-JP'],
-    ...resourcePacks['ja-JP'],
-    ...resources['ja-JP'],
-    ...scheduledTasks['ja-JP'],
-    ...settings['ja-JP'],
-    ...setup['ja-JP'],
-    ...sidebar['ja-JP'],
-    ...skills['ja-JP'],
-    ...skillMarket['ja-JP'],
-    ...sla['ja-JP'],
-    ...taskStudio['ja-JP'],
-    ...tasks['ja-JP'],
-    ...templateAnnotation['ja-JP'],
-    ...templateEffectiveness['ja-JP'],
-    ...unattendedStrategy['ja-JP'],
-    ...windowMgmt['ja-JP'],
-  },
-  'ko-KR': {
-    ...accounts['ko-KR'],
-    ...ailab['ko-KR'],
-    ...analytics['ko-KR'],
-    ...apiKeys['ko-KR'],
-    ...auditLog['ko-KR'],
-    ...backup['ko-KR'],
-    ...common['ko-KR'],
-    ...config['ko-KR'],
-    ...dashboard['ko-KR'],
-    ...debug['ko-KR'],
-    ...deviceCenter['ko-KR'],
-    ...devices['ko-KR'],
-    ...emulator['ko-KR'],
-    ...executions['ko-KR'],
-    ...executionReplay['ko-KR'],
-    ...featureFlags['ko-KR'],
-    ...gameAccounts['ko-KR'],
-    ...gameProfiles['ko-KR'],
-    ...layout['ko-KR'],
-    ...login['ko-KR'],
-    ...logCenter['ko-KR'],
-    ...marketplace['ko-KR'],
-    ...monitors['ko-KR'],
-    ...nodePropertyPanel['ko-KR'],
-    ...notifications['ko-KR'],
-    ...oauthCallback['ko-KR'],
-    ...ops['ko-KR'],
-    ...pageUnderConstruction['ko-KR'],
-    ...pipelineEditor['ko-KR'],
-    ...plugins['ko-KR'],
-    ...qa['ko-KR'],
-    ...resourcePacks['ko-KR'],
-    ...resources['ko-KR'],
-    ...scheduledTasks['ko-KR'],
-    ...settings['ko-KR'],
-    ...setup['ko-KR'],
-    ...sidebar['ko-KR'],
-    ...skills['ko-KR'],
-    ...skillMarket['ko-KR'],
-    ...sla['ko-KR'],
-    ...taskStudio['ko-KR'],
-    ...tasks['ko-KR'],
-    ...templateAnnotation['ko-KR'],
-    ...templateEffectiveness['ko-KR'],
-    ...unattendedStrategy['ko-KR'],
-    ...windowMgmt['ko-KR'],
-  },
+  'zh-CN': Object.assign({}, ...Object.values(zhCNSlices)),
+  'en-US': {},
+  'ja-JP': {},
+  'ko-KR': {},
 };
+
+// --- Other locales: lazy glob loaders (one chunk per language) ---
+type LocaleLoader = () => Promise<Record<string, string>>;
+
+function makeLocaleLoader(locale: RealLocale): LocaleLoader {
+  const loaders = import.meta.glob<{ [k: string]: LocaleMessages }>('./locales/*.ts');
+  return async () => {
+    const entries = await Promise.all(
+      Object.entries(loaders).map(async ([, loader]) => {
+        const mod = await loader();
+        const value = (mod as { [k: string]: LocaleMessages })['default']
+          ?? (Object.values(mod as { [k: string]: LocaleMessages })[0] ?? {});
+        return value[locale] ?? {};
+      }),
+    );
+    return Object.assign({}, ...entries) as Record<string, string>;
+  };
+}
+
+const lazyLoaders: Partial<Record<RealLocale, LocaleLoader>> = {
+  'en-US': makeLocaleLoader('en-US'),
+  'ja-JP': makeLocaleLoader('ja-JP'),
+  'ko-KR': makeLocaleLoader('ko-KR'),
+};
+const loadingPromises = new Map<RealLocale, Promise<void>>();
+
+function loadLocale(locale: RealLocale): void {
+  const loader = lazyLoaders[locale];
+  if (!loader || messages[locale] && Object.keys(messages[locale]).length > 0) return;
+  if (loadingPromises.has(locale)) return;
+  const p = loader().then((slices) => {
+    messages[locale] = slices;
+    _listeners.forEach((fn) => fn());
+  });
+  loadingPromises.set(locale, p);
+  p.finally(() => loadingPromises.delete(locale));
+}
+
 
 const STORAGE_KEY = 'gaf_locale';
 
@@ -285,7 +109,10 @@ export function setStoredLocale(locale: SupportedLocale): void {
  */
 export function t(key: string, locale?: SupportedLocale, params?: Record<string, string | number | undefined>): string {
   const loc = resolveLocale(locale || getStoredLocale());
-  const template = messages[loc]?.[key] || key;
+  // If the target locale's messages are not loaded yet (lazy locales), fall
+  // back to zh-CN so the UI never flashes raw keys on switch.
+  const template =
+    messages[loc]?.[key] ?? (loc !== 'zh-CN' ? messages['zh-CN']?.[key] : undefined) ?? key;
   if (!params) return template;
   return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
     params[name] !== undefined ? String(params[name]) : `{{${name}}}`,
@@ -304,6 +131,9 @@ function syncDocumentLang(locale: SupportedLocale): void {
 
 // Apply the persisted/system locale to <html lang> at module load.
 syncDocumentLang(_locale);
+// If the persisted locale is not zh-CN, start its lazy load right away so a
+// hard reload directly into an English UI doesn't keep raw keys.
+loadLocale(resolveLocale(_locale));
 
 /** Return the current global locale. */
 export function getLocale(): SupportedLocale {
@@ -321,6 +151,8 @@ export function setLocale(locale: SupportedLocale): void {
   _locale = locale;
   setStoredLocale(locale);
   syncDocumentLang(locale);
+  // Trigger lazy load; `loadLocale` notifies again once the chunk is ready.
+  loadLocale(resolveLocale(locale));
   _listeners.forEach((fn) => fn());
 }
 

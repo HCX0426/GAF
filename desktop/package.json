@@ -10,7 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "electron-store": "^8.2.0",
     "electron-updater": "^6.3.9"
   },
   "devDependencies": {

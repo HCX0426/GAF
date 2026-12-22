@@ -7,16 +7,11 @@
  * - Popular words from Wikipedia and American TV shows
  * - Common patterns: dates, repeats, sequences, keyboard patterns
  *
- * Returns score 0-4 (weak to strong) with actionable feedback
+ * Returns score 0-4 (weak to strong) with actionable feedback.
+ *
+ * @zxcvbn-ts/core + language-en are loaded lazily on first evaluation so the
+ * ~80-90 kB English dictionary stays out of the login screen's initial chunk.
  */
-import { ZxcvbnFactory } from '@zxcvbn-ts/core';
-import { dictionary, translations } from '@zxcvbn-ts/language-en';
-
-// Configure zxcvbn with English dictionary and translations
-const zxcvbn = new ZxcvbnFactory({
-  dictionary,
-  translations,
-});
 
 /** Password strength level labels */
 export type PasswordStrengthLevel = 'very_weak' | 'weak' | 'fair' | 'strong' | 'very_strong';
@@ -64,11 +59,30 @@ function formatCrackTime(seconds: number): string {
 }
 
 /**
- * Evaluate password strength using @zxcvbn-ts/core
- * @param password - The password to evaluate
- * @param userInputs - Optional list of user-related inputs (username, email, etc.) to check against
+ * Evaluate password strength using @zxcvbn-ts/core.
+ *
+ * Lazily imports zxcvbn (core + English dictionary) on first call so it is
+ * not part of the initial bundle; subsequent calls reuse the cached factory.
+ * Returns null for an empty password so callers can show the "未输入" state
+ * without waiting for the async module.
  */
-export function evaluatePasswordStrength(password: string, userInputs: string[] = []): PasswordStrengthResult {
+let zxcvbnPromise: Promise<{ check: (pw: string, inputs: string[]) => any }> | null = null;
+
+function getZxcvbn() {
+  if (!zxcvbnPromise) {
+    zxcvbnPromise = import('@zxcvbn-ts/core').then(async ({ ZxcvbnFactory }) => {
+      const { dictionary, translations } = await import('@zxcvbn-ts/language-en');
+      const factory = new ZxcvbnFactory({ dictionary, translations });
+      return { check: (pw: string, inputs: string[]) => factory.check(pw, inputs) as any };
+    });
+  }
+  return zxcvbnPromise;
+}
+
+export async function evaluatePasswordStrength(
+  password: string,
+  userInputs: string[] = [],
+): Promise<PasswordStrengthResult> {
   if (!password) {
     return {
       score: 0,
@@ -81,7 +95,7 @@ export function evaluatePasswordStrength(password: string, userInputs: string[] 
     };
   }
 
-  // Run zxcvbn evaluation
+  const zxcvbn = await getZxcvbn();
   const result = zxcvbn.check(password, userInputs);
 
   const config = LEVEL_CONFIG[result.score];
