@@ -457,15 +457,7 @@ LOGGING = {
             "level": "WARNING",
             "propagate": False,
         },
-        # N198: APScheduler 在 eager 模式下启动时会产生大量 INFO 日志
-        # (registering jobs, adding jobs, scheduler started).
-        # 这些日志不包含 execution_context, 走 system 日志路径足够.
-        # 避免其 INFO 日志触发 FileLogHandler 的 Redis 广播 (Redis 未启动时
-        # 每次超时 ~4s, 8 个 job × 2 条日志 = 16 次超时 = ~64s 浪费).
-        "apscheduler": {
-            "handlers": ["console"],
-            "level": "INFO",
-            "propagate": False,
-        },
+        # P1-1 (2026-12-22): APScheduler 已移除，定时任务统一走 Celery Beat，
+        # 此前的 "apscheduler" logger 配置一并删除。
     },
 }

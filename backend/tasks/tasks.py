@@ -677,7 +677,7 @@ def flush_expired_tokens():
     rest_framework_simplejwt 5.5.1 版本将 flushexpiredtokens 改为 management
     command (token_blacklist/management/commands/flushexpiredtokens.py) 而非
     Celery task。此包装任务通过 call_command 调用 management command 实现
-    定时清理，同时兼容 APScheduler (eager 模式) 和 Celery Beat (celery 模式)。
+    定时清理（P1-1: APScheduler 已移除，统一由 Celery Beat 调度）。
     """
     from django.core.management import call_command
 

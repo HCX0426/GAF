@@ -34,10 +34,10 @@ app.conf.beat_schedule = {
         'task': 'tasks.heartbeat.check_stuck_chains',
         'schedule': 60.0,
     },
-    # TD-425 邻域 (2026-09-05): DB ScheduledTask 启用/禁用/删除与 APScheduler
-    # 同步 — 否则前端禁用定时任务后 APScheduler job 仍触发 (实测 exec 460-475).
+    # P1-1 (2026-12-22): APScheduler 已移除，DB ScheduledTask → Beat 同步
+    # 统一走 tasks.tasks.sync_scheduled_tasks（内部调 BeatSchedulerService）。
     'sync-db-scheduled-tasks': {
-        'task': 'config.scheduler.sync_db_scheduled_tasks',
+        'task': 'tasks.tasks.sync_scheduled_tasks',
         'schedule': 60.0,
     },
     # S2 (2026-08-16): 应用级卡死检测 — RUNNING ExecutionStep 超

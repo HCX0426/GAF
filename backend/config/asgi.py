@@ -1,4 +1,3 @@
-import logging
 import os
 
 import django
@@ -7,16 +6,9 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 
 django.setup()
 
-# GAF_CELERY_MODE=eager 时启动 APScheduler 替代 Celery Beat 处理定时任务,
-# 省掉 ~26s 的 Worker + Beat 进程启动时间.
-# celery 模式下 (CELERY_TASK_ALWAYS_EAGER=False) 跳过, 由独立 Beat 进程处理.
-from config.scheduler import start_scheduler  # noqa: E402
-
-logger = logging.getLogger(__name__)
-try:
-    start_scheduler()
-except Exception:
-    logger.exception("APScheduler 启动失败, 定时任务不可用 (继续启动 ASGI)")
+# P1-1 (2026-12-22): APScheduler 已移除，定时任务统一由 Celery Beat 处理
+# (tasks.tasks.sync_scheduled_tasks / tasks.beat.BeatSchedulerService)。
+# 本地开发若需定时任务，需同时启动 `celery -A config beat`（见 deploy/README.md）。
 
 from channels.auth import AuthMiddlewareStack  # noqa: E402
 from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402

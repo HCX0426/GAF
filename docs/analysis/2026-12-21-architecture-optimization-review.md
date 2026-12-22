@@ -12,7 +12,12 @@ implemented: >
   P2-5 已实施：gunicorn→daphne 文档纠错、Dockerfile 非 root + Python 3.12、
   setup-dev-env.ps1 路径参数化、两份 nginx 加同步维护注释。nginx include 重构未做
   （两份差异大且本机无 nginx 验证环境，只做注释同步）。
-  P1-1 / P1-2 / P1-5（行为改动）尚未开始。
+  P1-1 已实施：删除 APScheduler（config/scheduler.py 与 asgi 启动段），
+  sync-db-scheduled-tasks beat 目标改为 tasks.tasks.sync_scheduled_tasks，
+  test_scheduler_sync.py 改写为测 BeatSchedulerService，apscheduler 依赖移除，
+  依赖清单重新导出，deploy/dev 文档同步（eager 模式需跑 celery beat）。
+  P1-2 / P1-5（跨端行为改动：AI 栈可选需前端同步+数据迁移；execution_mode 需数据体检+排期）
+  记录为待排期，不贸然实施（详见条目内说明）。
   P0-1′ 未采纳为默认 addopts：`--no-migrations` 实测 8 个失败（5 个默认用户 + 2 个
   resource_pack + 1 个 analytics），比撰写时的 7 个多 1 个（TD-428）。
 verified_baseline: >

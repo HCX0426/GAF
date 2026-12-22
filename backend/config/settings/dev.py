@@ -2,7 +2,7 @@
 
 GAF_CELERY_MODE=eager (默认):
   - CELERY_TASK_ALWAYS_EAGER=True: 任务在 daphne 进程内同步执行, 不进 Redis 队列
-  - APScheduler 在 daphne 进程内处理定时任务, 无需独立 Beat 进程
+  - 定时任务由 Celery Beat 处理 (P1-1: APScheduler 已移除), 需额外跑 `celery -A config beat`
   - 启动快 ~26s, 适合单机开发
 
 GAF_CELERY_MODE=celery (设 .env):
