@@ -12,14 +12,14 @@
 #   - Ubuntu 22.04+ / Debian 12+ / RHEL 9+
 #   - Redis 7+ running (SQLite + WAL 内置, 无需额外安装)
 #   - Node.js 20+ (for frontend build)
-#   - Python 3.11+ (for venv)
+#   - Python 3.12 (for venv; 与 CI/Docker 对齐)
 
 set -euo pipefail
 
 # Configuration (override via environment)
 INSTALL_DIR="${INSTALL_DIR:-/opt/gaf}"
 SERVICE_USER="${SERVICE_USER:-gaf}"
-PYTHON_BIN="${PYTHON_BIN:-python3.11}"
+PYTHON_BIN="${PYTHON_BIN:-python3.12}"
 
 # Paths
 BACKEND_DIR="$INSTALL_DIR/backend"
@@ -57,7 +57,7 @@ install_system_deps() {
     log "Installing system dependencies..."
     apt-get update -qq
     apt-get install -y -qq \
-        python3.11 python3.11-venv python3-pip \
+        python3.12 python3.12-venv python3-pip \
         nodejs npm \
         nginx \
         redis-tools \

@@ -3,7 +3,8 @@
 .SYNOPSIS
     GAF 项目开发环境一键部署脚本
 .DESCRIPTION
-    在 D:\code\environment 下安装并配置完整的 GAF 开发环境：
+    在开发环境根目录（默认 D:\code\environment，可用 -RootDir 或
+    GAF_ENV_ROOT 环境变量覆盖）下安装并配置完整的 GAF 开发环境：
     - Git for Windows
     - Redis for Windows
     - Miniconda3（backend 用 conda env gaf）
@@ -12,11 +13,14 @@
     Desktop 依赖默认不安装；如需桌面客户端，请加 -IncludeDesktop。
 .NOTES
     请以管理员身份运行 PowerShell 后执行本脚本，否则部分安装可能因权限失败。
-    执行：.\setup-dev-env.ps1 [-IncludeDesktop]
+    执行：.\setup-dev-env.ps1 [-RootDir <path>] [-ProjectRoot <path>] [-IncludeDesktop]
+    路径默认值可用环境变量 GAF_ENV_ROOT / GAF_PROJECT_ROOT 覆盖。
     开发阶段默认不安装 Desktop 依赖，如需桌面端请加上 -IncludeDesktop。
 #>
 
 param(
+    [string]$RootDir = $(if ($env:GAF_ENV_ROOT) { $env:GAF_ENV_ROOT } else { "D:\code\environment" }),
+    [string]$ProjectRoot = $(if ($env:GAF_PROJECT_ROOT) { $env:GAF_PROJECT_ROOT } else { "d:\code\GAF" }),
     [switch]$IncludeDesktop
 )
 
@@ -24,7 +28,8 @@ param(
 $ErrorActionPreference = "Continue"
 
 # ---------------------------- 配置区 ----------------------------
-$RootDir = "D:\code\environment"
+# $RootDir / $ProjectRoot 由 param() 提供（支持 -RootDir / -ProjectRoot 或
+# GAF_ENV_ROOT / GAF_PROJECT_ROOT 环境变量覆盖，默认值保持向后兼容）。
 $CondaInstallDir = "$RootDir\conda\Miniconda3"
 $CondaEnvsDir = "$RootDir\conda\envs"
 $CondaPkgsDir = "$RootDir\conda\pkgs"
@@ -37,8 +42,7 @@ $PipCacheDir = "$RootDir\pip-cache"
 $DownloadDir = "$RootDir\downloads"
 $LogDir = "$RootDir\logs"
 
-# 项目根目录
-$ProjectRoot = "d:\code\GAF"
+# 项目根目录（由 param() 默认值或 -ProjectRoot 提供）
 $BackendEnvFile = "$ProjectRoot\.env"
 
 $LogFile = "$LogDir\setup-dev-env.log"

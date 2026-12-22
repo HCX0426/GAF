@@ -12,7 +12,7 @@ deploy/
 ├── nginx/
 │   └── gaf.conf                 # nginx 反向代理配置 (裸机)
 └── systemd/
-    ├── gaf-backend.service      # gunicorn WSGI 服务
+    ├── gaf-backend.service      # daphne ASGI 服务 (HTTP + WebSocket)
     ├── gaf-celery-worker.service # Celery worker (异步任务)
     └── gaf-celery-beat.service   # Celery beat (定时任务)
 ```
@@ -48,7 +48,7 @@ deploy/
 | 服务 | 端口 | 说明 |
 |------|------|------|
 | frontend | 80 | nginx 提供 SPA + 反代 /api /ws /admin /static /media |
-| backend | 8000 | gunicorn WSGI (内部) |
+| backend | 8000 | daphne ASGI (内部, HTTP + WebSocket) |
 | celery-worker | - | 异步任务执行 |
 | celery-beat | - | 定时任务调度 |
 | db | - | SQLite + WAL (无需独立数据库服务) |
@@ -71,7 +71,7 @@ docker compose up -d --build           # 重新构建并启动
 - Ubuntu 22.04+ / Debian 12+ / RHEL 9+
 - SQLite 3.8+ (WAL 模式支持)
 - Redis 7+ (运行中)
-- Python 3.11+
+- Python 3.12（与 CI / Docker 镜像 / 本地 uv venv 一致；pyproject 兼容下限仍为 3.11）
 - Node.js 20+
 
 ### 一键部署
@@ -102,13 +102,13 @@ sudo useradd --system --create-home --home-dir /opt/gaf --shell /usr/sbin/nologi
 
 ```bash
 sudo apt update
-sudo apt install -y python3.11 python3.11-venv nodejs npm nginx redis-tools build-essential
+sudo apt install -y python3.12 python3.12-venv nodejs npm nginx redis-tools build-essential
 ```
 
 #### 3. 创建 Python venv 并安装依赖
 
 ```bash
-sudo -u gaf python3.11 -m venv /opt/gaf/venv
+sudo -u gaf python3.12 -m venv /opt/gaf/venv
 sudo -u gaf /opt/gaf/venv/bin/pip install --upgrade pip wheel setuptools
 sudo -u gaf /opt/gaf/venv/bin/pip install -r /opt/gaf/backend/requirements/prod.txt
 ```
@@ -188,20 +188,18 @@ sudo bash /opt/gaf/deploy/deploy.sh update
 
 ### nginx 配置要点
 
-- `/api/` → 反代到 gunicorn (120s 超时)
+- `/api/` → 反代到 daphne (120s 超时)
 - `/ws/` → WebSocket 反代 (24h 长连接)
 - `/static/` → 后端 collectstatic 输出 (30天缓存)
 - `/media/` → 用户上传文件 (7天缓存)
 - `/` → 前端 SPA (try_files fallback to index.html)
 
-### gunicorn 配置
+### daphne 配置
 
-- 默认 workers = CPU * 2 + 1
-- 默认 threads = 2
-- 默认 timeout = 120s
-- max_requests = 1000 (防内存泄漏自动重启)
-- preload_app = true (降低内存占用)
-- 通过环境变量 `GUNICORN_*` 覆盖
+- 单进程 ASGI (HTTP + WebSocket 同端口), 无 workers/threads/max_requests 概念
+- 超时由 nginx `proxy_read_timeout` 控制 (见下方 `/api/` 120s)
+- 启动参数见 `deploy/systemd/gaf-backend.service` 的 `ExecStart`
+- 如需多实例, 用 systemd 多单元 + nginx upstream 负载均衡 (非 gunicorn worker 模型)
 
 ## 生产部署前置检查 (必读) — P3 评审 2026-09-05
 

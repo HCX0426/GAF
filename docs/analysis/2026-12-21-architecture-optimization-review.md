@@ -9,7 +9,10 @@ implemented: >
   已删零使用的 worker/src/core/pipeline_nodes.py 及其测试，实验节点默认隐藏未做（UI 偏好，非死代码）。
   P2-4 已实施：execute 拆为 _prepare/_run_loop/_finalize，保留 _get_structured_logger
   测试 patch 点（反向 import 未删，避免波及 conftest 与多个测试文件）。
-  P1-1 / P1-2 / P1-5（行为改动）与 P2-5 尚未开始。
+  P2-5 已实施：gunicorn→daphne 文档纠错、Dockerfile 非 root + Python 3.12、
+  setup-dev-env.ps1 路径参数化、两份 nginx 加同步维护注释。nginx include 重构未做
+  （两份差异大且本机无 nginx 验证环境，只做注释同步）。
+  P1-1 / P1-2 / P1-5（行为改动）尚未开始。
   P0-1′ 未采纳为默认 addopts：`--no-migrations` 实测 8 个失败（5 个默认用户 + 2 个
   resource_pack + 1 个 analytics），比撰写时的 7 个多 1 个（TD-428）。
 verified_baseline: >
