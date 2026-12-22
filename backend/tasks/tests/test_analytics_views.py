@@ -176,3 +176,37 @@ def test_step_heatmap_scoped_to_non_admin(task, user, viewer):
 def test_agent_performance_scoped_to_non_admin(scoped_executions, viewer):
     resp = _auth_client(viewer).get('/api/v2/analytics/agent-performance/')
     assert resp.status_code == 200, resp.data
+
+
+def test_weekly_report_uses_local_date_at_utc_day_boundary(user, task, monkeypatch):
+    """TD-428: created_at__date is local (Asia/Shanghai); the week window must be too.
+
+    At UTC 00:30 (Beijing 08:30) a just-created execution belongs to the
+    Beijing date, while ``timezone.now().date()`` still returns yesterday's
+    UTC date. Patch only ``views.timezone.now`` so ``localdate()`` (which
+    converts that value) also follows the fixed clock.
+    """
+    import datetime as dt
+
+    from django.utils import timezone as dj_timezone
+    from executions import views as analytics_views
+
+    class _FrozenTimezone:
+        def __init__(self, real):
+            self._real = real
+
+        def now(self):
+            return dt.datetime(2026, 12, 22, 0, 30, tzinfo=dt.timezone.utc)
+
+        def __getattr__(self, name):
+            return getattr(self._real, name)
+
+    monkeypatch.setattr(analytics_views, 'timezone', _FrozenTimezone(dj_timezone))
+    _make_execution(task, user, 2, 'success')
+
+    resp = _auth_client(user).get('/api/v2/analytics/weekly-report/')
+    assert resp.status_code == 200, resp.data
+    data = resp.data['data']
+    assert data['week_start'] == '2026-12-21'
+    assert data['total_executions'] == 1
+    assert data['recovery_triggered_count'] == 1

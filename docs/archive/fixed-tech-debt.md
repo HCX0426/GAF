@@ -1,7 +1,7 @@
 ---
 summary: 已修复技术债务清单 — ✅ FIXED 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-09-05 (TD-425 闭环: 链级卡死清理 beat)"
+last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 ---
 
 # Fixed Tech Debts
@@ -986,5 +986,23 @@ last_updated: "2026-09-05 (TD-425 闭环: 链级卡死清理 beat)"
 - **修复**: 逐条归属修复 — emulator→emulator_brand (C-1, commit 186ad79; DeviceDetailPanel/ScanModal 前端同步) + default_routine→default_task_chain (C-2, commit bb51b42; DetailPage×4 前端同步) + TaskStep 并 ExecutionStep (C-4, commit e56eec8; Executions 前端 + models 桶 re-export) + game_name_display (C-3 AgentSession 前端) + GameOption 桶 re-export (Resources)
 - **验证**: `npx tsc -b` 退出码 0 (2026-08-30 实测) + frontend grep 24 处新字段落地 (13 文件) + `npm run build` 绿
 - **关联**: naming-c-* 各 spec (C-1/C-2/C-4) + naming-g P6.1 (1c25e92); 修复归属各 naming-c spec, 未占用 naming-g P7 验收
+
+## TD-428: weekly-report 用例在 UTC 日界附近统计为 0（既有时钟依赖，非本次改动引入） (✅ FIXED — 2026-12-22)
+
+- **状态**: ✅ FIXED
+- **优先级**: P2
+- **登记时间**: 2026-12-22
+- **来源**: 落地 2026-12-21 架构评审（P0-2/3/4/5/6、P1-4、P2-6）后跑后端全量时出现，两条用例不在评审基线里
+- **症状**: `backend/tasks/tests/test_analytics_views.py::test_weekly_report_includes_recovery_metrics` 与 `::test_weekly_report_scoped_to_non_admin` 断言 `total_executions`/`recovery_triggered_count` 为 0（期望 2/3），单独跑同样失败；其余用例与评审基线一致（另 2 个 `resource_pack` 失败为基线已知）
+- **根因**: `executions/views.py::weekly_report_view` 用 `timezone.now().date()`（UTC）算本周窗口，再用 `created_at__date`（按 `TIME_ZONE=Asia/Shanghai` 转换）过滤。北京时间 00:00–08:00 之间两者落在不同日期，测试刚创建的记录被排出窗口；已用探针验证：同样的数据把 now 推到 UTC 12-22 后即统计到 3 条
+- **影响**: 每天北京时间 0–8 点跑的 CI/本地全量会出现 2 条假失败
+- **修复方案**: 窗口日期改用 `timezone.localdate()`，`daily_breakdown` 的日期比较也走同一口径（`created_at__date` 本身已按本地时区）
+- **验证标准**: `pytest backend/tasks/tests/test_analytics_views.py -q` 在 UTC 16:00–24:00 时段全绿
+- **何时修**: 下一次动 analytics 视图时一并改（1 行 + 1 条回归用例）
+
+---
+- **修复时间**: 2026-12-22
+- **修复**: `executions/views.py` 的 `weekly_report_view` 与 daily stats 改用 `timezone.localdate()`，与 `created_at__date` 同口径
+- **验证**: `uv run --no-sync python -m pytest backend/tasks/tests/test_analytics_views.py -q` → 11 passed（含新增跨 UTC 日界回归用例）
 
 <!-- Template:

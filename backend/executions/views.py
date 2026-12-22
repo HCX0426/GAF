@@ -708,7 +708,7 @@ def trend_view(request):
             code=ErrorCode.INVALID_PARAMS,
             status=status.HTTP_400_BAD_REQUEST,
         )
-    today = timezone.now().date()
+    today = timezone.localdate()
     cutoff = today - timedelta(days=days)
 
     daily_stats = defaultdict(lambda: {'count': 0, 'success': 0, 'duration_total': 0, 'duration_count': 0})
@@ -846,7 +846,11 @@ def weekly_report_view(request):
     返回本周的执行摘要
     """
     # @api_view allowed: analytics weekly aggregation, not model CRUD
-    today = timezone.now().date()
+    # timezone.localdate() matches created_at__date (which Django converts to
+    # TIME_ZONE=Asia/Shanghai). Using timezone.now().date() (UTC) put the
+    # window on the previous day during Beijing 00:00–08:00, dropping records
+    # created right now (TD-428).
+    today = timezone.localdate()
     week_start = today - timedelta(days=today.weekday())
 
     week_executions = _analytics_executions(request.user).filter(
