@@ -7,7 +7,9 @@ implemented: >
   P0-2 / P0-3 / P0-4 / P0-5 / P0-6 / P1-3 / P1-4 / P1-6 / P1-7 / P2-1 / P2-2 / P2-6 已实施；
   P2-3 核实后部分实施：monitor 三个 action 已在评审后改为真实行为/如实失败，不能按报告删除；
   已删零使用的 worker/src/core/pipeline_nodes.py 及其测试，实验节点默认隐藏未做（UI 偏好，非死代码）。
-  P1-1 / P1-2 / P1-5（行为改动）与 P2-4 / P2-5 尚未开始。
+  P2-4 已实施：execute 拆为 _prepare/_run_loop/_finalize，保留 _get_structured_logger
+  测试 patch 点（反向 import 未删，避免波及 conftest 与多个测试文件）。
+  P1-1 / P1-2 / P1-5（行为改动）与 P2-5 尚未开始。
   P0-1′ 未采纳为默认 addopts：`--no-migrations` 实测 8 个失败（5 个默认用户 + 2 个
   resource_pack + 1 个 analytics），比撰写时的 7 个多 1 个（TD-428）。
 verified_baseline: >
