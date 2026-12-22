@@ -4,9 +4,11 @@ applies_to: ['architecture', 'backend', 'worker', 'frontend', 'deploy', 'testing
 status: 'draft | 创建: 2026-12-21 | 评审范围: 只读审计，未改任何代码'
 implemented: >
   2026-12-22 落地进度（对应 commit 见每条条目末尾）：
-  P0-2 / P0-3 / P0-4 / P0-5 / P0-6 / P1-4（第 1–4 条）/ P2-6（第 1–3 条）已实施；
-  P1-4 第 3、5 条（worker/pyproject.toml、修本机 opencv 混装）与 P1-1 / P1-2 / P1-3 / P1-5 / P1-6 / P1-7、
-  P2-1 ~ P2-5 尚未开始。P0-1′ 未采纳为默认 addopts：`--no-migrations` 实测 8 个失败（5 个默认用户 + 2 个
+  P0-2 / P0-3 / P0-4 / P0-5 / P0-6 / P1-3 / P1-4 / P1-6 / P1-7 / P2-1 / P2-2 / P2-6 已实施；
+  P2-3 核实后部分实施：monitor 三个 action 已在评审后改为真实行为/如实失败，不能按报告删除；
+  已删零使用的 worker/src/core/pipeline_nodes.py 及其测试，实验节点默认隐藏未做（UI 偏好，非死代码）。
+  P1-1 / P1-2 / P1-5（行为改动）与 P2-4 / P2-5 尚未开始。
+  P0-1′ 未采纳为默认 addopts：`--no-migrations` 实测 8 个失败（5 个默认用户 + 2 个
   resource_pack + 1 个 analytics），比撰写时的 7 个多 1 个（TD-428）。
 verified_baseline: >
   数据来源分三类，正文中逐条标注：
@@ -553,7 +555,9 @@ python -m pytest worker/tests -q --collect-only
 
 ### P2-3 删除空壳 action / 零使用节点
 
-**核实**
+> **2026-12-22 落地复核**：本节核实内容部分已过时——monitor 的 `skip_story` / `screenshot_monitor` 已改为真实行为（真跳剧情、真截图落盘），`report_error` 已改为如实返回失败（无上报通道），不再返回假 success，因此**不删**这三个 action；`core/pipeline_nodes.py` 已删除（生产零引用、资源 JSON 零使用、三端无注册），其测试文件一并删除；uia_/multi_/wheel 在 worker 注册表与 backend 仍完整支持，仅资源 JSON 零使用，默认隐藏属 UI 偏好，本轮不做，避免扩大前端数据模型改动面。
+
+**核实（原始评审记录，保留备查）**
 - `worker/src/engine/nodes/monitor.py:80-98`：`skip_story` / `report_error` / `screenshot_monitor` 三个 action **只构造返回值、无任何副作用**，却返回 success（`:112-117` 写变量并 `success_result`）。`monitor` 节点在 `resources/` 中零使用。
 - `worker/src/core/pipeline_nodes.py` 的 `yolo_detect` / `segment` / `advanced_input` 只在 `worker/tests/test_pipeline_nodes.py:12` 被 import，且不在 `ALL_NODE_TYPES` → 死节点。
 - 另有约 20 个零使用类型（`goto`、`log_message`、`multi_scroll`、`multi_swipe`、`multi_touch`、`neural_network`、`roi_resolver`、`start_app`、`stop_app`、`text_input`、`wheel`、`uia_*`、`stop`、`jump_back`、`anchor`、`wait_freezes`、`color_detect`、`feature_match`、`random_delay`）。对照高频（②计数方式：`rg -o '"node_type": "<type>"' resources --glob '*.json'`，即只数 `resources/` 下真实任务 JSON 里的节点）：**wait 118、template_match 53、ocr 39、key_press 19、direct_hit 19、click 0**，上面这 19 个类型全部为 0。注意 `click` 在资源里是 0，但它以 **legacy 字段**出现在 backend 的能力映射里（`backend/tasks/worker_selector.py:54` 的 `"windows"` 映射表含 `click`），**不能按"零使用"删**。
