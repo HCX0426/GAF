@@ -1,16 +1,16 @@
 """P0-2/D2 (评审 2026-09-05): 校验 config.settings.prod 可完整导入。
 
-背景: CI 环境走 environment.yml -> requirements/dev.txt, 从未导入过
+背景: CI 曾走 environment.yml -> requirements/dev.txt, 从未导入过
 config.settings.prod — whitenoise 类依赖漂移（"requirements 有、pyproject
 无"）只能等到裸机部署首个请求才 ModuleNotFoundError, django.setup() 的
-"配置加载成功"假象会掩盖缺陷。
+"配置加载成功"假象会掩盖缺陷。现依赖单一来源为 pyproject.toml + uv.lock，
+whitenoise 已在基础依赖中。
 
 本脚本 django.setup() 后逐个 import 中间件类与静态存储后端,
-任何一个缺失即非零退出。需先安装 prod 专有依赖 (whitenoise):
+任何一个缺失即非零退出。依赖由 `uv sync --locked --extra dev --extra worker`
+一次装齐 (whitenoise 在基础依赖中):
 
-    pip install "whitenoise>=6.7,<7.0"
-    set DJANGO_SETTINGS_MODULE=config.settings.prod
-    set SECRET_KEY=ci-check-not-real
+    uv run --no-sync python scripts/check_prod_settings.py
     python scripts/check_prod_settings.py   (cwd = backend/)
 """
 

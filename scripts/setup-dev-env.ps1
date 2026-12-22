@@ -8,7 +8,7 @@
     - Redis for Windows
     - Miniconda3（backend 用 conda env gaf）
   - Node.js LTS（frontend 用）
-  - 所有服务统一使用 conda gaf 环境
+  - 所有服务统一使用 uv 管理的仓库 .venv (conda gaf 提供基础 Python)
     Desktop 依赖默认不安装；如需桌面客户端，请加 -IncludeDesktop。
 .NOTES
     请以管理员身份运行 PowerShell 后执行本脚本，否则部分安装可能因权限失败。
@@ -281,70 +281,42 @@ Add-ToPath -PathToAdd "$NodeGlobalDir"
 Add-ToPath -PathToAdd "$GitInstallDir\cmd"
 Add-ToPath -PathToAdd $RedisInstallDir
 
-# ---------------------------- conda env gaf ----------------------------
-$GafEnvPython = "$CondaEnvsDir\gaf\python.exe"
-if (-not (Test-Path $GafEnvPython)) {
-    # 新版 conda 需要接受默认 channel 的服务条款
-    Write-Log "正在接受 Anaconda 默认 channel 服务条款..."
-    & "$CondaInstallDir\Scripts\conda.exe" tos accept --override-channels --channel "https://repo.anaconda.com/pkgs/main" | Out-Null
-    & "$CondaInstallDir\Scripts\conda.exe" tos accept --override-channels --channel "https://repo.anaconda.com/pkgs/r" | Out-Null
-    & "$CondaInstallDir\Scripts\conda.exe" tos accept --override-channels --channel "https://repo.anaconda.com/pkgs/msys2" | Out-Null
-
-    $envYml = "$ProjectRoot\environment.yml"
-    if (Test-Path $envYml) {
-        Write-Log "正在从 $envYml 创建 conda env gaf ..."
-        & "$CondaInstallDir\Scripts\conda.exe" env create -f $envYml -y
-        if ($LASTEXITCODE -ne 0) {
-            Write-Log "创建 gaf env 失败" "ERROR"
-            exit 1
-        }
-        Write-Log "gaf env 创建完成"
-    } else {
-        Write-Log "未找到 environment.yml: $envYml" "ERROR"
+# ---------------------------- conda env gaf + uv ----------------------------
+# conda 只提供基础 Python 3.12; 项目依赖由 uv 从 pyproject.toml + uv.lock
+# 单一来源同步到仓库内 .venv (不再使用 environment.yml / requirements -r).
+$CondaGafPython = "$CondaEnvsDir\gaf\python.exe"
+if (-not (Test-Path $CondaGafPython)) {
+    Write-Log "正在创建 conda env gaf (python=3.12) ..."
+    & "$CondaInstallDir\Scripts\conda.exe" create -p $CondaEnvsDir\gaf python=3.12 -y
+    if ($LASTEXITCODE -ne 0) {
+        Write-Log "创建 gaf env 失败" "ERROR"
         exit 1
     }
+    Write-Log "gaf env 创建完成"
 } else {
     Write-Log "conda env gaf 已存在，跳过创建"
 }
 
-# ---------------------------- 项目依赖安装 ----------------------------
-
-# 配置 pip 使用清华镜像和 D 盘缓存（pip.ini 不能带 BOM）
-$pipConfigDir = "$env:APPDATA\pip"
-if (-not (Test-Path $pipConfigDir)) {
-    New-Item -ItemType Directory -Path $pipConfigDir -Force | Out-Null
+# uv 安装 (优先 conda-forge，失败回退 pip)
+& "$CondaInstallDir\Scripts\conda.exe" install -p $CondaEnvsDir\gaf -c conda-forge uv -y | Out-Null
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$CondaEnvsDir\gaf\Scripts\uv.exe")) {
+    & $CondaGafPython -m pip install uv
 }
-$pipIniContent = "[global]`nindex-url = https://pypi.tuna.tsinghua.edu.cn/simple`ntrusted-host = pypi.tuna.tsinghua.edu.cn`ncache-dir = $PipCacheDir`n"
-[System.IO.File]::WriteAllText("$pipConfigDir\pip.ini", $pipIniContent, (New-Object System.Text.UTF8Encoding $false))
-Write-Log "已配置 pip 清华镜像和缓存目录"
+$UvExe = "$CondaEnvsDir\gaf\Scripts\uv.exe"
+$env:UV_CACHE_DIR = $PipCacheDir
 
-# backend 依赖（即使 gaf env 已存在也重新安装，确保完整）
-$BackendReq = "$ProjectRoot\backend\requirements\dev.txt"
-if (Test-Path $BackendReq) {
-    Write-Log "正在安装 backend 依赖..."
-    & $GafEnvPython -m pip install --cache-dir $PipCacheDir -r $BackendReq
-    if ($LASTEXITCODE -ne 0) {
-        Write-Log "安装 backend 依赖失败" "ERROR"
-    } else {
-        Write-Log "backend 依赖安装完成"
-    }
-} else {
-    Write-Log "未找到 backend/requirements/dev.txt，跳过" "WARN"
+# 项目依赖：单一来源 pyproject.toml + uv.lock
+Write-Log "正在用 uv sync 同步项目依赖 (dev + worker extras)..."
+Push-Location $ProjectRoot
+& $UvExe sync --locked --extra dev --extra worker
+$syncExit = $LASTEXITCODE
+Pop-Location
+if ($syncExit -ne 0) {
+    Write-Log "uv sync 失败" "ERROR"
+    exit 1
 }
-
-# agent 依赖
-$AgentReq = "$ProjectRoot\worker\requirements.txt"
-if (Test-Path $AgentReq) {
-    Write-Log "正在安装 agent 依赖 (统一到 conda gaf 环境)..."
-    & $GafEnvPython -m pip install --cache-dir $PipCacheDir -r $AgentReq
-    if ($LASTEXITCODE -ne 0) {
-        Write-Log "安装 agent 依赖失败" "ERROR"
-    } else {
-        Write-Log "agent 依赖安装完成"
-    }
-} else {
-    Write-Log "未找到 worker/requirements.txt，跳过" "WARN"
-}
+$GafEnvPython = "$ProjectRoot\.venv\Scripts\python.exe"
+Write-Log "uv sync 完成 (.venv: $GafEnvPython)"
 
 # frontend 依赖
 $FrontendDir = "$ProjectRoot\frontend"
@@ -417,7 +389,7 @@ Write-Log "gaf env Python 版本: $gafVersion"
 Write-Log ""
 Write-Log "=== 安装摘要 ==="
 Write-Log "Miniconda3: $CondaInstallDir"
-Write-Log "conda env gaf: $CondaEnvsDir\gaf"
+Write-Log "gaf .venv: $ProjectRoot\.venv"
 Write-Log "Node.js: $NodeInstallDir"
 Write-Log "npm cache: $NodeCacheDir"
 Write-Log "Git: $GitInstallDir"
@@ -478,9 +450,9 @@ if (-not (Test-Path $CondaExe)) {
 # gaf env
 if (-not (Test-Path $GafEnvPython)) {
     $allOk = $false
-    Write-Log "conda env gaf 未创建" "ERROR"
+    Write-Log "gaf .venv 未创建" "ERROR"
 } else {
-    Write-Log "conda env gaf: OK"
+    Write-Log "gaf .venv: OK"
 }
 
 # Node.js

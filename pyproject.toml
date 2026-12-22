@@ -21,9 +21,11 @@ dependencies = [
     "Pillow>=10.4,<11.0",
     "drf-spectacular>=0.27,<1.0",
     "rapidocr-onnxruntime>=1.3",
-    # 封顶 <5: OpenCV 5.x 移除 KAZE/AKAZE/BRISK 的 Python 绑定,
-    # worker feature_match 的候选检测器集合会缩水.
-    "opencv-python-headless>=4.10,<5.0",
+    # OpenCV 统一用 opencv-python（rapidocr-onnxruntime 硬依赖它；不装
+    # opencv-python-headless，两者同时安装会把 site-packages/cv2 退化成
+    # namespace package）。封顶 <5: OpenCV 5.x 移除 KAZE/AKAZE/BRISK 的
+    # Python 绑定, worker feature_match 的候选检测器集合会缩水。
+    "opencv-python>=4.10,<5.0",
     "cryptography>=43.0,<44.0",
     "chromadb>=0.4.0",
     "fastembed>=0.7",
@@ -53,6 +55,8 @@ dependencies = [
     # 此前只在 worker/requirements.txt 声明, 而 worker/src 并不 import 它们.
     "pywin32>=305; sys_platform == \"win32\"",
     "comtypes>=1.2; sys_platform == \"win32\"",
+    # worker/src/platforms/windows/window.py 模块级 import psutil
+    "psutil>=5.9",
 ]
 
 [project.optional-dependencies]
@@ -61,6 +65,7 @@ dev = [
     "mypy>=1.10,<2.0",
     "django-stubs>=5.0,<6.0",
     "djangorestframework-stubs>=3.15,<4.0",
+    "pre-commit>=3.7,<5.0",
     "pytest>=8.0,<9.0",
     "pytest-django>=4.8,<5.0",
     "pytest-asyncio>=0.23,<1.0",
@@ -76,6 +81,20 @@ ocr-paddle = [
     # Default OCR engine is RapidOCR (rapidocr-onnxruntime in base deps).
     # Install with: pip install -e ".[ocr-paddle]"
     "paddleocr>=2.9",
+]
+# Worker-only runtime dependencies (previously in worker/requirements.txt).
+# Install with: uv sync --extra worker
+worker = [
+    "adbutils>=1.2.0",
+    "msgpack>=1.0.0",
+    "mss>=9.0.0",
+    "numpy>=1.24.0",
+    # OpenCV 统一由基础依赖 opencv-python-headless 提供；不要再装
+    # opencv-python（两者都写 site-packages/cv2，同时安装会退化为
+    # namespace package，导致 cv2.TM_SQDIFF / imencode 缺失）。
+    "pynput>=1.7.6",
+    "uiautomation>=2,<3",
+    "websockets>=12.0",
 ]
 
 [tool.ruff]

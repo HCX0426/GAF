@@ -1,6 +1,6 @@
 ---
 maintainer: manual
-source: backend/requirements/base.txt, frontend/package.json, worker/requirements.txt, environment.yml, pyproject.toml, .pre-commit-config.yaml
+source: pyproject.toml, uv.lock, backend/requirements/base.txt, frontend/package.json, worker/requirements.txt, .pre-commit-config.yaml
 load_when: [L2 硬加载 (每次对话), 新功能, refactor]
 priority: high
 symptom:
@@ -19,8 +19,8 @@ related_files:
 - backend/requirements/prod.txt
 - frontend/package.json
 - worker/requirements.txt
-- environment.yml
 - pyproject.toml
+- uv.lock
 - .pre-commit-config.yaml
 - scripts/gaf_init.sh
 - scripts/hooks/gaf_governance_batch.py
@@ -210,28 +210,20 @@ last_manual_edit: 2026-08-24
 > **v9.2 归一化 (2026-07-15)**: 本节原含"AI 用错版本 5 种情况" + "速查决策树" + "已知实现问题" + "维护期修复", 与 `version-compat.md` §5/§6/§8/§9 重复。已删除, 单一权威源在 `version-compat.md`。
 > **加载时机**: 涉及版本/依赖决策时 L3 按需加载 `version-compat.md` (N137/N144 等版本坑)。
 
-## 7. conda 环境 (Windows 11 + Linux 通用)
+## 7. Python 环境 (uv 单一来源)
 
-```yaml
-# environment.yml
-name: gaf
-channels:
-  - conda-forge
-dependencies:
-  - python=3.11
-  - pip
-  - nodejs=20
-  # 2026-08-03 spec: dev/prod 统一 SQLite + WAL, 不再需要 PG 服务
-  # 保留 redis (Celery broker + Channel Layer + cache)
-  - redis=6
-```
-
-**激活**:
 ```bash
-conda activate gaf
-# 或
-conda run -n gaf <command>
+# 依赖真源：pyproject.toml + uv.lock
+# 同步后端 + worker + 开发/测试工具：
+uv sync --locked --extra dev --extra worker
+
+# 运行命令：
+uv run --no-sync pytest backend/ -n 4 -q
+uv run --no-sync pytest worker/tests/ -n 4 -q
 ```
+
+裸机一键脚本 `scripts/setup-dev-env.ps1` 用 conda 提供基础 Python 3.12，
+再调用 `uv sync` 建立仓库内 `.venv`；redis 仍由系统单独安装。
 
 ## 8. 维护期修复 (M1.A 待办)
 

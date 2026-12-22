@@ -143,15 +143,13 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
 git clone https://github.com/xxx/GAF.git
 cd GAF
 
-# 2. 创建 conda 环境
-conda env create -f environment.yml
-conda activate gaf
+# 2. 创建 Python 环境 (uv 单一来源)
+uv sync --locked --extra dev --extra worker
 
 # 3. 初始化后端
 cd backend
-pip install -r requirements/dev.txt
-python manage.py migrate
-python manage.py create_default_user
+uv run --no-sync python manage.py migrate
+uv run --no-sync python manage.py create_default_user
 cd ..
 
 # 4. 初始化前端

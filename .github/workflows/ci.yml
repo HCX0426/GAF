@@ -31,39 +31,35 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.11"
-          activate-environment: gaf
-          environment-file: environment.yml
-          auto-activate-base: false
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --extra worker
       - name: Lint with ruff
         shell: pwsh
         run: |
-          conda activate gaf
-          ruff check backend/
+          uv run --no-sync ruff check backend/
 
   test-backend:
     needs: lint-backend
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.11"
-          activate-environment: gaf
-          environment-file: environment.yml
-          auto-activate-base: false
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --extra worker
       - name: Run tests with pytest
         shell: pwsh
         run: |
-          conda activate gaf
-          pytest backend/ -n auto --maxfail=20 -q
+          uv run --no-sync pytest backend/ -n 4 --maxfail=20 -q
 
-  # P0-2/D2 (评审 2026-09-05): CI 环境走 dev.txt, 从未导入过
-  # config.settings.prod — "requirements 有、pyproject 无" 的依赖漂移
-  # (whitenoise / APScheduler 两次踩坑) 只能到裸机部署才暴露。
-  # 本 job 安装 prod 专有依赖后校验 prod 中间件链与静态存储可导入。
+  # P0-2/D2 (评审 2026-09-05): 校验 prod 设置可导入（whitenoise 等 prod
+  # 专有依赖已在 pyproject 基础依赖中，uv sync 一次装齐）。
   check-prod-config:
     runs-on: windows-latest
     defaults:
@@ -71,22 +67,16 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.11"
-          activate-environment: gaf
-          environment-file: environment.yml
-          auto-activate-base: false
-      - name: Install prod-only deps
-        shell: pwsh
-        run: |
-          conda activate gaf
-          pip install "whitenoise>=6.7,<7.0"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --extra worker
       - name: Verify prod settings importable
         shell: pwsh
         run: |
-          conda activate gaf
-          python ../scripts/check_prod_settings.py
+          uv run --no-sync python ../scripts/check_prod_settings.py
 
   test-frontend:
     needs: lint-frontend
@@ -109,34 +99,32 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.11"
-          activate-environment: gaf
-          environment-file: environment.yml
-          auto-activate-base: false
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --extra worker
       - name: Run agent tests with pytest
         shell: pwsh
         run: |
-          conda activate gaf
-          pytest worker/tests/ -n auto --maxfail=20 -q
+          uv run --no-sync pytest worker/tests/ -n 4 --maxfail=20 -q
 
   test-scripts:
     needs: lint-backend
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.11"
-          activate-environment: gaf
-          environment-file: environment.yml
-          auto-activate-base: false
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --extra worker
       - name: Run scripts tests with pytest
         shell: pwsh
         run: |
-          conda activate gaf
-          pytest scripts/tests/ -n auto --maxfail=10 -q
+          uv run --no-sync pytest scripts/tests/ -n 4 --maxfail=10 -q
 
   typecheck-frontend:
     runs-on: windows-latest
@@ -207,17 +195,16 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: conda-incubator/setup-miniconda@v3
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.11"
-          activate-environment: gaf
-          environment-file: environment.yml
-          auto-activate-base: false
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --extra worker
       - name: Run e2e scenarios
         shell: pwsh
         run: |
-          conda activate gaf
-          python scripts/e2e/run_all.py
+          uv run --no-sync python scripts/e2e/run_all.py
       - name: Upload e2e failure logs
         if: always()
         uses: actions/upload-artifact@v4
