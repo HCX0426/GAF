@@ -387,3 +387,35 @@ class TaskMonitorService:
         if count:
             logger.info("共处理 %d 个心跳超时的 Agent", count)
         return count
+
+
+@shared_task(name="tasks.services.sweep_timeouts", acks_late=True)
+def sweep_timeouts():
+    """P2-2: 四项超时检查合并为单一 sweep 任务（60s beat 驱动）。
+
+    之前分散在四个独立 Celery 任务（check_cancel/execution/pending/heartbeat_timeout），
+    各自注册 beat 条目。合并后仍保留原检查方法（通过 TaskMonitorService 静态方法调用），
+    单项失败记日志并继续，最后若有失败则抛错让 Celery 重试，全部成功才返回计数。
+    """
+    checks = (
+        ("cancel", TaskMonitorService.check_cancel_timeout),
+        ("execution", TaskMonitorService.check_execution_timeout),
+        ("pending", TaskMonitorService.check_pending_timeout),
+        ("heartbeat", TaskMonitorService.check_heartbeat_timeout),
+    )
+    counts: dict[str, int] = {}
+    errors: list[str] = []
+    for name, check in checks:
+        try:
+            counts[name] = check() or 0
+        except Exception:
+            logger.exception("timeout sweep: %s check failed", name)
+            errors.append(name)
+    logger.info(
+        "timeout sweep done: %s%s",
+        counts,
+        "" if not errors else f", failed={errors}",
+    )
+    if errors:
+        raise RuntimeError(f"timeout sweep failed in: {', '.join(errors)}")
+    return counts

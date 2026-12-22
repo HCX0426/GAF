@@ -52,7 +52,8 @@ INSTALLED_APPS = [
     "plugins",
     "scheduler",
     "pipeline",
-    "executions",
+    # "executions" — 2026-12-22: 空壳 app（仅 views/urls、无 models/migrations）
+    # 已并入 tasks/analytics_views.py；URL 前缀仍由 executions/urls.py 挂载。
     "settings",
     # "search" — 2026-08-04 合并到 gaf_core.search
     "gaf_ai",

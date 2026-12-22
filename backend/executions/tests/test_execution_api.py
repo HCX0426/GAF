@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework.test import force_authenticate
 from scheduler.models import RecoveryLog
 
-from executions.views import (
+from tasks.analytics_views import (
     daily_report_view,
     execution_intervene_view,
     execution_steps_view,

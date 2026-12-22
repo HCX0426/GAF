@@ -4,7 +4,7 @@
 """
 from django.urls import path
 
-from .views import (
+from tasks.analytics_views import (
     daily_report_view,
     execution_analysis_view,
     execution_intervene_view,

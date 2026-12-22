@@ -6,7 +6,7 @@ URL paths remain /api/v2/analytics/* (unchanged for backward compatibility).
 """
 from django.urls import path
 
-from executions.views import (
+from tasks.analytics_views import (
     agent_performance_view,
     step_heatmap_view,
     task_stats_view,

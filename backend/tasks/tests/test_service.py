@@ -458,3 +458,56 @@ class TestDeviceService:
 
                 assert results == []
                 mock_check.assert_not_called()
+
+
+class TestSweepTimeouts:
+    """P2-2: sweep_timeouts 合并任务的单元测试.
+
+    验证四项超时检查全部被调用，且单项失败不阻断其余检查（N182/N183）。
+    """
+
+    def test_all_checks_run_and_return_counts(self):
+        from tasks.services.monitor_service import sweep_timeouts
+        from tasks.services import monitor_service as ms
+
+        calls = {}
+
+        def _make_check(name):
+            def _check():
+                calls[name] = calls.get(name, 0) + 1
+                return 2
+            return _check
+
+        with patch.object(ms.TaskMonitorService, "check_cancel_timeout", _make_check("cancel")), \
+             patch.object(ms.TaskMonitorService, "check_execution_timeout", _make_check("execution")), \
+             patch.object(ms.TaskMonitorService, "check_pending_timeout", _make_check("pending")), \
+             patch.object(ms.TaskMonitorService, "check_heartbeat_timeout", _make_check("heartbeat")):
+            result = sweep_timeouts()
+
+        assert result == {"cancel": 2, "execution": 2, "pending": 2, "heartbeat": 2}
+        assert calls == {"cancel": 1, "execution": 1, "pending": 1, "heartbeat": 1}
+
+    def test_one_failure_does_not_skip_others(self):
+        from tasks.services.monitor_service import sweep_timeouts
+        from tasks.services import monitor_service as ms
+
+        def _boom():
+            raise RuntimeError("boom")
+
+        calls = {}
+
+        def _ok(name):
+            def _check():
+                calls[name] = calls.get(name, 0) + 1
+                return 1
+            return _check
+
+        with patch.object(ms.TaskMonitorService, "check_cancel_timeout", _boom), \
+             patch.object(ms.TaskMonitorService, "check_execution_timeout", _ok("execution")), \
+             patch.object(ms.TaskMonitorService, "check_pending_timeout", _ok("pending")), \
+             patch.object(ms.TaskMonitorService, "check_heartbeat_timeout", _ok("heartbeat")):
+            with pytest.raises(RuntimeError, match="timeout sweep failed in: cancel"):
+                sweep_timeouts()
+
+        # 其余三项仍被调用
+        assert calls == {"execution": 1, "pending": 1, "heartbeat": 1}

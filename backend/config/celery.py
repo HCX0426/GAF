@@ -12,7 +12,7 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 # N197 fix: tasks/heartbeat.py 不是 tasks.py, autodiscover_tasks() 不自动发现.
 # 手动 import 确保 Worker 注册 tasks.heartbeat.check_agent_heartbeats.
-app.conf.imports = ['tasks.heartbeat']
+app.conf.imports = ['tasks.heartbeat', 'tasks.services.monitor_service']
 
 app.conf.beat_schedule = {
     'check-agent-heartbeats': {
@@ -83,6 +83,14 @@ app.conf.beat_schedule = {
     'retry-pending-executions': {
         'task': 'tasks.tasks.retry_pending_executions',
         'schedule': 60.0,  # 每 60s 扫描一次 PENDING 超时执行, 自动重试调度
+    },
+    # P2-2 (2026-12-22): 心跳/取消/执行/超时四项超时检查合并为单一 sweep.
+    # 之前分散在 tasks/heartbeat 与 tasks.services.monitor_service 各自任务,
+    # 60s 一次统一扫描, 单项失败不阻断其余, expires 50s 防任务堆积.
+    'sweep-timeouts': {
+        'task': 'tasks.services.sweep_timeouts',
+        'schedule': 60.0,
+        'options': {'expires': 50},
     },
     'archive-old-executions': {
         'task': 'tasks.tasks.archive_old_executions',

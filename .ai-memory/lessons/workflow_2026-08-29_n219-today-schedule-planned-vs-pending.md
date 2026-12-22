@@ -8,7 +8,7 @@ related_files:
   - backend/scheduler/serializers.py
   - frontend/src/components/Dashboard/ExecutionQueuePreview.tsx
   - backend/tasks/execution_views.py
-  - backend/executions/views.py
+  - backend/tasks/analytics_views.py
   - backend/scheduler/unattended_views.py
   - backend/protocol/services.py
 created_by: AI

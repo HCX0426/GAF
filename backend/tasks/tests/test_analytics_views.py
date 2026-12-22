@@ -189,7 +189,7 @@ def test_weekly_report_uses_local_date_at_utc_day_boundary(user, task, monkeypat
     import datetime as dt
 
     from django.utils import timezone as dj_timezone
-    from executions import views as analytics_views
+    from tasks import analytics_views
 
     class _FrozenTimezone:
         def __init__(self, real):
