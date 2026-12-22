@@ -393,6 +393,14 @@ python -m pytest backend/scheduler backend/tasks/tests -q
 
 ### P1-2 AI 栈从"名义可选"变成"真正可选"
 
+> **2026-12-22 落地复核**：本轮**不实施**，记录为待排期。核实修正了两点：
+> feature_flags 并非"恒 True"，而是"flag 行缺失时 fail-open True，行存在时读 DB 值"
+> （有 preset 迁移种为 True）；RAG 预热线程已增加 `GAF_DISABLE_RAG_WARMUP=1` 开关
+> （gaf_ai/apps.py:42-44）。该改动是**跨端行为变化**：把 langchain 等挪到 `ai` extra
+> 会使**现有部署的 AI 助手默认关闭**（需数据迁移 0010 + 反向迁移写回 True + 前端按
+> flag 隐藏入口 + 发布说明），无法只靠后端测试闭环（前端 AI 入口会 404）。
+> 建议单独立项排期，与前端同步实施。
+
 **核实**
 - `pyproject.toml:28-38`、`backend/requirements/base.txt:19,22,26-29` 把 langchain / langgraph / chromadb / fastembed 全放进了基础依赖。
 - `backend/gaf_ai/feature_flags.py:34,47` 两个开关都 `return True`（fail-open），`settings/migrations/0006_preset_ai_feature_flags.py` 用 `get_or_create` 把它们种成 True（反向迁移是 no-op）。
