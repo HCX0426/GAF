@@ -164,6 +164,7 @@ class TestValidatePayload(TestCase):
             self.url,
             {
                 'task_definition': {
+                    'module': 'custom_tasks.example_fsm',
                     'states': [{'name': 'idle', 'transitions': []}],
                 },
                 'execution_mode': 'state_machine',
@@ -182,7 +183,7 @@ class TestValidatePayload(TestCase):
         response = self.client.post(
             self.url,
             {
-                'task_definition': {'states': [{'foo': 'bar'}]},
+                'task_definition': {'module': 'custom_tasks.example_fsm', 'states': [{'foo': 'bar'}]},
                 'execution_mode': 'state_machine',
             },
             format='json',

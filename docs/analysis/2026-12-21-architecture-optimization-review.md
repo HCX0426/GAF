@@ -16,8 +16,10 @@ implemented: >
   sync-db-scheduled-tasks beat 目标改为 tasks.tasks.sync_scheduled_tasks，
   test_scheduler_sync.py 改写为测 BeatSchedulerService，apscheduler 依赖移除，
   依赖清单重新导出，deploy/dev 文档同步（eager 模式需跑 celery beat）。
-  P1-2 / P1-5（跨端行为改动：AI 栈可选需前端同步+数据迁移；execution_mode 需数据体检+排期）
-  记录为待排期，不贸然实施（详见条目内说明）。
+  P1-5 阶段 1 已实施：validate / validate-payload / import_utils 的校验与推断
+  来源改为按 task_definition 是否含 module（与 worker 分发端对齐）；
+  数据体检确认 25 个存量任务无不一致。阶段 2（前端编辑器）/阶段 3（DB 删字段）排期。
+  P1-2（AI 栈可选，需前端同步+数据迁移）记录为待排期，不贸然实施（详见条目内说明）。
   P0-1′ 未采纳为默认 addopts：`--no-migrations` 实测 8 个失败（5 个默认用户 + 2 个
   resource_pack + 1 个 analytics），比撰写时的 7 个多 1 个（TD-428）。
 verified_baseline: >

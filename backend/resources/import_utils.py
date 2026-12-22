@@ -228,9 +228,10 @@ def import_yaml_tasks(pack_dir, resource_pack):
 
             name = data.get("name", yaml_file.stem)
             description = data.get("description", "")
-            has_states = "states" in data and isinstance(data["states"], dict)
-            # spec-2026-07-27 阶段 5: chain 已废弃, 默认走 pipeline
-            execution_mode = "state_machine" if has_states else "pipeline"
+            # P1-5 阶段 1: 推断来源与 worker 分发端对齐（看 module 字段，
+            # 不再按 states 有无）。含 module 才走 state_machine，否则 pipeline。
+            has_module = "module" in data
+            execution_mode = "state_machine" if has_module else "pipeline"
 
             tags = [data.get("target_app", "")]
             tags = [t for t in tags if t]

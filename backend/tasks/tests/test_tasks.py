@@ -284,6 +284,7 @@ class TestTaskValidationAction(TestCase):
             name='状态机任务',
             execution_mode='state_machine',
             task_definition={
+                'module': 'custom_tasks.example_fsm',
                 'states': [{'name': 'idle', 'transitions': []}]
             },
         )
@@ -408,7 +409,7 @@ class TestTaskValidationAction(TestCase):
         task = Task.objects.create(
             name='缺字段states任务',
             execution_mode='state_machine',
-            task_definition={'states': [{'foo': 'bar'}]},  # 缺 name 和 transitions
+            task_definition={'module': 'custom_tasks.example_fsm', 'states': [{'foo': 'bar'}]},  # 缺 name 和 transitions
         )
         self.client.force_authenticate(user=self.admin)
         response = self.client.post(f'/api/v2/tasks/{task.pk}/validate/', {}, format='json')

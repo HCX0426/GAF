@@ -294,9 +294,12 @@ class TaskViewSet(AuditMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        execution_mode = (task.execution_mode or "pipeline").lower()
+        # P1-5 阶段 1 (2026-12-22): 校验来源与 worker 分发端对齐 —— 分发只看
+        # task_definition 是否含 "module"，不再看 execution_mode 字段（字段说 A
+        # 实际按 B 的分裂）。execution_mode 降级为只读展示。
+        is_state_machine = bool(task_definition.get("module"))
 
-        if execution_mode == "state_machine":
+        if is_state_machine:
             # state_machine 模式保留原有结构校验, 但 errors 改为 CheckItem dict 列表
             early_errors: list[dict] = []
             states = task_definition.get("states")
@@ -384,7 +387,8 @@ class TaskViewSet(AuditMixin, viewsets.ModelViewSet):
         from pipeline.validators import PipelineValidator
 
         task_definition = request.data.get("task_definition", {})
-        execution_mode = (request.data.get("execution_mode") or "pipeline").lower()
+        # P1-5 阶段 1: 校验来源与 worker 分发端对齐（看 module，不看 execution_mode）
+        is_state_machine = isinstance(task_definition, dict) and bool(task_definition.get("module"))
         # Task 4.26 (P0-6): strict mode 拒绝旧 schema 字段
         strict = request.query_params.get("strict", "false").lower() == "true"
 
@@ -412,7 +416,7 @@ class TaskViewSet(AuditMixin, viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if execution_mode == "state_machine":
+        if is_state_machine:
             # state_machine 模式保留原有结构校验, errors 用 CheckItem dict 列表
             early_errors: list[dict] = []
             states = task_definition.get("states")
