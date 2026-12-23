@@ -220,6 +220,11 @@ def _run_check_in_process(
     return passed, elapsed, tail
 
 
+# Retention cap for the auto-appended timing table. Older rows are dropped from
+# the working file; git history keeps them.
+_BASELINE_MAX_ROWS = 200
+
+
 def _append_performance_baseline(
     repo_root: Path,
     batch_pass: int,
@@ -281,21 +286,28 @@ def _append_performance_baseline(
 
     # Find the next blank line or section header after the separator — that's the
     # boundary of the table.
-    rest = content[sep_end_idx + 1:]
-    lines = rest.splitlines(keepends=True)
-    insert_offset = sep_end_idx + 1
-    last_data_end = insert_offset
-    for ln in lines:
+    table_start = sep_end_idx + 1
+    rest = content[table_start:]
+    rows: list[str] = []
+    consumed = 0
+    for ln in rest.splitlines(keepends=True):
         stripped = ln.strip()
         if not stripped or stripped.startswith("#"):
             # Blank line or next section header — table ends here
             break
         if not ln.lstrip().startswith("|"):
             break
-        last_data_end = insert_offset + len(ln)
-        insert_offset = last_data_end
+        rows.append(ln)
+        consumed += len(ln)
 
-    new_content = content[:last_data_end] + new_row + content[last_data_end:]
+    # Retention: keep the most recent _BASELINE_MAX_ROWS rows. The table used to
+    # grow without bound (1100+ rows, 71 KB) and this file became the largest
+    # document in docs/. Dropped rows stay in git history.
+    rows.append(new_row)
+    if len(rows) > _BASELINE_MAX_ROWS:
+        rows = rows[-_BASELINE_MAX_ROWS:]
+
+    new_content = content[:table_start] + "".join(rows) + content[table_start + consumed:]
     try:
         baseline_path.write_text(new_content, encoding="utf-8")
     except OSError:
@@ -403,13 +415,17 @@ def main() -> int:
     # Wave 3 (spec-2026-07-26-ai-governance-execution-rate-fix): auto-append
     # performance data to docs/reference/performance-baseline.md. Best-effort,
     # never blocks commit (file missing or write error → silent skip).
-    _append_performance_baseline(
-        repo_root=root,
-        batch_pass=len(checks) - len(failures),
-        batch_total=len(checks),
-        elapsed_s=total_elapsed,
-        failures=failures,
-    )
+    # Only when running the full batch (pre-commit hot path): the pre-push
+    # invocation runs after the commit exists, so writing there would leave the
+    # working tree permanently dirty after every push.
+    if not args.select and not args.skip:
+        _append_performance_baseline(
+            repo_root=root,
+            batch_pass=len(checks) - len(failures),
+            batch_total=len(checks),
+            elapsed_s=total_elapsed,
+            failures=failures,
+        )
 
     if failures:
         print(f"[governance-batch] FAILED: {', '.join(failures)}", file=sys.stderr)
