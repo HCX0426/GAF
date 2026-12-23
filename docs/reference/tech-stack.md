@@ -299,7 +299,7 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 - `pre-push` stage: 2 hooks (gaf-skip-rate 30% bypass 红线 + gaf-governance-batch-push 6 重型校验兜底)
 - `post-commit` stage: 2 hooks (gaf-post-commit-batch 含 M2 claimed-rules + gaf-lesson-diff-trigger M3)
 
-**gaf-governance-batch** (TD-377 折叠为单进程, 按需 import): pre-commit 热路径跑 **18 checks** (旧 §9.4 "10 checks" 清单已随 TD-377 过时; 6 个重型纯校验模块移出到 pre-push 兜底; 原 `sync_skills` 检查已于 2026-12-22 随 `.skills/` 迁移删除, 实测 18/24). Batch 内已折叠 **M1 code-rules** (check_code_rules, R001-R005) 与 **M2 复盘闭环** (check_unclosed_review). 全量 24 checks 在 pre-push 阶段执行.
+**gaf-governance-batch** (TD-377 折叠为单进程, 按需 import): pre-commit 热路径跑 **18 checks** (旧 §9.4 "10 checks" 清单已随 TD-377 过时; `--skip` 5 个 id 命中 6 条 CHECKS 移出热路径 — sync_docs_index/sync_spec_index/deps-sync/scan_scripts_vs_readme/promote_lessons, 其中 promote_lessons 占 `--dry-run` + `--check-cap` 两条; 原 `sync_skills` 检查已于 2026-12-22 随 `.skills/` 迁移删除, 实测 18/24). Batch 内已折叠 **M1 code-rules** (check_code_rules, R001-R005) 与 **M2 复盘闭环** (check_unclosed_review). 移出的这 6 条由 pre-push 的 `gaf-governance-batch-push` 以同一组 id `--select` 重验, 所以 pre-push 也只跑 6 条, 不是全量 24.
 
 **dev-skills-precommit-gate** (2026-12-22 迁移新增): 调 `dev-skills/scripts/precommit-gate.py --manifest precommit-manifest.json`, 按清单跑 A 组 (暂存 *.py 的 ruff/mypy) 与 B 组 (产物重建). **当前 A 组未启用** (`precommit-manifest.json` 未配 `ruff`/`mypy` 键, 原因见清单 `_note`), **无 `build` 键** → 两步都跳过, hook 恒通过. 它**不校验**子模块挂载/指针, 别把它当挂载门禁.
 

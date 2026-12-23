@@ -19,9 +19,9 @@ last_updated: 2026-07-22
 
 | Stage | Hooks | 耗时 | 触发 |
 |:-----:|-------|:----:|------|
-| **`pre-commit`** (默认) | gaf-governance-batch (含 24 项检查, 内嵌原 b2-evidence/spec-id-collision/code-rules 等 7 hook), gaf-git-status-check (2 hook) | ~7s | `git commit` 自动 |
+| **`pre-commit`** (默认) | gaf-governance-batch (24 项中热路径 18 项, 见 §3.1 分流), dev-skills-precommit-gate (空转放行), gaf-git-status-check (3 hook) | ~7s | `git commit` 自动 |
 | **`manual`** | eslint, prettier, ruff, mypy, gaf-audit-scripts (5 hook) | 30-60s | `pre-commit run --hook-stage manual` |
-| **`pre-push`** | gaf-skip-rate (1 hook) | < 0.5s | `git push` 自动 (滚动 30 commit + 30% 阈值) |
+| **`pre-push`** | gaf-skip-rate (1 hook) + gaf-governance-batch-push (6 条 pure-verify, 见 §4.1) | < 1s | `git push` 自动 (滚动 30 commit + 30% 阈值) |
 | **`post-commit`** | gaf-post-commit-batch (含 reflection + P4 checklist, 1 hook) | ~1.2s | `git commit` 完成后 (N134 evidence + A/B/C 软提醒) |
 
 ## 2. 使用方法
@@ -91,7 +91,7 @@ SKIP=eslint,prettier,ruff,mypy git commit -m "..."
 > 来源: `scripts/hooks/gaf_governance_batch.py` `CHECKS` 列表 (权威顺序).
 > v2 采用 in-process import (非 subprocess), 消除 subprocess 启动开销 (N171); TD-377 进一步将 7 个独立 pre-commit Python hook (auto-archive/spec-id-collision/evidence-completeness/B2-evidence/spec-context/tier-alignment/code-rules) 折叠进本 batch, 消除其各自 interpreter 冷启动.
 >
-> **运行分流 (TD-377 option B)**: commit 热路径只跑 18 项 (24 − 6; 跳过 6 个 pure-verify 模块 — sync_docs_index/sync_spec_index/deps-sync/scan_scripts_vs_readme/promote_lessons, 其中 promote_lessons 占 2 条 CHECKS); 被跳过的 6 模块在 pre-push 由 `gaf-governance-batch-push` 重验 (§4.1)。原 sync_skills 检查已于 2026-12-22 随 `.skills/` 迁移删除 (技能分发改由 `dev-skills/` 子模块接管)。
+> **运行分流 (TD-377 option B)**: commit 热路径只跑 18 项 (24 − 6; `--skip` 5 个 id 命中 6 条 CHECKS — sync_docs_index/sync_spec_index/deps-sync/scan_scripts_vs_readme/promote_lessons, 其中 promote_lessons 占 2 条: `--dry-run` + `--check-cap`); 被跳过的 6 条在 pre-push 由 `gaf-governance-batch-push` 以同一组 id `--select` 重验 (§4.1), 故 pre-push 也只跑这 6 条, 不是全量 24 项。原 sync_skills 检查已于 2026-12-22 随 `.skills/` 迁移删除 (技能分发改由 `dev-skills/` 子模块接管)。
 > **Gate-4 分级 (2026-08-26)**: 形式合规类 (session active/3-step evidence/M2 review-closure/doc-path-drift) 降级 WARN, 失败不阻塞 commit; 真防护类保持 hard.
 
 | # | 子检查 | 触发命令 | 用途 | 运行 |
@@ -148,7 +148,7 @@ SKIP=eslint,prettier,ruff,mypy git commit -m "..."
 | Hook ID | 触发命令 | 用途 |
 |---------|----------|------|
 | `gaf-skip-rate` | `python scripts/hooks/check_skip_rate.py` | 滚动 30 commit 窗口内 `--no-verify` 比例超 30% 阻止 push |
-| `gaf-governance-batch-push` | `python scripts/hooks/gaf_governance_batch.py --select hooks.check_deps_sync bootstrap.sync_docs_index bootstrap.scan_scripts_vs_readme lessons.promote_lessons governance.sync_spec_index` | TD-377 冷路径 — 6 个 heavy pure-verify 模块 (7 条目) 从 commit 热路径拆出, push 时重验 (verify-only, 失败阻断 push 由用户重提交修复) |
+| `gaf-governance-batch-push` | `python scripts/hooks/gaf_governance_batch.py --select hooks.check_deps_sync bootstrap.sync_docs_index bootstrap.scan_scripts_vs_readme lessons.promote_lessons governance.sync_spec_index` | TD-377 冷路径 — 5 个 heavy pure-verify 模块 (6 条目, promote_lessons 占 2 条) 从 commit 热路径拆出, push 时重验 (verify-only, 失败阻断 push 由用户重提交修复) |
 
 ## 4.2 Post-commit Hook (2 hook, 软提醒)
 

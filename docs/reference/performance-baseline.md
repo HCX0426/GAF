@@ -1042,6 +1042,7 @@
 | 2026-12-23T18:21:48+08:00 | 18 | 18 | 18.55 | all pass |
 | 2026-12-23T18:54:42+08:00 | 18 | 24 | 16.47 | FAILED: session active, 3-step evidence, active N## cap (v9.2), docs/ index, doc-path-drift, deps-sync |
 | 2026-12-23T19:14:44+08:00 | 18 | 18 | 4.34 | all pass |
+| 2026-12-23T19:28:17+08:00 | 18 | 18 | 3.64 | all pass |
 
 ## pytest 耗时记录
 
