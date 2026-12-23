@@ -18,7 +18,7 @@ alwaysApply: true
 ## Shell 命令 (PowerShell) (N190)
 
 1. 禁止 bash heredoc `<<'EOF'`；禁止 `&&` / `||` 链式 → 用 `;` 分隔（不短路，链前先 `git status --short` 验证）
-2. commit message 只用 `-m`（多行 = 多个 `-m` flag）；禁止 `-F <file>`
+2. commit message 用 `-m`（格式与 `git add`/`-F` 口径见下方「Commit message 纪律」指针）
 3. 禁止 Unix 命令 head/tail/find/grep/cat/sed/awk → 用 PowerShell 等价或 Grep/Glob 工具
 4. `gaf_init.ps1` 必须用 `pwsh`（PowerShell 7+）调用；`powershell` 5.1 因文件头 `#requires -Version 7.0` 失败，改用 `pwsh -NoProfile -File scripts/gaf_init.ps1`
 

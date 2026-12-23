@@ -187,11 +187,13 @@
 - ❌ 从单个命令不弹窗推广到整类不弹窗 → ✅ 必须逐个测试命令变体 (TD-119 #2: Trae 按逐命令逐 flag 判定, 非按读/写类别)
 - 完整清单见 `meta/yn-matrices/archived-yn-matrices/_honest-status.md` (N128/N129/N130)
 
-### 命令使用（N111/N153/N160 — 完整 Shell/git 约束见 env-hardrules.md §Shell / project_rules §3）
+### 命令使用（N111/N160 — Shell 约束见 env-hardrules.md §Shell / project_rules §3）
 
-- ❌ 禁止 `pytest -v` / 用非 gaf 环境跑代码 / 多行 `python -c` / `git add -A` 或 `.` / `&&` 链式 / bash heredoc (N165) / `-F <file>` → ✅ `pytest -q`; `conda run -n gaf`; 写临时 .py; `git add <specific>`; `;` 分隔; 单行 `-m` 提交 (多行用多 `-m`), `-F` 禁用 (N190)
-- ❌ 禁止每子任务 1 commit / 大阶段 commit 前不确认 staging / 重复启动 dev server / 命令失败直接换 / 杀超时放弃目标 → ✅ 按 spec 粒度提交 (§3.4); `git add` 后 `git status` 二次确认 (N153); 先查已在运行 (N155); 先根因分析; 换方式继续 (N111 §3.5)
-- ⚠️ commit 弹窗: 单行 `git commit -m "..."` 不弹窗, 多行多 `-m` 弹窗 (Trae 看参数数量); 优先单行
+> git 暂存与提交口径（`git add <specific>`、暂存后 `git status` 二次确认、`-m` 而非 `-F`）是通用纪律，
+> 单一权威源在 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」；本节只留 GAF 专属部分。
+
+- ❌ 禁止 `pytest -v` / 用非 gaf 环境跑代码 / 多行 `python -c` / `&&` 链式 / bash heredoc (N165) → ✅ `pytest -q`; `conda run -n gaf`; 写临时 .py; `;` 分隔
+- ❌ 禁止每子任务 1 commit / 重复启动 dev server / 命令失败直接换 / 杀超时放弃目标 → ✅ 按 spec 粒度提交 (§3.4); 先查已在运行 (N155); 先根因分析; 换方式继续 (N111 §3.5)
 - ❌ 禁止命令超时傻等/放弃 → ✅ CheckCommandStatus → StopCommand → 换方式继续 (N111)
 - ❌ 禁止脚本不复用不落地 → ✅ 可复用脚本持久化到 `scripts/` 对应子目录 + 更新 `scripts/README.md`; 新增前查同类 (N122)
 - 完整清单见 `rules/env-hardrules.md` §Shell + `lessons/` 同名条目

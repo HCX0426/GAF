@@ -156,7 +156,7 @@ GAF 增量: 报告写进对应 spec 的 `docs/specs/active/`。
 ## 5. 工具使用规范
 - HTTP 用 `Invoke-WebRequest`；单行命令用 `;` 连接；多行 Python 写临时 .py 执行
 - 教训加载/收集: 由 `dev-skills/docs/lessons-rules.md` 接管（magpie 范式，2026-12-22 迁移；旧 `gaf-lesson-router` 已并入）
-- 命令/脚本/性能测量完整细节见 handbook Part 2（命令使用 N111/N153/N160 + 脚本性能测量 N171 段）
+- 命令/脚本/性能测量完整细节见 handbook Part 2（命令使用 N111/N160 + 脚本性能测量 N171 段）
 
 ## 6. 教训分发（指针）
 > 加载/分级分发/promote 闭环/N## 归档正文在 `dev-skills/docs/lessons-rules.md`；查 N## → `.ai-memory/meta/failure-modes.md`；查 Y/N → `yn-matrices`。
