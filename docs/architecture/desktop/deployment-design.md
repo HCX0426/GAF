@@ -84,14 +84,14 @@ GAF 支持三种部署模式，覆盖从个人开发者到企业级团队的不�
 启动后会拉起（取决于 `GAF_CELERY_MODE`，见下）：
 - Redis (`:6379`)
 - Django 后端 (`:8000`, daphne)
-- Worker 进程 (conda gaf, `python -m src`；原 Agent)
+- Worker 进程 (仓库 `.venv`, `python -m src`；原 Agent)
 - Vite 前端 (`:5173`)
 
 **Celery 模式（`GAF_CELERY_MODE`，默认 `eager`）**：
 - 默认 `eager`：异步任务同步化执行（`CELERY_TASK_ALWAYS_EAGER=True`），**不启动 celery_worker / celery_beat 进程** —— 单机/单设备/纯手动的最简形态（§7）。
 - 切换 `GAF_CELERY_MODE=celery`：额外拉起 celery_worker（`--pool=threads --concurrency=4`）+ celery_beat。**无人值守 / 夜间模式 / 循环轮换 / 5 层恢复 / 定时备份 / rag-auto-index** 依赖 beat，需 celery 模式（§7）。
 
-> `gaf_services.ps1` 替代了原来的 `start.bat` / `start.ps1` / `stop.bat` / `stop.sh`（已删除）。当前环境统一使用 conda `gaf`（原 `gaf-agent` 已归一化，N199）。
+> `gaf_services.ps1` 替代了原来的 `start.bat` / `start.ps1` / `stop.bat` / `stop.sh`（已删除）。当前所有服务统一使用仓库内 `.venv`（uv 管理，由 Miniconda 提供基础 Python；原 `gaf-agent` / `gaf` 双环境已在 N199 归一，conda env `gaf` 不再是运行环境）。
 
 **Worker 进程单例保护** (TD-339, 2026-07-23 + N194 增强):
 - `gaf_services.ps1` / GafDaemon 启动 worker 前会先杀已有实例 (按命令行匹配)，并清理 `%TEMP%\gaf_worker_lock\standalone.pid` 残留锁（原 `gaf_agent_lock`）
@@ -113,24 +113,25 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
 
 脚本会自动完成：
 - 安装 Git、Redis、Miniconda、Node.js 到 `D:\code\environment`
-- 创建 conda 环境 `gaf`（Python 3.11）
-- 安装 backend / worker / frontend / desktop 所有依赖到 conda gaf 环境 (N199 环境归一化: 取消 venv gaf-agent 双环境)
+- 用 Miniconda 提供基础 Python 3.11（不创建 conda env）
+- `uv sync` 把 backend / worker / frontend / desktop 依赖同步到仓库内 `.venv`（dev + worker extras）
 - 配置所有缓存目录到 D 盘
 
-**环境归一化说明** (N199, 2026-08-02):
+**环境归一化说明** (N199, 2026-08-02；2026-12 再次归一):
 
-2026-08-02 归一化: 所有服务统一使用 `conda gaf` 环境，取消 `venv gaf-agent` 双环境设计。
+2026-08-02 归一化先取消了 `venv gaf-agent` 双环境，改用 conda env `gaf`。此后依赖改为由 `pyproject.toml` 单一来源声明、`uv sync` 同步到仓库内 `.venv`，**当前运行环境是 `.venv`，conda 只负责提供基础 Python 解释器**，不再承载项目依赖。
 
 | 环境 | 路径 | 安装的依赖 | 用途 |
 |------|------|----------|------|
-| conda `gaf` | `D:\code\environment\conda\envs\gaf\` | `backend/requirements/base.txt` + dev.txt + `worker/requirements.txt` | backend Django 服务器 + Worker 客户端 + 脚本 |
+| 仓库 `.venv` | `<仓库根>\.venv\`（由 `uv sync` 建立） | `pyproject.toml` 的 dev + worker extras | backend Django 服务器 + Worker 客户端 + 脚本 |
 
 归一化原因:
 - 原双环境设计基于 opencv 差异（backend headless vs worker full GUI），实际 worker 代码未使用任何 GUI 函数（imshow/waitKey 等），`opencv-python-headless` 完全满足需求
 - 双环境导致 worker 启动入口不统一（conda vs venv），多次出现多进程冲突
+- 依赖清单从 requirements 文件改为 `pyproject.toml` 单一来源后，conda env 无法直接消费，故运行环境统一到 `uv` 管理的仓库 `.venv`
 - 依赖维护成本高：新增依赖需同步两份 requirements 文件
 
-旧 `venv gaf-agent` 目录已废弃，不再使用。
+旧 `venv gaf-agent` 与 conda env `gaf` 目录均已废弃，不再使用。
 
 部署完成后，按 [2.3 一键启动](#23-一键启动) 启动即可。
 
@@ -386,7 +387,7 @@ curl -X POST http://127.0.0.1:8000/api/v2/agents/<worker_id>/generate-token/ \
 
 # 3. 用 token 启动 worker
 cd d:\code\GAF\worker
-D:\code\environment\conda\envs\gaf\python.exe -m src \
+..\.venv\Scripts\python.exe -m src \
     --agent-token <WORKER_TOKEN>
 ```
 

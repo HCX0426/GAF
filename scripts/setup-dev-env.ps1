@@ -7,9 +7,9 @@
     GAF_ENV_ROOT 环境变量覆盖）下安装并配置完整的 GAF 开发环境：
     - Git for Windows
     - Redis for Windows
-    - Miniconda3（backend 用 conda env gaf）
-  - Node.js LTS（frontend 用）
-  - 所有服务统一使用 uv 管理的仓库 .venv (conda gaf 提供基础 Python)
+    - Miniconda3（只提供基础 Python，不建 conda env）
+    - Node.js LTS（frontend 用）
+    - 所有服务统一使用 uv 管理的仓库 .venv（依赖由 pyproject.toml 单一来源声明）
     Desktop 依赖默认不安装；如需桌面客户端，请加 -IncludeDesktop。
 .NOTES
     请以管理员身份运行 PowerShell 后执行本脚本，否则部分安装可能因权限失败。

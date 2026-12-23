@@ -422,13 +422,13 @@ Agent 启动时使用 `--skip-singleton-check` 跳过内置锁文件检查，依
   redis-cli -h 127.0.0.1 -p 6379 SELECT 1 ; SMEMBERS "celery.worker-online"
 
   # 检查 Agent 状态
-  conda run -n gaf python -c "
+  .venv\Scripts\python.exe -c "
   from agents.models import Agent
   for a in Agent.objects.all(): print(a.agent_id, a.status, a.last_heartbeat)
   "
 
   # 检查 PENDING 执行
-  conda run -n gaf python -c "
+  .venv\Scripts\python.exe -c "
   from tasks.models import TaskExecution
   stuck = TaskExecution.objects.filter(status='pending')
   for e in stuck: print(e.id, e.created_at, e.recovery_attempts, e.error_message)
