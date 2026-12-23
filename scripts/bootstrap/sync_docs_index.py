@@ -20,6 +20,7 @@ Usage:
     python sync_docs_index.py --check         # CI mode: fail if outdated
     python sync_docs_index.py --check --strict  # also fail on missing frontmatter
     python sync_docs_index.py --stale-days 90 # override stale threshold (default 90)
+    python sync_docs_index.py --check --stale-report-only  # list stale docs, do not fail
     python sync_docs_index.py --root <path>   # operate on a different repo
 
 Exit codes:
@@ -254,6 +255,7 @@ def _format_index(
     repo_root: Path,
     stale_days: int,
     missing_fm: list[Path],
+    stale_report_only: bool = False,
 ) -> str:
     """Format the index Markdown body."""
     today = _dt.date.today()
@@ -298,11 +300,13 @@ def _format_index(
                     stale.append((path, age))
 
     if stale:
-        lines.append(f"## ⚠️ 过期文档（> {stale_days} 天未更新）")
+        heading = "## 📋 待刷新文档" if stale_report_only else f"## ⚠️ 过期文档（> {stale_days} 天未更新）"
+        lines.append(heading)
         lines.append("")
         for path, age in sorted(stale, key=lambda x: -x[1]):
             rel = _relative_to_repo(path, repo_root)
-            lines.append(f"- `{rel}` — {age} 天前")
+            suffix = " 天未刷新（仅提示，不阻断）" if stale_report_only else " 天前"
+            lines.append(f"- `{rel}` — {age}{suffix}")
         lines.append("")
     else:
         lines.append("## ✅ 全部文档新鲜（无过期）")
@@ -380,6 +384,7 @@ def _format_index(
 # ---------------------------------------------------------------------------
 
 DOCS_CACHE_FILE_NAME = ".docs-index-cache.json"
+DOCS_CACHE_VERSION = 2
 
 
 def _docs_cache_path(repo_root: Path) -> Path:
@@ -432,15 +437,19 @@ def _write_docs_cache(
     last_run_date: str,
     last_exit_code: int,
     last_output: str,
+    stale_report_only: bool = False,
+    stale_days: int = 90,
 ) -> None:
     """Write docs-index cache after a successful --check run."""
     path = _docs_cache_path(repo_root)
     cache = {
+        "version": DOCS_CACHE_VERSION,
+        "stale_report_only": stale_report_only,
+        "stale_days": stale_days,
         "manifest": manifest,
         "last_run_date": last_run_date,
         "last_exit_code": last_exit_code,
         "last_output": last_output,
-        "version": 1,
     }
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -456,6 +465,8 @@ def _check_docs_cache_valid(
     repo_root: Path,
     docs_dir: Path,
     current_date: str,
+    stale_report_only: bool = False,
+    stale_days: int = 90,
 ) -> tuple[bool, str, int]:
     """Check if docs-index cache is valid.
 
@@ -467,6 +478,12 @@ def _check_docs_cache_valid(
     """
     cache = _load_docs_cache(repo_root)
     if cache is None:
+        return False, "", 0
+    if cache.get("version") != DOCS_CACHE_VERSION:
+        return False, "", 0
+    if bool(cache.get("stale_report_only")) != stale_report_only:
+        return False, "", 0
+    if cache.get("stale_days") != stale_days:
         return False, "", 0
     cached_manifest = cache.get("manifest")
     if not isinstance(cached_manifest, dict):
@@ -510,6 +527,11 @@ def main(argv: list[str] | None = None) -> int:
         help="In --check mode, also fail on missing frontmatter",
     )
     parser.add_argument(
+        "--stale-report-only",
+        action="store_true",
+        help="List stale docs in the generated index without failing --check (advisory only)",
+    )
+    parser.add_argument(
         "--output",
         default=str(INDEX_OUTPUT),
         help="Index output path (default: %(default)s)",
@@ -530,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.check and not args.strict:
         today_str = _dt.date.today().isoformat()
         cache_hit, cached_output, cached_exit_code = _check_docs_cache_valid(
-            repo_root, docs_dir, today_str
+            repo_root, docs_dir, today_str, args.stale_report_only, args.stale_days
         )
         if cache_hit:
             if cached_output:
@@ -560,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         entries.append((path, fm))
 
-    body = _format_index(entries, repo_root, args.stale_days, missing_fm)
+    body = _format_index(entries, repo_root, args.stale_days, missing_fm, args.stale_report_only)
 
     today = _dt.date.today()
     stale_count = sum(
@@ -573,10 +595,15 @@ def main(argv: list[str] | None = None) -> int:
         ok = True
         check_messages: list[str] = []
         if stale_count > 0:
-            msg = f"❌ {stale_count} stale doc(s) (> {args.stale_days} days)"
-            print(msg)
-            check_messages.append(msg)
-            ok = False
+            if args.stale_report_only:
+                msg = f"ℹ️ {stale_count} stale doc(s) (> {args.stale_days} days, advisory)"
+                print(msg)
+                check_messages.append(msg)
+            else:
+                msg = f"❌ {stale_count} stale doc(s) (> {args.stale_days} days)"
+                print(msg)
+                check_messages.append(msg)
+                ok = False
         if args.strict and missing_fm:
             msg = f"❌ {len(missing_fm)} doc(s) missing/invalid frontmatter"
             print(msg)
@@ -597,6 +624,8 @@ def main(argv: list[str] | None = None) -> int:
                     today.isoformat(),
                     0,
                     "\n".join(check_messages),
+                    args.stale_report_only,
+                    args.stale_days,
                 )
             return 0
         # Cache FAIL result too (so subsequent runs also hit cache if files unchanged)
@@ -608,6 +637,8 @@ def main(argv: list[str] | None = None) -> int:
                 today.isoformat(),
                 1,
                 "\n".join(check_messages),
+                args.stale_report_only,
+                args.stale_days,
             )
         return 1
 

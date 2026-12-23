@@ -1,18 +1,19 @@
-"""check_deps_sync.py - 依赖清单同步检查 (D1, 2026-08-21).
+"""check_deps_sync.py - 依赖清单同步检查 (D1, 2026-08-21; uv 单源改造 2026-12-24).
 
-背景: 配置漂移 (TD) — pyproject.toml 与 backend/requirements/*.txt 是
-两套独立维护的依赖清单, 曾出现 apscheduler / fastembed 只在一边声明,
-导致不同安装路径 (pyproject vs requirements) 缺依赖报错.
-本 hook 在 commit 时强制双向一致, 从源头阻断漂移.
+背景: 配置漂移 (TD) — pyproject.toml + uv.lock 是依赖单源,
+backend/requirements/{base,dev}.txt 与 worker/requirements.txt 由 uv export 生成.
+早期要求直接依赖名双向一致, uv export 收敛传递依赖后该判据已过时;
+现在校验生成文件与 uv export 输出一致, 从源头阻断手工改 drift.
 
-检查规则 (双向)
-----------------
-1. pyproject.toml [project].dependencies  ⟷  backend/requirements/base.txt
-2. pyproject.toml [project.optional-dependencies].dev  ⟷  backend/requirements/dev.txt
-   (dev.txt 允许额外含 ocr-paddle 组依赖 — paddleocr)
-3. pyproject.toml version  ⟷  backend/config/app_info.py APP_VERSION
+检查规则
+--------
+1. pyproject.toml + uv.lock → uv export 输出 ⟷ 三个导出 requirements 文件:
+   - backend/requirements/base.txt (base)
+   - backend/requirements/dev.txt (base + dev)
+   - worker/requirements.txt (base + worker)
+2. pyproject.toml version  ⟷  backend/config/app_info.py APP_VERSION
    (H22 手动同步点, 此处自动校验)
-4. env 变量文档化: 代码 os.getenv 读取的变量必须在 .env.example 声明
+3. env 变量文档化: 代码 os.getenv 读取的变量必须在 .env.example 声明
    (排除系统/内部白名单); deploy/env.prod.example 变量必须在 .env.example 声明
    (N197/TD-334 补充 — 新增 env 变量必须文档化, 否则生产配置无从配置)
 
@@ -46,6 +47,9 @@ if str(_SCRIPTS_DIR) not in _sys.path:
 import _encoding_safe  # noqa: E402,F401  (must be first; reconfigures stdout to UTF-8)
 
 import argparse  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
 import re  # noqa: E402
 from pathlib import Path  # noqa: E402
 
@@ -136,60 +140,6 @@ def parse_req(path: Path) -> dict[str, str]:
     return out
 
 
-def parse_pyproject_deps(path: Path) -> dict[str, str]:
-    """解析 pyproject.toml [project].dependencies: 包名 -> 约束串."""
-    out: dict[str, str] = {}
-    in_deps = False
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        s = raw.strip()
-        if s == "[project]":
-            in_deps = True
-            continue
-        if s.startswith("[") and s.endswith("]"):
-            in_deps = False
-            continue
-        if in_deps and (s.startswith('"') or s.startswith("'")):
-            dep = s.strip('"\'')
-            m = re.match(r"([A-Za-z0-9_.\-]+)", dep)
-            if m:
-                out[_norm(m.group(1))] = dep
-    return out
-
-
-def parse_pyproject_group(path: Path, group: str) -> dict[str, str]:
-    """解析 pyproject.toml 指定 optional-dependencies 组 (如 dev / ocr-paddle)."""
-    out: dict[str, str] = {}
-    in_opt = False
-    in_group = False
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        s = raw.strip()
-        if s == "[project.optional-dependencies]":
-            in_opt = True
-            continue
-        if in_opt and s.startswith("[") and s.endswith("]"):
-            break  # 进入下一 section
-        if not in_opt:
-            continue
-        if re.match(rf"^{re.escape(group)}\s*=\s*\[", s):
-            in_group = True
-            # 处理同一行内联: dev = ["a", "b"]
-            for d in re.findall(r'"([^"]+)"', s):
-                m = re.match(r"([A-Za-z0-9_.\-]+)", d)
-                if m:
-                    out[_norm(m.group(1))] = d
-            continue
-        if in_group:
-            if s == "]":
-                in_group = False
-                continue
-            if s.startswith('"') or s.startswith("'"):
-                dep = s.strip('"\'')
-                m = re.match(r"([A-Za-z0-9_.\-]+)", dep)
-                if m:
-                    out[_norm(m.group(1))] = dep
-    return out
-
-
 def _diff(left_name: str, left: dict[str, str], right_name: str, right: dict[str, str]) -> list[str]:
     """双向缺失对比, 返回人类可读的错误行."""
     issues: list[str] = []
@@ -208,31 +158,47 @@ def main(argv: list[str] | None = None) -> int:
 
     root = Path(args.root).resolve()
     pyproject = root / "pyproject.toml"
+    lock = root / "uv.lock"
     base_txt = root / "backend" / "requirements" / "base.txt"
     dev_txt = root / "backend" / "requirements" / "dev.txt"
+    worker_txt = root / "worker" / "requirements.txt"
 
     if not pyproject.is_file():
         print(f"[deps-sync] ERROR: 未找到 pyproject.toml ({root})", file=_sys.stderr)
         return 2
+    if not lock.is_file():
+        print(f"[deps-sync] ERROR: 未找到 uv.lock ({root})", file=_sys.stderr)
+        return 2
+    uv = shutil.which("uv")
+    if uv is None:
+        print("[deps-sync] ERROR: 未找到 uv, 无法按 pyproject.toml + uv.lock 校验导出清单", file=_sys.stderr)
+        return 2
 
     issues: list[str] = []
 
-    # 1. base.txt ⟷ pyproject [project].dependencies (双向)
-    py_deps = parse_pyproject_deps(pyproject)
-    base = parse_req(base_txt)
-    issues += _diff("pyproject.dependencies", py_deps, "base.txt", base)
-
-    # 2. dev.txt ⟷ pyproject dev 段 (双向; dev.txt 可额外含 ocr-paddle 组)
-    py_dev = parse_pyproject_group(pyproject, "dev")
-    py_ocr = parse_pyproject_group(pyproject, "ocr-paddle")
-    py_dev_all = {**py_dev, **py_ocr}
-    dev = parse_req(dev_txt)
-    # pyproject dev 段每个包必须在 dev.txt (dev.txt 缺 → 报错)
-    for n in sorted(set(py_dev) - set(dev)):
-        issues.append(f"pyproject dev 段有但 dev.txt 缺: {n} ({py_dev[n]})")
-    # dev.txt 每个包必须在 pyproject dev 或 ocr-paddle 组
-    for n in sorted(set(dev) - set(py_dev_all)):
-        issues.append(f"dev.txt 有但 pyproject (dev/ocr-paddle) 缺: {n} ({dev[n]})")
+    # 1. 三份导出清单必须与 uv export 一致 (pyproject.toml + uv.lock 单源)
+    exports = (
+        ("backend/requirements/base.txt", base_txt, ["--no-extra", "worker"]),
+        ("backend/requirements/dev.txt", dev_txt, ["--extra", "dev"]),
+        ("worker/requirements.txt", worker_txt, ["--extra", "worker"]),
+    )
+    with tempfile.TemporaryDirectory(prefix="gaf-deps-sync-") as tmp_dir:
+        for rel, actual, extra_args in exports:
+            expected_file = Path(tmp_dir) / Path(rel).name
+            cmd = [
+                uv, "export", "--no-hashes", "--no-annotate",
+                "--no-emit-project", "--no-dev", *extra_args,
+                "-o", str(expected_file),
+            ]
+            proc = subprocess.run(
+                cmd, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace"
+            )
+            if proc.returncode != 0:
+                issues.append(f"uv export 失败 ({rel}): {(proc.stderr or proc.stdout).strip()}")
+                continue
+            expected = parse_req(expected_file)
+            actual_deps = parse_req(actual)
+            issues += _diff(f"uv export ({rel})", expected, rel, actual_deps)
 
     # 3. pyproject version ⟷ app_info.py APP_VERSION (H22 手动同步点)
     app_info = root / "backend" / "config" / "app_info.py"
@@ -256,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
         issues.append(f"deploy/env.prod.example 变量 {v} 但 .env.example 未声明")
 
     if issues:
-        print("[deps-sync] 依赖清单漂移 (TD 配置漂移防护 — 修复: 双向同步 pyproject.toml 与 backend/requirements/*.txt):")
+        print("[deps-sync] 依赖清单漂移 (单源 pyproject.toml + uv.lock — 修复: 运行 uv export 重新生成导出清单):")
         for it in issues:
             print(f"  ❌ {it}")
         if args.no_fail:
@@ -264,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         return 1
 
-    print("[deps-sync] OK: pyproject.toml 与 backend/requirements/*.txt 双向一致")
+    print("[deps-sync] OK: 导出清单与 pyproject.toml + uv.lock 一致")
     return 0
 
 

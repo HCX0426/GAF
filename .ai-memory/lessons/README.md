@@ -13,7 +13,7 @@ created_by: AI
 priority: high
 # lessons_count: counts all lesson files in lessons/ root (excludes README.md + archived-early/; includes archived N30 in root); synced by sync_ai_memory.py
 lessons_count: 76
-active_n_count: 40
+active_n_count: 35
 # retired_n_count: M0.M 闭环 N## (硬约束沉淀到 rules/skills, 在 failure-modes.md §Retired; 2026-08-28 校准: 实测 §Retired 索引行 26 条, 旧注释值 43 计错(含家族子条目数误加)已修正; 2026-09-12: +N200=27)
 retired_n_count: 27
 # archived_n_count: only true archived N## (N30); dormant markers + P2 auto-archived are in archived-lessons.md

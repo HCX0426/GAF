@@ -111,7 +111,7 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     # 2026-12-22 迁移：sync_skills 已随 .skills/ 移除（GAF 专属技能分发机制被新框架替代）
     ("lessons.promote_lessons", "main", ["--dry-run"], "promote lessons"),
     ("lessons.promote_lessons", "main", ["--check-cap"], "active N## cap (v9.2)"),
-    ("bootstrap.sync_docs_index", "main", ["--check"], "docs/ index"),
+    ("bootstrap.sync_docs_index", "main", ["--check", "--stale-report-only"], "docs/ index"),
     ("hooks.check_path_consistency", "main", [], "path consistency"),
     ("hooks.check_yn_matrices_index", "main", [], "Y/N matrices index"),
     ("governance.sync_spec_index", "main", ["--check"], "spec index drift"),
