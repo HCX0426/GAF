@@ -15,7 +15,7 @@ related_files:
 
 # _workflow-spec.md — spec/plan/阶段/前端/技术债 Y/N 矩阵
 
-> 原 `_workflow.md` (697 行) 按 N## 家族拆分为 3 sub-file。本文件主题: spec/plan 执行 + 阶段验收 + 跨会话续接 + 前端开发工作流 + 技术债登记 + Debug auto-heal + subagent 并行落地 + L3 持续评估循环。姊妹文件: [_workflow-commit.md](_workflow-commit.md) (commit/hook/skill 治理) | [_workflow-reflection.md](_workflow-reflection.md) (反思/工具纪律/bug 排查)
+> 原 `_workflow.md` (697 行) 按 N## 家族拆分为 3 sub-file。本文件主题: spec/plan 执行 + 阶段验收 + 跨会话续接 + 前端开发工作流 + 技术债登记 + Debug auto-heal + subagent 并行落地 + L3 持续评估循环。姊妹文件: [_workflow-commit.md](../_workflow-commit.md) (commit/hook/skill 治理) | [_workflow-reflection.md](_workflow-reflection.md) (反思/工具纪律/bug 排查)
 
 ### ㉙ N173 spec/plan 用时测量 + AI 自决沉淀 Y/N 矩阵（必填, L1-大 5 层分发）
 

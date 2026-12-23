@@ -15,7 +15,7 @@ related_files:
 
 # _workflow-reflection.md — 反思/工具纪律/bug 排查 Y/N 矩阵
 
-> 原 `_workflow.md` (697 行) 按 N## 家族拆分为 3 sub-file。本文件主题: 反思分级触发 + 沉淀纪律 + L1/L2 教训加载 + 工具使用纪律 (上下文预算/命令防错) + bug 排查链路归一化/三维根因/节点观测性/测试盲区。姊妹文件: [_workflow-commit.md](_workflow-commit.md) (commit/hook/skill 治理) | [_workflow-spec.md](_workflow-spec.md) (spec/plan/阶段/前端/技术债)
+> 原 `_workflow.md` (697 行) 按 N## 家族拆分为 3 sub-file。本文件主题: 反思分级触发 + 沉淀纪律 + L1/L2 教训加载 + 工具使用纪律 (上下文预算/命令防错) + bug 排查链路归一化/三维根因/节点观测性/测试盲区。姊妹文件: [_workflow-commit.md](../_workflow-commit.md) (commit/hook/skill 治理) | [_workflow-spec.md](_workflow-spec.md) (spec/plan/阶段/前端/技术债)
 
 ### ㉘ 循环迭代反思分级触发 Y/N 矩阵 (§4.6)
 
@@ -128,7 +128,7 @@ related_files:
 
 > **触发**：pre-commit hook 跑失败，输出含 `[FAIL]` 行。
 > **2026-07-18 优化 (N171)**: 10 个 governance hook → 1 个 `gaf-governance-batch` (subprocess→import, 71s→4s, 18x speedup); 2 个 post-commit hook → 1 个 `gaf-post-commit-batch` (2.37s→0.3s, 87% reduction); batch 脚本内部用 importlib 直接调 main(), 失败时 print `[FAIL] <sub-check-name>` + 上下文
-> **跨引用**: N150 (pre-commit 失败根因修复) 详见 [_workflow-commit.md](_workflow-commit.md) §7 hook-failure
+> **跨引用**: N150 (pre-commit 失败根因修复) 详见 [_workflow-commit.md](../_workflow-commit.md) §7 hook-failure
 
 **排查流程**: 看 pre-commit 输出找 `[FAIL]` 行 → 查下表 → 跑修复命令 → 重试 → 仍失败升级 N## → 分发 (N95)
 

@@ -380,7 +380,7 @@ D:\code\environment\conda\envs\gaf\python.exe -m pytest "worker/tests/test_retry
 
 > 触发场景: **任何启动服务 / 跑 pipeline / 任务调度 / 系统卡住排查** 场景。
 > 根因: 调度协调机制在架构层面从未被设计, 架构文档只画了正常数据流, 缺异常控制流。AI 多次因 Celery Worker 未启动 / 进程重复 / Pending 无自动恢复 导致系统卡住。
-> 相关文档: [dispatch-flow.md](../docs/architecture/cross-cutting/dispatch-flow.md) — 调度链路全貌 + 异常恢复机制。
+> 相关文档: [dispatch-flow.md](../../docs/architecture/cross-cutting/dispatch-flow.md) — 调度链路全貌 + 异常恢复机制。
 
 ### 核心约束
 

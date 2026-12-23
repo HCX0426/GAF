@@ -16,7 +16,7 @@ related_files:
 
 # _workflow-commit.md — commit/hook/skill 治理 Y/N 矩阵
 
-> 原 `_workflow.md` (697 行) 按 N## 家族拆分为 3 sub-file。本文件主题: commit/hook/skill 治理 + Hook 失败映射 + .trash + 文件命名。姊妹文件: [_workflow-spec.md](_workflow-spec.md) (spec/plan/阶段/前端/技术债) | [_workflow-reflection.md](_workflow-reflection.md) (反思/工具纪律/bug 排查)
+> 原 `_workflow.md` (697 行) 按 N## 家族拆分为 3 sub-file。本文件主题: commit/hook/skill 治理 + Hook 失败映射 + .trash + 文件命名。姊妹文件: [_workflow-spec.md](archived-yn-matrices/_workflow-spec.md) (spec/plan/阶段/前端/技术债) | [_workflow-reflection.md](archived-yn-matrices/_workflow-reflection.md) (反思/工具纪律/bug 排查)
 
 ## evidence_source 总览 (Wave 2 — 2026-07-26, spec-2026-07-26-ai-governance-execution-rate-fix)
 
@@ -234,7 +234,7 @@ related_files:
 
 ## §7 hook-failure — pre-commit hook 失败
 
-> N91 Hook ID 失败映射表 (5 hook + 12 sub-check 调试参考表) 已迁至 [_workflow-reflection.md](_workflow-reflection.md) §N91 (bug 排查主题)。本节仅保留 N150 (根因修复 + 预存错误处理)。
+> N91 Hook ID 失败映射表 (5 hook + 12 sub-check 调试参考表) 已迁至 [_workflow-reflection.md](archived-yn-matrices/_workflow-reflection.md) §N91 (bug 排查主题)。本节仅保留 N150 (根因修复 + 预存错误处理)。
 
 ### N150 pre-commit 失败根因修复 + 预存错误当场处理
 
