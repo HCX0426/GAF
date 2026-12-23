@@ -78,7 +78,7 @@
 - `git add` + `git commit`（按 §3.4 粒度）；只读命令；`git stash` / `stash pop` / `checkout -b`
 
 ### 3.3 pre-commit 失败处理（强制）
-- 预存错误当场处理（修复或登记 active-tech-debt）；修 bug 时检查同类问题其他文件 + 上下游链路归一化评估
+- 预存错误当场处理（修复或登记 `docs/archive/active-tech-debt.md`）；修 bug 时检查同类问题其他文件 + 上下游链路归一化评估
 - GAF Python hooks 必须 `language: python`（managed venv；`language: system` 会让 `python` 落到 Windows Store stub，exit 9009）；`language: system` 只用于调外部 CLI 的 lint hook（eslint 等）
 - **静态检查当前未进门禁**：`precommit-manifest.json` 的 `"checks": []`，`dev-skills-precommit-gate` 空转放行；ruff/mypy 已从 `.pre-commit-config.yaml` 摘除。commit 前需手动跑 `uv run --no-sync ruff check backend/` + `uv run --no-sync mypy backend/`（CI `lint-backend` / `typecheck` 跑同样命令兜底）
 
@@ -118,11 +118,11 @@ GAF 落点: 流程 → `rules/` + handbook；反模式 → failure-modes 表格 
 - browser-use 测试必须点击全部交互元素，每类至少一次；结果表格记录 ✅/❌ + JS 错误数
 
 ### 4.5 同步检查（强制）
-> **路径约定**: 下文与 §4.8/§4.9/§4.10 提到的 `active.md` / `fixed.md` / `wontfix.md` / `completed-features` / `pending-roadmap` 是简写，实体全在 `docs/archive/`（如 `docs/archive/active-tech-debt.md`）。`docs/` 根下没有这些文件，别按简写去根目录找。
+> **路径约定**: 本文件各处提到的 `active.md` / `fixed.md` / `wontfix.md` / `completed-features` / `pending-roadmap`（含 `active-tech-debt` 等裸名）是简写，实体全在 `docs/archive/`（如 `docs/archive/active-tech-debt.md`）。`docs/` 根下没有这些文件，别按简写去根目录找。
 
 - 修改完成后必跑同步更新检查（引用路径/计数/状态标记/TD 状态迁移）
 - 同步三层次: 立即同步（引用/计数/状态/TD 迁移出 active.md）→ 同 spec 内（跨文件引用/索引）→ 跨 spec 待办（登记 active-tech-debt）
-- TD 修复 commit 时必把段落从 active.md 剪切到 fixed.md/wontfix.md；禁止原地标 ✅ 不迁出
+- TD 修复 commit 时必把段落从 `docs/archive/active-tech-debt.md` 剪切到 `docs/archive/fixed-tech-debt.md` / `docs/archive/wontfix-tech-debt.md`；禁止原地标 ✅ 不迁出
 - 工具: `sync_ai_memory.py` / `check_yn_matrices_index.py` / `check_path_consistency.py`（`sync_skills.py` 已随 `.skills/` 迁移移除，2026-12-22）
 
 ### 4.6 反思分级（强制 — 指针）

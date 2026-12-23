@@ -171,7 +171,7 @@ last_updated: 2026-12-24
 ## 🐛 技术债务
 
 <details>
-<summary>✅ 已修复技术债务 (147+ 项，截至 TD-414) — 展开查看（节选）</summary>
+<summary>✅ 已修复技术债务 — 展开查看（节选；权威计数见 [archive/tech-debt-README.md](archive/tech-debt-README.md) 总览表）</summary>
 
 | TD | 摘要 | 修复时间 |
 |:---|:---|:--------|
@@ -196,9 +196,10 @@ last_updated: 2026-12-24
 | [TD-343](archive/fixed-tech-debt.md) | 低触发 lesson 归档 | 2026-08-06 |
 | [TD-342](archive/fixed-tech-debt.md) | spec-context 承载体机制缺位 | 2026-07-26 |
 | [TD-341](archive/fixed-tech-debt.md) | .ai-memory/ref/ 与 docs/ 职责合并 | — |
-| [TD-340](archive/fixed-tech-debt.md) | (其他 223 项已修复) | — |
+| [TD-340](archive/fixed-tech-debt.md) | (其余条目见完整列表) | — |
 
-> 📝 完整 147+ 项列表见 [archive/fixed-tech-debt.md](archive/fixed-tech-debt.md)（索引截至 TD-414）
+> 📝 完整列表见 [archive/fixed-tech-debt.md](archive/fixed-tech-debt.md)；条目数与分类计数以
+> [archive/tech-debt-README.md](archive/tech-debt-README.md) 的总览表为准（脚本校验，勿手抄）。
 
 </details>
 

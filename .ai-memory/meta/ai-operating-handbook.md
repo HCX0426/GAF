@@ -69,7 +69,7 @@
 |------------|----------|
 | schema 重构/字段重命名/坐标偏移/chain schema 残留/跨层数据流不一致 | `.ai-memory/meta/env-hardrules-contextual.md` §Schema 归一化硬约束 (N191) |
 | conda 环境/Python 失败 | `rules/env-hardrules.md` §Python 环境 (L0 常驻硬约束) |
-| PowerShell heredoc/git commit 失败/&& 短路/-F 临时文件 | `rules/env-hardrules.md` §Shell + `_archive/lessons-retired/N190-*.md` |
+| PowerShell heredoc/git commit 失败/&& 短路/-F 临时文件 | `rules/env-hardrules.md` §Shell + `.ai-memory/_archive/lessons-retired/N190-*.md` |
 | InMemoryChannelLayer/WS 消息丢失/execution stuck | 先读 `backend/config/settings/{dev,test}.py` 的 channel layer 配置 + `backend/tasks/redis_utils.py` 注释 (lesson 已归档, 无权威教训条目, 不要按编号引用) |
 | pre-commit hook 失败 | `meta/yn-matrices/_workflow-commit.md` §7 (N91/N150) |
 | 文档过时/drift/文档与代码不一致 | `meta/yn-matrices/archived-yn-matrices/_honest-status.md` (N128/N129/N130) |

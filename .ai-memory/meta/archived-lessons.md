@@ -8,7 +8,7 @@ solution: 按需 grep 加载对应 lessons/<n##>.md 文件, 不主动加载
 related_files:
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/lessons/
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
 created_by: AI
 generated: 2026-07-07
 auto_updated: 2026-07-18

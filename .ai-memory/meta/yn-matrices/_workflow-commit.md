@@ -7,7 +7,7 @@ last_manual_edit: 2026-07-26
 load_when: [commit, hook, skill, pre-commit, .trash, 文件命名, git]
 priority: high
 symptom: [workflow-commit, commit-spec, hook-failure, skill-sync, trash-cleanup]
-solution: commit/hook/skill 治理 Y/N 矩阵 (N95/N96/N97/N114/N117/N122/N124/N125/N126/N140/N150/N153/N165/N169/N170) + evidence_source 表; 详见 §1 各家族
+solution: commit/hook/skill 治理 Y/N 矩阵 (N95/N96/N97/N114/N122/N124/N125/N126/N140/N150/N153/N165/N169/N170; N117 已退役仅存档) + evidence_source 表; 详见 §1 各家族
 related_files:
   - rules/project_rules.md
   - .pre-commit-config.yaml
@@ -28,7 +28,7 @@ related_files:
 | N96 (L1/L2/L3 加载) | `scripts/gaf_init.sh` (L1) + `sync_ai_memory.py` (L3) + Read 计数 in session | `bash scripts/gaf_init.sh` exit 0 + sync_ai_memory.py --query 返回条数 |
 | N97 (evidence 必须进仓库) | `.gitignore` 知识系统段 (evidence/ 明确标注"必须 commit") + `evidence/YYYY-MM-DD/<task>/` 已填产物 + commit 内 `git ls-files` 结果 | `git ls-files .ai-memory/evidence \| wc -l` > 0 且 `git status` 无 evidence 未跟踪项 |
 | N114 (pre-commit staged-only) | `.pre-commit-config.yaml` 4 hook `pass_filenames: true` + `types: [file]` | `grep "pass_filenames\|types:" .pre-commit-config.yaml` |
-| N117 (决策树 changelog) | **已移除 (2026-12-22)**: sync_skills/决策树 changelog 机制随 .skills/ 迁移删除, 本节仅存档 | N/A |
+| N117 (决策树 changelog) | **已退役 (2026-12-22)**: sync_skills/决策树 changelog 机制随 .skills/ 迁移删除, 本文不再列检查项 | N/A |
 | N122 (scripts/ 维护) | `scripts/frontmatter.py` 复用 + `sync_docs_index.py` 重建 + e2e documentation 场景 | `pytest scripts/tests/test_e2e_run_all.py -k documentation` |
 | N124/N125/N126 (工作流治理 + .trash + 诚实标记) | `.trash/README.md` manifest + grep "(N126 验证)" + `pending-roadmap.md §二.20` | `ls .trash/` + `grep "(N126 验证)" docs/` |
 | N140 (文件命名禁版本号) | `Get-ChildItem -Recurse` 扫描 + git log 同一文件多次 commit | `Get-ChildItem -Recurse | Where BaseName -match 'v\d+'` 应空 |
@@ -114,39 +114,9 @@ related_files:
 
 ### ⑰ N117 M1.H 决策树 changelog + 季度 review Y/N 矩阵
 
-> **⚠️ 已退役 (2026-12-22)**: sync_skills.py / decision-tree-changelog.md / gaf-orchestrator 决策树随 .skills/ 迁移全部删除, 本节矩阵仅作历史存档, AI 不再执行其中任何步骤。
-
-> **触发条件** (任意一条即触发):
-> - 改 `gaf-orchestrator/SKILL.md` 中 `## Decision Tree` ↔ `## End Decision Tree` 块
-> - 4 决策树副本任一 hash 漂移 (sync_skills.py --check 报错)
-> - 季度首日 (1/1, 4/1, 7/1, 10/1) 跑 review
-> - CI pre-commit 触发 `--changelog`
-
-**Y/N 检查表**:
-| # | 检查项 | Y/N | 验证 |
-|:-:|--------|:---:|------|
-| 1 | 改 gaf-orchestrator/SKILL.md 决策树块后, 必跑 `python scripts/bootstrap/sync_skills.py --changelog` | | `git log` 看到对应 commit |
-| 2 | `--changelog` 命令带 `--note` 参数 (可读 description) | | `grep "M1.H\|N##" decision-tree-changelog.md` |
-| 3 | 表格格式 6 列 (# / date / old_hash / new_hash / note / author) 完整 | | `grep -E "^\| \d+ \|" decision-tree-changelog.md` |
-| 4 | note 中 `|` 转义为 `\|`, 表格不破坏 | | `grep -E "block.*\\|.*with.*\\|.*pipes" decision-tree-changelog.md` (仅当 note 含 \|) |
-| 5 | 季度首日 (1/1, 4/1, 7/1, 10/1) 跑 review + 写 spec-evolution.md §6 | | `grep "Q[1-4].*review" .ai-memory/meta/spec-evolution.md` |
-| 6 | 6 tests 覆盖: bootstrap + idempotent + hash-change + last-hash + note-escape + block-hash | | `pytest scripts/tests/test_sync_changelog.py` |
-
-**AI 必做 (M1.H 决策树 changelog + 季度 review 硬规则)**:
-- ✅ **改决策树块必跑 `--changelog --note '<可读原因>'`** (例: "N117 闭环" / "step_2 added")
-- ✅ **block hash 计算口径必须一致** (`## Decision Tree` ↔ `## End Decision Tree` 整段, 含 yaml code block)
-- ✅ **季度首日 review 5 步**: step 数 / task_type 覆盖 / 反模式覆盖 / KB 路径 / changelog 漂移
-- ✅ **review 输出按 spec-evolution §6.2 模板** (Q1-Q4 markdown 段)
-- ✅ **共享文件放 `gaf-{name}/_shared/`** (子目录约定, 不平级)
-- ❌ **NEVER 改决策树而不跑 --changelog** (N95 家族反模式, 改了不知道)
-- ❌ **NEVER 手动编辑 decision-tree-changelog.md** (除非人工修正错误, 否则由 script 维护)
-- ❌ **NEVER 跳过季度 review** (即使决策树没改, 也要跑一次, hash 不变 = no-op)
-- ❌ **NEVER 在 skills/ 根平级建 _shared/** (违反子目录约定)
-
-**AI 终止条件 (M1.H 反模式)**:
-- 改决策树块 5+ 分钟还没跑 `--changelog` → 停下, 跑后再继续
-- 季度 review 漏写 spec-evolution §6 → 补写, 不算"完成"
-- `_shared/` 路径用绝对路径 (违反 N106 家族) → 改用相对路径
+> **⚠️ 已退役 (2026-12-22)**: sync_skills.py / decision-tree-changelog.md / gaf-orchestrator 决策树随 `.skills/` 迁移全部删除, 本文矩阵仅作历史存档, AI 不再执行其中任何步骤。
+> 原机制: 改 `## Decision Tree` 块 → `sync_skills.py --changelog --note` 记 6 列 hash changelog; 季度首日 (1/1, 4/1, 7/1, 10/1) 跑 5 步 review 写 `spec-evolution.md`。两份正文按同一口径标注「已移除」。
+> 现行替代: 技能/规则改动走 `rules/project_rules.md` + pre-commit 治理批, 无独立 changelog。
 
 **同根因家族**: N95 (分级分发) + N100 (文件损坏) + N101 (状态不诚实) + N106 (路径漂移) + N116 (并发状态管理) + **N117 (本条 决策树治理缺位)** —— 同根因 (决策树治理缺位)
 

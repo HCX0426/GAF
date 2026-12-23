@@ -50,7 +50,7 @@ PATH_PATTERNS: List[Tuple[str, List[str], str]] = [
     (r"^frontend/src/types/models\.ts$", ["N112"], "_cross-layer-sync.md"),
     (r"^docs/specs/active/.*\.md$", ["N166"], "_workflow-spec.md"),
     (r"^rules/.*\.md$", ["N167"], "_refactor-dimensions.md"),
-    (r"^skills/.*SKILL\.md$", ["N117", "N124"], "_workflow-commit.md"),
+    (r"^skills/.*SKILL\.md$", ["N124"], "_workflow-commit.md"),
     (r"^docs/standards/.*\.md$", ["N167"], "_refactor-dimensions.md"),
     (r"^\.ai-memory/meta/failure-modes\.md$", ["N95"], "_workflow-commit.md"),
 ]

@@ -203,7 +203,7 @@ debug/YYYYMMDD/diag_<method>/
 | `_diag_ocr.py` | OCR 诊断 | `python worker/debug/_diag_ocr.py --text "普通邮箱" --roi "[214,10,333,276]" --compare-full` |
 | `_diag_template.py` | 模板匹配诊断 | `python worker/debug/_diag_template.py --template "邮箱.png" --roi "[1564,28,95,61]"` |
 | `_diag_popup.py` | 弹窗检测 | `python worker/debug/_diag_popup.py --popup-templates "关闭按钮.png,跳过.png"` |
-| `_diag_template_fallback.py` | 同 ROI 降级匹配 | `python worker/debug/_diag_template_fallback.py --primary-template "邮箱.png" --roi "[1564,28,95,61]" --mapping roi-template-mapping.md` |
+| `_diag_template_fallback.py` | 同 ROI 降级匹配 | `python worker/debug/_diag_template_fallback.py --primary-template "邮箱.png" --roi "[1564,28,95,61]" --mapping resources/<游戏>/docs/roi-template-mapping.md` |
 | `_diag_full.py` | 完整诊断 (Level 1-3) | `python worker/debug/_diag_full.py --pipeline get_email --node wait_regular_email --level 2` |
 
 ### 使用示例

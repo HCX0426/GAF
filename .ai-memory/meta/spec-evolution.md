@@ -95,37 +95,8 @@ last_updated: 2026-07-18
 
 ## 5. 🆕 M1.H: 季度 review 提示
 
-> **来源**: M1.H 决策树 changelog + 季度 review (2026-06-16 闭环, N117)
-> **触发**: ~~每季度跑 `sync_skills.py --changelog`~~ (已移除 2026-12-22, 该机制不复存在; 以下 review 步骤仅存档)
-
-### 5.1 review 必做 5 步
-
-1. **决策树 step 数量检查**: 当前决策树 step 数 (含 new_feature/bug_fix/documentation/refactor/unknown 5 大分支) 是否 < 20? > 20 考虑拆 skill
-2. **task_type 分支覆盖**: 5 类 (new_feature/bug_fix/documentation/refactor/unknown) 是否仍够用? 出现新类型 (如 `migration` / `incident` / `audit`) 考虑加分支
-3. **反模式覆盖**: 决策树是否包含最近的高频反模式? (N96 L2 跳过 / N115 入口自决 / N116 协作冲突 / N117 changelog 遗漏 / N166 L3 循环 / N167 七维度评估)
-4. **KB 路径存在性**: 决策树 hard-load 的 .ai-memory/ 文件是否仍存在? (`sync_ai_memory.py --query` 抽查)
-5. **changelog 漂移**: 最近 90 天 changelog entries 数 vs 实际 commit 数 (gaf-orchestrator SKILL.md 改了几次), 比例应 ≥ 80%
-
-### 5.2 review 输出模板
-
-review 完成后, 在本节追加一段:
-
-```markdown
-### Q{1-4} {year} review ({date})
-
-- 决策树 step 数: {N} (< 20 ✅)
-- task_type 分支: 5 类 {covered/gap}
-- 反模式覆盖: N96/N115/N116/N117/N166/N167 全部进决策树 ✅ / ❌
-- KB 路径: 4 文件全存在 ✅ / ❌
-- changelog 漂移: 90 天 {N} entries / {M} commit, 比例 {P}%
-- 下季度行动: {list}
-```
-
-### 5.3 review 跳过条件 (A/B/C 分类)
-
-- [A] 立即修: 决策树反模式遗漏 (N## 家族成员未进决策树)
-- [B] 后续: task_type 新分支需求 (用户提了但 spec 没写)
-- [C] 无法解决: 决策树 step 数 > 20 (拆 skill = 大型重构, 需 M2 阶段)
+> **已移除 (2026-12-22)**: M1.H 决策树 changelog + 季度 review 依赖的 `sync_skills.py` / `gaf-orchestrator` 决策树随 `.skills/` 迁移删除, 5 步 review、输出模板、A/B/C 跳过条件一并作废, 不再保留正文。
+> 现行做法: 反模式覆盖与 KB 路径存在性由 pre-commit 治理批 (`scripts/hooks/gaf_governance_batch.py`) 每次 commit 校验, 不需要季度人工 review。历史矩阵见 `yn-matrices/_workflow-commit.md` ⑰ N117 段 (同样标注已退役)。
 
 ---
 

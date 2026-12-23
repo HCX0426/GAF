@@ -1,7 +1,7 @@
 ---
 summary: GAF 技术债务登记表 — 集中记录所有计划外技术债务 (TD-NNN)
 applies_to: [backend, frontend, agent, project]
-last_updated: 2026-12-22
+last_updated: 2026-12-24
 ---
 
 # GAF 技术债务登记表 (Tech Debt Register)
@@ -47,14 +47,8 @@ last_updated: 2026-12-22
 
 ## 技术债务统计
 
-本目录所有技术债务已处理完毕。详细的历史记录和解决方案请查阅对应文件：
-
-*   **活跃债务** ([active-tech-debt.md](active-tech-debt.md)): 0 条 (🎉 全部解决)
-*   **已修复债务** ([fixed-tech-debt.md](fixed-tech-debt.md)): 243 条
-*   **WONTFIX/INVALIDATED/EVALUATED** ([wontfix-tech-debt.md](wontfix-tech-debt.md)): 32 条
-*   **合计**: 275 条
-
-> 新发现的技术债务请登记到 [active-tech-debt.md](active-tech-debt.md)。
+数字只看上方的总览表（`sync_tech_debt_counts.py --check` 校验）。新发现的技术债务请登记到
+[active-tech-debt.md](active-tech-debt.md)。
 
 ## Review Checklist (每轮 plan 实现完成后必跑)
 

@@ -56,12 +56,12 @@ class TestPathPatterns(unittest.TestCase):
         n_ids = {n for n, _ in selected}
         self.assertIn("N167", n_ids)
 
-    def test_skill_md_matches_n117_n124(self):
-        """SKILL.md triggers N117 + N124 (均落在 _workflow-commit.md)."""
+    def test_skill_md_matches_n124(self):
+        """SKILL.md triggers N124 (落在 _workflow-commit.md); N117 已退役不再触发."""
         selected = select_checks(["skills/pipeline-task-diagnosis/SKILL.md"], "")
         n_ids = {n for n, _ in selected}
-        for expected in ("N117", "N124"):
-            self.assertIn(expected, n_ids)
+        self.assertIn("N124", n_ids)
+        self.assertNotIn("N117", n_ids)
 
     def test_docs_standards_md_matches_n167(self):
         """docs/standards/*.md triggers N167."""
@@ -128,12 +128,12 @@ class TestSelectChecksTrimming(unittest.TestCase):
         paths = [
             "backend/tasks/models.py",                  # N112, N128
             "backend/tasks/serializers.py",              # N112, N128 (dup)
-            "scripts/bootstrap/sync_ai_memory.py",                 # N116, N117
+            "scripts/bootstrap/sync_ai_memory.py",                 # N116
             "scripts/lessons/promote_lessons.py",        # N95
             "frontend/src/types/models.ts",              # N112 (dup)
             "docs/specs/active/test.md",                 # N160
             "rules/project_rules.md",                     # N166, N167
-            "skills/pipeline-task-diagnosis/SKILL.md",     # N117, N124, N166, N167 (dup)
+            "skills/pipeline-task-diagnosis/SKILL.md",     # N124, N166, N167 (dup)
             "docs/standards/api-contract.md",            # N167 (dup)
             ".ai-memory/meta/failure-modes.md",          # N95 (dup)
         ]
