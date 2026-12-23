@@ -5,7 +5,7 @@ alwaysApply: true
 # GAF 环境硬约束（L0 系统级 — AI 必须每次对话遵守）
 
 > **单一权威源**：仅承载每次对话任何操作都适用的真全局约束（N188/N190/N207/N208 + N192/N204 常驻提醒）。
-> **注入预算 (TD-369/v9.2)**：本文件 ≤ 3KB + project_rules.md ≤ 6KB（当前实测值，非阻塞阈值）。
+> **注入预算 (TD-369/v9.2)**：本文件 ≈ 3.2KB + project_rules.md ≈ 13KB（当前实测值，非阻塞阈值；通用机制已外移，此处只留 GAF 专属判据）。
 > **情境硬约束**（N191/N193/N196 等）正文在 `.ai-memory/meta/env-hardrules-contextual.md`，命中触发条件时按需 Read（见文末索引），不常驻 L0。
 
 ## Python 环境 (N188)

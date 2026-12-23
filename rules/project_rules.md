@@ -2,7 +2,7 @@
 
 > **口径 (TD-369)**: 只留 GAF 专属判据 + 指针。通用机制（原则/计划/验证/提交/教训/反思）
 > 的正文在 `dev-skills/`，本文件不重复写。
-> **注入预算**: 本文件 ≤ 6KB + env-hardrules.md ≤ 3KB（当前实测值，非阻塞阈值）。
+> **注入预算**: 本文件 ≈ 13KB + env-hardrules.md ≈ 3.2KB（当前实测值，非阻塞阈值；通用机制已外移，此处只留 GAF 专属判据）。
 
 ## AI 元规则文件导航
 **5 层**: rules=GAF 专属判据+指针 / handbook=L2 / failure-modes=N## 索引 / yn-matrices=Y/N / lessons=历史。
