@@ -1,10 +1,9 @@
 """test_bootstrap_gaf.py — Tests for gaf_init.sh 4-step bootstrap (M2.A-6)
 
-Covers 4 cases (consolidated from Appendix G §G.8 + user todo "4 跳初始化 + 4 资源"):
+Covers 3 cases (consolidated from Appendix G §G.8 + user todo "4 跳初始化 + 4 资源"):
 1. test_conda_env_check      — conda gaf env is required and detected
 2. test_ai_memory_bootstrap  — sync_ai_memory populates .ai-memory/ top-level files
-3. test_skills_bootstrap     — sync_skills generates 4 decision-tree SKILL.md copies
-4. test_session_bootstrap    — check_session_active --create writes .gaf_session_active
+3. test_session_bootstrap    — check_session_active --create writes .gaf_session_active
 
 Run with:
     python -m unittest GAF/scripts/tests/test_bootstrap_gaf.py -v
@@ -132,32 +131,7 @@ class TestBootstrapGaf(unittest.TestCase):
             f"expected > 5 lessons, got {len(lesson_files)}",
         )
 
-    # ---- 3. skills bootstrap --------------------------------------------
-
-    def test_skills_bootstrap(self) -> None:
-        """Step 3: sync_skills should produce 4 decision-tree SKILL.md copies."""
-        skills_dir = self.repo_root / ".skills" / "skills"
-        expected = {
-            "gaf-orchestrator", "gaf-knowledge-base",
-            "gaf-task-execution", "gaf-reflect-and-evolve",
-        }
-        present = {p.name for p in skills_dir.iterdir() if p.is_dir()}
-        missing = expected - present
-        self.assertEqual(
-            missing, set(),
-            f"missing skill dirs: {missing}",
-        )
-        # Each copy must have SKILL.md
-        for skill in expected:
-            skill_md = skills_dir / skill / "SKILL.md"
-            self.assertTrue(
-                skill_md.exists(),
-                f"{skill_md} does not exist",
-            )
-            text = skill_md.read_text(encoding="utf-8")
-            self.assertIn("## Decision Tree", text, f"{skill} missing decision tree")
-
-    # ---- 4. session active bootstrap ------------------------------------
+    # ---- 3. session active bootstrap ------------------------------------
 
     def test_session_bootstrap(self) -> None:
         """Step 4: check_session_active --create should write .trash/.gaf_session_active."""

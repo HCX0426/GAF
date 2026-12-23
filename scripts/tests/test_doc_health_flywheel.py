@@ -197,8 +197,8 @@ def test_check_d2_lesson_trigger_consumed_not_recurrence(tmp_path):
 def test_check_d3_sediment_trigger_with_rules(tmp_path):
     """Patching project_rules.md → returned (single match)."""
     planner = PatchPlanner(tmp_path / "report.json", tmp_path / "consumed.json")
-    result = planner.check_d3_sediment_trigger([".skills/rules/project_rules.md"])
-    assert result == [".skills/rules/project_rules.md"]
+    result = planner.check_d3_sediment_trigger(["rules/project_rules.md"])
+    assert result == ["rules/project_rules.md"]
 
 
 def test_check_d3_sediment_trigger_without_rules(tmp_path):
@@ -217,14 +217,14 @@ def test_check_d3_sediment_trigger_mixed(tmp_path):
     planner = PatchPlanner(tmp_path / "report.json", tmp_path / "consumed.json")
     patched = [
         ".ai-memory/lessons/x.md",                          # not rules
-        ".skills/rules/project_rules.md",                     # rules
+        "rules/project_rules.md",                            # rules
         ".ai-memory/summaries/architecture.md",             # not rules
         ".ai-memory/meta/failure-modes.md",                 # rules
         ".ai-memory/meta/ai-operating-handbook.md",         # rules
     ]
     result = planner.check_d3_sediment_trigger(patched)
     assert result == [
-        ".skills/rules/project_rules.md",
+        "rules/project_rules.md",
         ".ai-memory/meta/failure-modes.md",
         ".ai-memory/meta/ai-operating-handbook.md",
     ]
@@ -239,7 +239,7 @@ def test_check_d3_sediment_trigger_empty_input(tmp_path):
 def test_rules_files_constant_is_complete():
     """RULES_FILES must contain exactly the 3 rules files per spec §3.3.3."""
     assert RULES_FILES == {
-        ".skills/rules/project_rules.md",
+        "rules/project_rules.md",
         ".ai-memory/meta/ai-operating-handbook.md",
         ".ai-memory/meta/failure-modes.md",
     }

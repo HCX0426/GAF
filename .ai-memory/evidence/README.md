@@ -10,7 +10,7 @@ related_files:
   - .ai-memory/evidence/templates/solution.md
   - .ai-memory/evidence/templates/verification.md
   - .ai-memory/lessons/README.md
-  - .skills/skills/gaf-orchestrator/SKILL.md
+  - AGENTS.md
   - backend/gaf_core/startup_checks.py
 created_by: AI
 last_updated: 2026-07-26

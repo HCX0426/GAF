@@ -29,18 +29,46 @@ def _parse_date(s: str) -> date | None:
     return None
 
 
+# Repo-level cache: (commit_epoch, file-set) per commit, loaded by ONE batched
+# `git log --name-only` call instead of one subprocess per directory/date
+# (Windows spawn overhead ~50ms each dominated the N171 <2s budget).
+_COMMITS_CACHE: dict[str, tuple[tuple[int, frozenset[str]], ...]] = {}
+
+
+def _commits_all(repo_root: Path) -> tuple[tuple[int, frozenset[str]], ...]:
+    """(committer-epoch, files) per commit in the repo, loaded once."""
+    key = str(repo_root)
+    cached = _COMMITS_CACHE.get(key)
+    if cached is not None:
+        return cached
+    commits: list[tuple[int, frozenset[str]]] = []
+    result = subprocess.run(
+        ["git", "log", "--name-only", "--pretty=format:%x00%ct", "--"],
+        cwd=repo_root, capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+    # %x00<epoch> opens each commit block; file lines follow
+    for block in result.stdout.split("\x00"):
+        lines = block.splitlines()
+        if not lines or not lines[0].strip():
+            continue
+        epoch = int(lines[0].strip())
+        paths = frozenset(line.strip() for line in lines[1:] if line.strip())
+        commits.append((epoch, paths))
+    _COMMITS_CACHE[key] = tuple(commits)
+    return _COMMITS_CACHE[key]
+
+
 def _count_commits_since(repo_root: Path, since_date: date, dir_rel: str) -> int:
-    """Count commits touching dir_rel since given date (commits, not file touches)."""
-    try:
-        result = subprocess.run(
-            ["git", "log", "--since", since_date.isoformat(),
-             "--pretty=format:%H", "--", dir_rel],
-            cwd=repo_root, capture_output=True, text=True, encoding="utf-8", timeout=5,
-        )
-        # Count non-empty commit hash lines (one per commit)
-        return sum(1 for line in result.stdout.splitlines() if line.strip())
-    except (subprocess.TimeoutExpired, OSError, FileNotFoundError):
-        return 0
+    """Count commits touching dir_rel since given date (commits, not file touches).
+
+    Mirrors ``git log --since <date>`` semantics: committer date >= local
+    midnight of that date.
+    """
+    since_epoch = int(datetime.combine(since_date, datetime.min.time()).timestamp())
+    return sum(
+        1 for epoch, files in _commits_all(repo_root)
+        if epoch >= since_epoch and any(f.startswith(dir_rel) for f in files)
+    )
 
 
 def check(repo_root: Path, thresholds: dict) -> list[Issue]:

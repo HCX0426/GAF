@@ -3,8 +3,14 @@ name: GAF CI
 on:
   push:
     branches: [main, develop]
+    # 通用门禁蓝图 §4.2：纯文档改动不触发 CI；README.md 故意不忽略
+    # （门面文件改动仍要跑，防入口链接/说明失真）。
+    paths-ignore:
+      - "docs/**"
   pull_request:
     branches: [main, develop]
+    paths-ignore:
+      - "docs/**"
   # TD-327 spec-92: weekly e2e regression (每周一 03:00 UTC = 周一 11:00 北京时间)
   schedule:
     - cron: '0 3 * * 1'
@@ -41,6 +47,33 @@ jobs:
         shell: pwsh
         run: |
           uv run --no-sync ruff check backend/
+
+  # 通用门禁蓝图 §4.2: CI 直接调用 dev-skills/scripts/gate.py。
+  # `--ci` 与 fast 层等价（syntax-check 等）；只有判定为大重构时才需要另跑
+  # `--full`（pytest 全量，已由下面 test-backend / test-agent / test-scripts
+  # 三个 job 覆盖，不在此重复）。
+  # dev-skills 是私有子模块：需在仓库 Settings → Secrets 配 DEV_SKILLS_TOKEN
+  # （对该私有仓有读权限的 token），否则 checkout 子模块会明确失败——
+  # 故意不做静默跳过，门禁没跑到就不能算绿。
+  dev-skills-gate:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          token: ${{ secrets.DEV_SKILLS_TOKEN || github.token }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --extra worker
+      - name: Run dev-skills fast gate
+        shell: pwsh
+        run: |
+          uv run --no-sync python dev-skills/scripts/gate.py --manifest gate-manifest.json --ci
 
   test-backend:
     needs: lint-backend

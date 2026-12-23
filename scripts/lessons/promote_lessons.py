@@ -19,9 +19,9 @@ Promotion rules (M0.M spec.md §14.7 条款 10):
     - priority=medium + ≥ 3 cross-refs → auto-suggest
     - priority=low    → no auto-suggest (AI may trigger manually)
 
-4 promotion targets:
-    1. .skills/rules/project_rules.md       (硬规则层)
-    2. .skills/skills/gaf-orchestrator/SKILL.md  (反思清单 / 流程)
+4 promotion targets (2026-12-22 迁移: .skills/ 已移除, 目标重定向到项目侧承载点):
+    1. rules/project_rules.md       (硬规则层)
+    2. .ai-memory/meta/ai-operating-handbook.md  (反思清单 / 流程)
     3. .ai-memory/summaries/architecture-mistakes.md  (架构教训)
     4. .ai-memory/meta/failure-modes.md   (失败模式)
 
@@ -66,14 +66,15 @@ PROMOTE_THRESHOLDS: dict[str, int] = {
 
 # 4 promotion targets. `marker` is a substring used to detect
 # existing promotion entries (avoid duplicates on re-runs).
+# 2026-12-22 迁移：.skills/ 已移除，目标重定向到项目侧承载点。
 PROMOTE_TARGETS: dict[str, dict[str, str]] = {
     "rules": {
-        "path": ".skills/rules/project_rules.md",
+        "path": "rules/project_rules.md",
         "marker": "## 5. (M0.M 提升自 .ai-memory/lessons/)",
         "kind_label": "硬规则",
     },
     "skill": {
-        "path": ".skills/skills/gaf-orchestrator/SKILL.md",
+        "path": ".ai-memory/meta/ai-operating-handbook.md",
         "marker": "### §3.4 (M0.M 提升自 lessons/)",
         "kind_label": "反思清单",
     },
@@ -101,18 +102,16 @@ PROMOTE_TARGETS: dict[str, dict[str, str]] = {
 L2_CANDIDATE_REFS = 3
 
 # Where to count cross-references. Skills reference lessons either
-# by filename or by symptom keyword. We scan all 4 GAF skills + the
-# two long-form docs for any of these.
+# by filename or by symptom keyword. We scan the project rules + the
+# long-form docs for any of these.
+# 2026-12-22 迁移：gaf-* 技能已移除，引用扫描改指项目侧规则与 .ai-memory。
 REFERENCE_SCAN_PATHS: list[str] = [
-    ".skills/rules/project_rules.md",
-    ".skills/skills/gaf-orchestrator/SKILL.md",
-    ".skills/skills/gaf-task-execution/SKILL.md",
-    ".skills/skills/gaf-reflect-and-evolve/SKILL.md",
-    ".skills/skills/gaf-knowledge-base/SKILL.md",
+    "rules/project_rules.md",
     ".ai-memory/summaries/architecture-mistakes.md",
     ".ai-memory/summaries/code-rules.md",
     ".ai-memory/summaries/library-conflicts.md",
     ".ai-memory/meta/failure-modes.md",
+    ".ai-memory/meta/ai-operating-handbook.md",
 ]
 
 # P2 治本机制: failure-modes.md 主索引文件 + archived-lessons.md + 硬上限
@@ -625,14 +624,14 @@ def find_cap_candidates(root: Path) -> tuple[list[dict[str, object]], list[dict[
     """Identify stale Active N## rows eligible for mechanical clearing.
 
     Eligible = last_triggered < today - CAP_STALE_DAYS AND trigger_count ≤ CAP_TRIGGER_MAX.
-    Protected = referenced by any L0 file (.skills/rules/*.md) — always-injected
+    Protected = referenced by any L0 file (rules/*.md) — always-injected
     rules are definitionally active regardless of trigger stats.
 
     Returns (candidates_sorted_oldest_first, all_active_rows).
     """
     rows = parse_active_rows_with_stats(root)
     l0_text = ""
-    for p in sorted((root / ".skills" / "rules").glob("*.md")):
+    for p in sorted((root / "rules").glob("*.md")):
         try:
             l0_text += p.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
@@ -659,7 +658,7 @@ def enforce_active_cap(root: Path, apply: bool) -> list[str]:
     """v9.2 Spec A: Active 段 > ACTIVE_N_CAP → 机械出清最陈旧条目到 archived-lessons.md.
 
     出清判据 (全部满足): last_triggered < 60 天前 + trigger_count ≤ 3 +
-    未被 .skills/rules/*.md 引用. lessons 文件保留, 可随时解档恢复.
+    未被 rules/*.md 引用. lessons 文件保留, 可随时解档恢复.
     """
     candidates, rows = find_cap_candidates(root)
     actions: list[str] = [

@@ -13,8 +13,8 @@
 | frontend/src/types/models.ts   | N112 跨层同步                 | _cross-layer-sync.md      |
 | pytest/mypy/ruff 命令          | N111 命令使用                 | _ai-autonomy.md           |
 | git add/commit                 | N150/N153 pre-commit stash    | _workflow.md §7           |
-| .skills/rules/*.md               | N166 L3 循环 + N167 七维度    | _refactor-dimensions.md   |
-| .skills/skills/*.md              | N166 L3 循环 + N167 七维度    | _refactor-dimensions.md   |
+| rules/*.md                    | N166 L3 循环 + N167 七维度    | _refactor-dimensions.md   |
+| skills/*.md                   | N166 L3 循环 + N167 七维度    | _refactor-dimensions.md   |
 | docs/standards/*.md            | N167 七维度                   | _refactor-dimensions.md   |
 | docs/specs/active/*.md         | N160 范围外关注               | _workflow.md              |
 | 默认 (无匹配)                  | 3 项核心兜底                  | 多个                      |
@@ -46,12 +46,11 @@ PATH_PATTERNS: List[Tuple[str, List[str], str]] = [
     # generic `^scripts/sync_.*\.py$` pattern above does not match it, so we
     # add an explicit pattern to keep N116/N117 coverage.
     (r"^scripts/bootstrap/sync_ai_memory\.py$", ["N116", "N117"], "_misc.md"),
-    (r"^scripts/bootstrap/sync_skills\.py$", ["N117"], "_workflow.md"),
     (r"^scripts/lessons/promote_lessons\.py$", ["N95"], "_workflow.md"),
     (r"^frontend/src/types/models\.ts$", ["N112"], "_cross-layer-sync.md"),
     (r"^docs/specs/active/.*\.md$", ["N160"], "_workflow.md"),
-(r"^\.skills/rules/.*\.md$", ["N166", "N167"], "_refactor-dimensions.md"),
-(r"^\.skills/skills/.*SKILL\.md$", ["N117", "N124", "N166", "N167"], "_refactor-dimensions.md"),
+(r"^rules/.*\.md$", ["N166", "N167"], "_refactor-dimensions.md"),
+(r"^skills/.*SKILL\.md$", ["N117", "N124", "N166", "N167"], "_refactor-dimensions.md"),
     (r"^docs/standards/.*\.md$", ["N167"], "_refactor-dimensions.md"),
     (r"^\.ai-memory/meta/failure-modes\.md$", ["N95", "N132"], "_workflow.md"),
 ]

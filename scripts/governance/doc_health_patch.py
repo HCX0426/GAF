@@ -49,7 +49,7 @@ _SUBPROCESS_TIMEOUT = 10
 # corresponding rules/handbook sections per §3.8 边执行边沉淀. Paths are
 # relative to repo root, forward slashes (matches report.json `file` field style).
 RULES_FILES = {
-    ".skills/rules/project_rules.md",
+    "rules/project_rules.md",
     ".ai-memory/meta/ai-operating-handbook.md",
     ".ai-memory/meta/failure-modes.md",
 }

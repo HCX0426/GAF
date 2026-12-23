@@ -2,7 +2,7 @@
 # gaf_init.sh — v9.0 hard-constraint entry point (AI tasks must run before work)
 # v9.0 restructure: fast/slow path split (gaf-workflow-v9-slim Task 1.8)
 #   - --fast (default): only L1 hard-load + session active (< 1s)
-#   - --full: pre-commit install + sync_ai_memory + sync_skills + L2 file existence
+#   - --full: pre-commit install + sync_ai_memory + L2 file existence
 #   - No args = --fast
 # v8.5 restructure: GAF is now workspace root, all paths are relative (no GAF/ prefix)
 #   - Self-contained: auto-install pre-commit (no user pip install)
@@ -84,13 +84,11 @@ if [[ "$MODE" == "full" ]]; then
         python scripts/bootstrap/sync_ai_memory.py 2>&1 | head -20 || true
     fi
 
-    # 3.5. (N93 fix) Auto-run sync_skills --check — 强制 gaf-orchestrator 决策树存在 (v9.0 单一权威源).
-    if [[ -f "scripts/bootstrap/sync_skills.py" ]]; then
-        echo "🔧 [$MODE] sync_skills --check running..."
-        python scripts/bootstrap/sync_skills.py --check 2>&1 | head -10 || {
-            echo "⚠️ [$MODE] sync_skills --check 失败,自动同步中..."
-            python scripts/bootstrap/sync_skills.py 2>&1 | head -10
-        }
+    # 3.5. (2026-12-22 迁移) Verify new-framework mount
+    if [[ -f "dev-skills/AGENTS.md" ]]; then
+        echo "🔧 [$MODE] dev-skills 已挂载 (新框架 L0 入口就位)"
+    else
+        echo "⚠️ [$MODE] dev-skills 未挂载,请运行: git submodule update --init dev-skills"
     fi
 
     # 3.5.5. (L2 session-context) Auto-generate .ai-memory/ref/session-context.md —
@@ -108,13 +106,12 @@ if [[ "$MODE" == "full" ]]; then
         python scripts/bootstrap/build_memory_index.py 2>&1 | head -10 || true
     fi
 
-    # 3.6. (v8.5 restructure, 2026-07-17 updated) Verify 5 gaf-* skills + 1 rule distribution
-REPO_SKILLS=$(ls ".skills/skills/gaf-orchestrator/SKILL.md" ".skills/skills/gaf-knowledge-base/SKILL.md" ".skills/skills/gaf-task-execution/SKILL.md" ".skills/skills/gaf-reflect-and-evolve/SKILL.md" ".skills/skills/gaf-lesson-router/SKILL.md" 2>/dev/null | wc -l)
-REPO_RULES=$(ls ".skills/rules/project_rules.md" 2>/dev/null | wc -l)
-    echo "🌳 [$MODE] 5 gaf-* skills + 1 rule 分发: workspace 根(GAF) ${REPO_SKILLS}/5 + ${REPO_RULES}/1"
-    if [[ "$REPO_SKILLS" -ne 5 || "$REPO_RULES" -ne 1 ]]; then
-        echo "⚠️ [$MODE] 副本不齐,自动修复中..."
-        python scripts/bootstrap/sync_skills.py 2>&1 | head -15
+    # 3.6. (2026-12-22 迁移) Verify new-framework mount + project rules
+    DEV_SKILLS_OK=$(test -f "dev-skills/AGENTS.md" && echo 1 || echo 0)
+    RULES_OK=$(test -f "rules/project_rules.md" && echo 1 || echo 0)
+    echo "🌳 [$MODE] 新框架挂载: dev-skills/AGENTS.md ${DEV_SKILLS_OK} + rules/project_rules.md ${RULES_OK}"
+    if [[ "$DEV_SKILLS_OK" -ne 1 ]]; then
+        echo "⚠️ [$MODE] dev-skills 未挂载,请运行: git submodule update --init dev-skills"
     fi
 
     # 3.8. (N104 fix) docs-index stale check — 警告过期文档, 不阻塞启动
@@ -219,8 +216,8 @@ if [[ "$FM_LINES" -gt "$FM_P5_MAX" ]]; then
 fi
 
 # 5. AI entry uniqueness hint (always)
-echo "🌳 [$MODE] AI 唯一入口：.skills/skills/gaf-orchestrator/SKILL.md（决策树根节点, .trae/ .opencode/ junction 指向 .skills/）"
-echo "🌳 [$MODE] 单一权威源: 决策树只在 gaf-orchestrator, 其他 4 个 gaf-* SKILL.md 引用"
+echo "🌳 [$MODE] AI 规则入口：dev-skills/AGENTS.md（新框架 L0, 2026-12-22 迁移）"
+echo "🌳 [$MODE] 项目专属规则: rules/project_rules.md + rules/env-hardrules.md"
 echo "🌳 [$MODE] docs/ 整个是给 AI 用的，AI 自动维护，无需人类 review"
 
 # 6. session active (always, fast)
@@ -235,7 +232,7 @@ if [[ "$MODE" == "fast" ]]; then
     echo "   - L1 hard-load: OK (failure-modes.md $N_COUNT entries)"
     echo "   - session: active (24h)"
     echo "   - encoding: UTF-8 forced"
-    echo "   - 跳过: pre-commit / sync_ai_memory / sync_skills / docs-index"
+    echo "   - 跳过: pre-commit / sync_ai_memory / docs-index"
     echo "   - 如需完整流程: bash scripts/gaf_init.sh --full"
 else
     echo "✅ gaf_init [$MODE] 完成,AI 可直接开始工作"

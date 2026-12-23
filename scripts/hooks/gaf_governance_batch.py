@@ -28,8 +28,8 @@ subprocess startup overhead. Expected: 3.08s → ~1.5s.
 
 What it runs — two tiers (TD-377 option B split, 2026-08-23)
 ------------------------------------------------------------
-  COMMIT hot-path = all CHECKS except 6 heavy pure-verify modules
-  (sync_skills, check_deps_sync, sync_docs_index, scan_scripts_vs_readme,
+  COMMIT hot-path = all CHECKS except 5 heavy pure-verify modules
+  (check_deps_sync, sync_docs_index, scan_scripts_vs_readme,
   promote_lessons, sync_spec_index) -> 18 checks, ~1.3-2s warm (D24: 6
   modules counted, not 7 entries). PRE-PUSH cold-path = those 6 modules
   (7 entries; promote_lessons x2) -> 7 checks, ~1.4s. Tree-modifying regen
@@ -40,7 +40,7 @@ What it runs — two tiers (TD-377 option B split, 2026-08-23)
     3. check_3step_evidence.py                (evidence trail validator)
     4. check_lessons_updated.py               (lesson front-matter validator)
     5. check_spec_consistency.py              (TD-170 [B] specs)
-    6. sync_skills.py --check                 (5 skills + 1 rule distribution)
+    6. (已移除) sync_skills — 2026-12-22 迁移删除 (技能分发由 dev-skills/ 接管)
     7. promote_lessons.py --dry-run           (lesson promotion proposals)
     8. sync_docs_index.py --check             (docs/ index drift guard)
     9. check_path_consistency.py              (inline path drift guard)
@@ -108,7 +108,7 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("hooks.check_3step_evidence", "main", [], "3-step evidence"),
     ("hooks.check_lessons_updated", "main", [], "lessons front-matter"),
     ("hooks.check_spec_consistency", "main", [], "TD-170 [B] specs"),
-    ("bootstrap.sync_skills", "main", ["--check"], "5 skills + 1 rule"),
+    # 2026-12-22 迁移：sync_skills 已随 .skills/ 移除（GAF 专属技能分发机制被新框架替代）
     ("lessons.promote_lessons", "main", ["--dry-run"], "promote lessons"),
     ("lessons.promote_lessons", "main", ["--check-cap"], "active N## cap (v9.2)"),
     ("bootstrap.sync_docs_index", "main", ["--check"], "docs/ index"),

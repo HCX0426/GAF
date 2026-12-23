@@ -77,8 +77,6 @@ SKIP_DIRS = frozenset(
         "archive",
         ".trash",
         ".cache",
-        ".trae",  # v9.4: junction → .skills/, 避免双重扫描
-        ".opencode",  # v9.4: junction → .skills/, 避免双重扫描
     }
 )
 

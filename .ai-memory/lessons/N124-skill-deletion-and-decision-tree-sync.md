@@ -10,12 +10,6 @@ solution: 删除 skill 时必须同步更新所有引用脚本 (sync_skills/prom
   决策树块同步脚本不能用 find() 匹配 "## Decision Tree" 因为注释中也可能出现该字符串, 必须用行首匹配
 diff_keywords: [skill-deletion, decision-tree, sync_skills, marker-collision]
 related_files:
-- .trae/rules/project_rules.md
-- .trae/skills/gaf-orchestrator/SKILL.md
-- .trae/skills/gaf-knowledge-base/SKILL.md
-- .trae/skills/gaf-task-execution/SKILL.md
-- .trae/skills/gaf-reflect-and-evolve/SKILL.md
-- scripts/bootstrap/sync_skills.py
 - scripts/lessons/promote_lessons.py
 - scripts/gaf_init.sh
 created_by: AI

@@ -30,7 +30,7 @@ def check(repo_root: Path, thresholds: dict) -> list[Issue]:
     scan_dirs = thresholds.get("scan_dirs") or [
         ".ai-memory",
         "docs",
-        ".skills",
+        "rules",
     ]
     skip_dir_prefixes = tuple(
         thresholds.get("skip_dirs") or [

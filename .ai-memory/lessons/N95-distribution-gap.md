@@ -10,8 +10,7 @@ solution: '5 层分发机制（5 layers: memory / docs / spec / skill / rules）
 diff_keywords: ["failure", "modes", "failure-modes", "distribution", "gap"]
 related_files:
 - .ai-memory/meta/failure-modes.md
-- .trae/rules/project_rules.md
-- scripts/bootstrap/sync_skills.py
+- rules/project_rules.md
 created_by: AI
 priority: high
 level: L1

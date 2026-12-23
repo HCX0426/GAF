@@ -65,17 +65,9 @@ from frontmatter import parse_front_matter
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[2]
 DOCS_DIR = REPO_ROOT_DEFAULT / "docs"
 INDEX_OUTPUT = REPO_ROOT_DEFAULT / ".ai-memory" / "meta" / "docs-index.md"
-SKILL_MD_PATH = REPO_ROOT_DEFAULT / ".skills" / "skills" / "gaf-knowledge-base" / "SKILL.md"
 
 REQUIRED_FIELDS = ("summary", "applies_to", "last_updated")
 DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
-
-# Pattern: "<N> 份" used 3 times in SKILL.md (TD-165 single source of truth)
-# Match either `docs/` 42 份 or `GAF/docs/`（42 份，...  formats
-_DOCS_COUNT_PATTERNS = (
-    re.compile(r"(`docs/`\s*)(\d+)(\s*份)"),
-    re.compile(r"(`GAF/docs/`\（)(\d+)(\s*份)"),
-)
 
 
 def _is_valid_date(value: object) -> bool:
@@ -275,7 +267,7 @@ def _format_index(
     lines.append("solution: AI 任务开工 L2 硬加载,按 applies_to 决定是否查具体文档")
     lines.append("related_files:")
     lines.append("  - .ai-memory/meta/failure-modes.md")
-    lines.append("  - .skills/skills/gaf-orchestrator/SKILL.md")
+    lines.append("  - dev-skills/AGENTS.md")
     lines.append("created_by: AI")
     lines.append(f"generated: {today.isoformat()}")
     lines.append("---")
@@ -375,26 +367,6 @@ def _format_index(
     lines.append("- gaf_init.sh L1: 警告过期文档 (>90 天)")
     lines.append("")
     return "\n".join(lines)
-
-
-def _sync_skill_md_docs_count(repo_root: Path, docs_count: int, *, dry_run: bool = False) -> bool:
-    """TD-165 — sync `docs/` count in gaf-knowledge-base/SKILL.md.
-
-    Replaces all hardcoded "<N> 份" patterns (3 occurrences) with the actual
-    docs count from docs-index.md. Returns True if SKILL.md was modified.
-    """
-    skill_path = repo_root / ".skills" / "skills" / "gaf-knowledge-base" / "SKILL.md"
-    if not skill_path.is_file():
-        return False
-    text = skill_path.read_text(encoding="utf-8")
-    new_text = text
-    for pattern in _DOCS_COUNT_PATTERNS:
-        new_text = pattern.sub(rf"\g<1>{docs_count}\g<3>", new_text)
-    if new_text == text:
-        return False
-    if not dry_run:
-        skill_path.write_text(new_text, encoding="utf-8")
-    return True
 
 
 # ---------------------------------------------------------------------------
@@ -642,13 +614,10 @@ def main(argv: list[str] | None = None) -> int:
     # Write index
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(body, encoding="utf-8")
-    # TD-165 — sync docs count to gaf-knowledge-base/SKILL.md
-    skill_synced = _sync_skill_md_docs_count(repo_root, len(entries))
     print(
         f"✅ docs-index generated: {output}\n"
         f"   {len(entries)} docs indexed, {stale_count} stale, "
         f"{len(missing_fm)} missing frontmatter"
-        + (f", SKILL.md docs count synced" if skill_synced else "")
     )
     return 0
 

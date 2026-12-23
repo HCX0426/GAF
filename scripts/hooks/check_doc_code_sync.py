@@ -370,7 +370,6 @@ def main(argv: list[str] | None = None) -> int:
                         "docs/archive/spec-context/",  # 承载体归档
                         ".ai-memory/meta/yn-matrices/archived-yn-matrices/",  # Y/N 矩阵归档 (spec-2026-07-26-ai-governance-execution-rate-fix Wave 2)
                         ".ai-memory/_archive/",  # lessons 退役归档 (TD-374)
-                        ".skills/_archive/",  # skill 移出归档 (TD-375)
                         "scripts/_archive/",  # hook/脚本归档 (TD-379)
                     )
                 ):

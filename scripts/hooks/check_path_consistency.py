@@ -243,7 +243,6 @@ KNOWN_SCRIPTS: dict[str, str] = {
     # scripts/bootstrap/
     "sync_ai_memory.py": "scripts/bootstrap/",
     "sync_docs_index.py": "scripts/bootstrap/",
-    "sync_skills.py": "scripts/bootstrap/",
     "sync_session_context.py": "scripts/bootstrap/",
     "check_session_active.py": "scripts/bootstrap/",
     "check_env.py": "scripts/bootstrap/",

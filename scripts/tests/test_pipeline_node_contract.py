@@ -113,6 +113,7 @@ def test_agent_registry_import_matches_scan() -> None:
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=180,
     )
     assert proc.returncode == 0, f"import engine.nodes failed:\n{proc.stderr[-4000:]}"

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sys
-import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -23,7 +23,7 @@ def test_d6_staleness_skips_recent_files(tmp_path):
     target = tmp_path / ".ai-memory/test.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        f"---\nlast_updated: 2026-07-19\napplies_to: [backend]\n---\n# Test\n",
+        f"---\nlast_updated: {date.today().isoformat()}\napplies_to: [backend]\n---\n# Test\n",
         encoding="utf-8",
     )
     thresholds = {

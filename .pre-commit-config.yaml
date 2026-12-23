@@ -6,7 +6,8 @@ repos:
   - repo: local
     hooks:
       # === M2.D stages 分层 (2026-06-17):
-      #   pre-commit stage: 2 GAF hooks (governance batch + git-status guard)
+      #   pre-commit stage: 3 hooks (dev-skills pre-commit gate + governance batch
+      #                     + git-status guard)
       #   manual stage: 4 lint hooks (eslint/prettier/ruff/mypy)
       #   pre-push stage: 1 bypass rate hook
       #   → local commit 不阻塞, CI 跑 manual stage
@@ -66,7 +67,7 @@ repos:
       #   3. check_3step_evidence.py
       #   4. check_lessons_updated.py
       #   5. check_spec_consistency.py
-      #   6. sync_skills.py --check
+      #   6. (已移除) sync_skills — 2026-12-22 迁移删除 (技能分发由 dev-skills/ 接管)
       #   7. promote_lessons.py --dry-run
       #   8. sync_docs_index.py --check
       #   9. check_path_consistency.py
@@ -91,7 +92,6 @@ repos:
         # its CHECKS entries (--dry-run + --check-cap), so one pattern covers both.
         args:
           - --skip
-          - bootstrap.sync_skills
           - hooks.check_deps_sync
           - bootstrap.sync_docs_index
           - bootstrap.scan_scripts_vs_readme
@@ -110,6 +110,20 @@ repos:
       #   gaf-b2-evidence, gaf-spec-context, gaf-spec-id-collision,
       #   gaf-evidence-completeness
       # They now run inside the single `gaf-governance-batch` hook below.
+
+      # === dev-skills 门禁骨架接入 (2026-12-22, 通用开发技能集迁移) ===
+      # 口径单处定义：precommit-manifest.json，脚本只消费清单，不在此复制命令。
+      # A 组（ruff check / ruff format --check / mypy，限暂存文件）必须前置，
+      # B 组（产物重建）在其后。当前 A/B 组均未启用（见 precommit-manifest.json
+      # _note），脚本此时只做空转自检并放行；清单补键即生效，无需改本文件。
+      # 放在 gaf-git-status-check 之前：后者是 N105 回滚守卫，必须最后跑。
+      - id: dev-skills-precommit-gate
+        name: dev-skills pre-commit gate (A 组静态前置 / B 组产物重建)
+        entry: python dev-skills/scripts/precommit-gate.py --manifest precommit-manifest.json
+        language: python
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
 
       # 🆕 v8.4 N105: hook-induced rollback guard.
       # Must run LAST so all other hooks have had a chance to
@@ -148,7 +162,6 @@ repos:
         stages: [pre-push]
         args:
           - --select
-          - bootstrap.sync_skills
           - hooks.check_deps_sync
           - bootstrap.sync_docs_index
           - bootstrap.scan_scripts_vs_readme

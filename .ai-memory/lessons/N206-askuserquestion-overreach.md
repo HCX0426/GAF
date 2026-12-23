@@ -7,7 +7,7 @@ symptom: [kb:askuser-overreach, askuserquestion-overuse, N206]
 solution: 判定档位 — 可恢复清理/机制扩展/计划内任务 → 自决不问; 仅跨机器 push/不可逆删除/N167 4 类硬场景/规则未覆盖歧义 → AskUserQuestion
 diff_keywords: ["AskUserQuestion", "自决", "autonomy", "cleanup", "delete", "删除", "清理", "确认"]
 related_files:
-  - .skills/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/meta/ai-operating-handbook.md
   - .ai-memory/meta/yn-matrices/archived-yn-matrices/_ai-autonomy.md
 created_by: AI

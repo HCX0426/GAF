@@ -80,7 +80,7 @@ def check(repo_root: Path, thresholds: dict) -> list[Issue]:
     default_severity = thresholds.get("severity", "P0")
     evidence_severity = thresholds.get("evidence_severity", default_severity)
     skip_evidence_frontmatter = thresholds.get("skip_evidence_frontmatter", True)
-    scan_dirs = [repo_root / "docs", repo_root / ".ai-memory", repo_root / ".skills"]
+    scan_dirs = [repo_root / "docs", repo_root / ".ai-memory", repo_root / "rules", repo_root / "skills"]
     # Only these directories have body paths with "should exist" semantics
     body_scan_prefixes = (".ai-memory/lessons/", ".ai-memory/summaries/")
     # Historical archives: related_files cite paths valid at write time; drift

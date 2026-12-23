@@ -8,8 +8,8 @@ related_files:
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/summaries/code-rules.md
   - .ai-memory/summaries/library-conflicts.md
-  - .skills/rules/project_rules.md
-  - .skills/skills/gaf-reflect-and-evolve/SKILL.md
+  - rules/project_rules.md
+  - dev-skills/LESSONS.md
 created_by: AI
 priority: high
 last_manual_edit: 2026-07-15

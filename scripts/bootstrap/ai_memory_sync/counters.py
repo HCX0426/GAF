@@ -101,7 +101,7 @@ def _sync_archived_count_in_rules(root: Path, *, dry_run: bool = False) -> bool:
     if file was modified.
     """
     archived_path = root / ".ai-memory" / "meta" / "archived-lessons.md"
-    rules_path = root / ".skills" / "rules" / "project_rules.md"
+    rules_path = root / "rules" / "project_rules.md"
     if not archived_path.is_file() or not rules_path.is_file():
         return False
     archived_text = archived_path.read_text(encoding="utf-8")

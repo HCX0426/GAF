@@ -22,7 +22,7 @@ CACHE_FILE_NAME = ".sync-cache.json"
 # Changes to these files invalidate the cache (because counter-sync output
 # may differ even if .ai-memory/*.md are unchanged).
 CACHE_EXTERNAL_DEPS = [
-    ".skills/rules/project_rules.md",
+    "rules/project_rules.md",
 ]
 
 
@@ -36,7 +36,7 @@ def _build_mtime_manifest(root: Path) -> Dict[str, int]:
 
     Scans:
     - .ai-memory/**/*.md (main scan target of _iter_markdown_files)
-    - .skills/rules/project_rules.md (counter-sync dep _sync_archived_count_in_rules)
+    - rules/project_rules.md (counter-sync dep _sync_archived_count_in_rules)
 
     If this manifest is unchanged since the last successful sync, the
     handle_file() results and counter-sync outputs are guaranteed identical.

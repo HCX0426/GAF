@@ -19,7 +19,7 @@ last_manual_edit: 2026-07-26
 # GAF AI Memory 入口（v8.3.1）
 
 > **本目录是给 AI 用的**：AI 自动维护，无需人类 review。
-> **AI 唯一入口**：[`.skills/skills/gaf-orchestrator/SKILL.md`](../.skills/skills/gaf-orchestrator/SKILL.md)
+> **AI 唯一入口**：[`AGENTS.md`](../AGENTS.md)
 > **维护命令**：`python scripts/bootstrap/sync_ai_memory.py`
 
 ---
@@ -210,7 +210,7 @@ python scripts/bootstrap/sync_skills.py --check
 bash scripts/gaf_init.sh           # 7 步：env → dep → sync → evidence → AI 入口 → session
 ```
 
-开工后，参考决策树（[`.skills/skills/gaf-orchestrator/SKILL.md`](../.skills/skills/gaf-orchestrator/SKILL.md)）路由到 5 个 skill。
+开工后，按 [`AGENTS.md`](../AGENTS.md) 与 `dev-skills/AGENTS.md` 的分工路由任务。
 
 写代码完成后：
 

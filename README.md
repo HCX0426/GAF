@@ -19,11 +19,10 @@ GAF/
 │   ├── health/       #  月度健康检查
 │   └── reference/    #  技术栈/数据流/CLI 速查
 ├── .ai-memory/       # AI 记忆库（lessons/ops/plan/meta/knowledge）
-├── .skills/           # AI 技能+规则唯一权威源（skills/ + rules/，多 IDE 兼容）
-│   ├── skills/        #  15 个 Skill（gaf-* + 通用开发技能）
-│   └── rules/         #  AI 行为约束（project_rules / env-hardrules）
-├── .trae/             # Trae 入口（skills+rules 为 junction → .skills/）
-├── .opencode/         # opencode 入口（skills+rules 为 junction → .skills/）
+├── AGENTS.md         # AI 入口（L0 常驻唯一权威入口：项目规则 + 指针）
+├── rules/            # AI 行为约束（project_rules / env-hardrules）
+├── skills/           # GAF 专属技能（pipeline-task-diagnosis）
+├── dev-skills/       # 通用开发技能集（git 子模块，入口 dev-skills/AGENTS.md）
 ├── scripts/          # 开发脚本（gaf_services.ps1 统一服务管理 / gaf_init / setup-dev-env 等）
 ├── deploy/           # 部署配置（nginx/systemd）
 ├── resources/        # 资源包示例（Arknights/BrownDust-II）

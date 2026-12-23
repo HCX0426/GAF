@@ -68,8 +68,8 @@
 | 症状/关键词 | 知识点位置 |
 |------------|----------|
 | schema 重构/字段重命名/坐标偏移/chain schema 残留/跨层数据流不一致 | `.ai-memory/meta/env-hardrules-contextual.md` §Schema 归一化硬约束 (N191) |
-| conda 环境/Python 失败 | `.skills/rules/env-hardrules.md` §Python (N188 已 Retired, 约束 L0 常驻) |
-| PowerShell heredoc/git commit 失败/&& 短路/-F 临时文件 | `.skills/rules/env-hardrules.md` §Shell + `_archive/lessons-retired/N190-*.md` |
+| conda 环境/Python 失败 | `rules/env-hardrules.md` §Python (N188 已 Retired, 约束 L0 常驻) |
+| PowerShell heredoc/git commit 失败/&& 短路/-F 临时文件 | `rules/env-hardrules.md` §Shell + `_archive/lessons-retired/N190-*.md` |
 | InMemoryChannelLayer/WS 消息丢失/execution stuck | `.ai-memory/meta/failure-modes.md` (A3 教训, lesson 已不存在勿引用) |
 | pre-commit hook 失败 | `meta/yn-matrices/_workflow-commit.md` §7 (N91/N150) |
 | 文档过时/drift/文档与代码不一致 | `meta/yn-matrices/archived-yn-matrices/_honest-status.md` (N128/N129/N130) |
@@ -194,7 +194,7 @@
 - ⚠️ commit 弹窗: 单行 `git commit -m "..."` 不弹窗, 多行多 `-m` 弹窗 (Trae 看参数数量); 优先单行
 - ❌ 禁止命令超时傻等/放弃 → ✅ CheckCommandStatus → StopCommand → 换方式继续 (N111)
 - ❌ 禁止脚本不复用不落地 → ✅ 可复用脚本持久化到 `scripts/` 对应子目录 + 更新 `scripts/README.md`; 新增前查同类 (N122)
-- 完整清单见 `.skills/rules/env-hardrules.md` §Shell + `lessons/` 同名条目
+- 完整清单见 `rules/env-hardrules.md` §Shell + `lessons/` 同名条目
 
 ### 脚本性能测量（N171 — 强制）
 > **单一权威源**: 本节。核心反模式: 只看 exit code 不看耗时 → 71s/commit 性能问题数月未发现
@@ -228,7 +228,7 @@
 
 - **触发/上限**: 对话开头自动 (gaf-orchestrator §0.5); 上限 10 issues/对话(P0+P1) / 单 dimension 批量 / 单次对话 1 commit
 - **验证/失败**: C1 重跑 `python scripts/governance/doc_health_check.py --no-fail` patched issue.id 消失; C2 跑 `scripts/tests/test_doc_health_*.py`; 失败 1 次重试, 2 次 mark_failed+登记 TD, recurrence≥2 升级; commit `fix(doc-health): patch <dim> issues <id> (auto, spec-42)`; D2 recurrence≥3 写 lesson, D3 patch 规则文件同步沉淀 (§3.8)
-- ✅ **白名单**: `.ai-memory/{lessons,summaries,meta}/*.md` / `.skills/rules/project_rules.md` / `.skills/skills/gaf-*/SKILL.md` / `docs/{business,architecture,standards}/**` + `docs/archive/*tech-debt*.md` + `docs/analysis/**`
+- ✅ **白名单**: `.ai-memory/{lessons,summaries,meta}/*.md` / `rules/project_rules.md` / `skills/*/SKILL.md` / `docs/{business,architecture,standards}/**` + `docs/archive/*tech-debt*.md` + `docs/analysis/**`
 - ❌ 禁止 patch 代码文件 (backend/agent/frontend) — 走 bug_fix 分支; ❌ 禁止 patch spec/plan 文件 (docs/specs/legacy-trae/, docs/plans/legacy-trae/) — 历史不修改
 
 ### bug 排查纪律（N182-N185 家族 + N204 — 强制）

@@ -72,9 +72,9 @@ def test_doc_health_check_performance_under_2s(repo_root):
 def test_doc_health_check_does_not_modify_source_files(repo_root):
     """Static layer is READ-ONLY: must not modify any source file."""
     import hashlib
-    # Snapshot all .md files under docs/ and .ai-memory/ and .skills/
+    # Snapshot all .md files under docs/, .ai-memory/ and rules/
     snapshots: dict[str, str] = {}
-    for scan_dir in [repo_root / "docs", repo_root / ".ai-memory", repo_root / ".skills"]:
+    for scan_dir in [repo_root / "docs", repo_root / ".ai-memory", repo_root / "rules"]:
         if not scan_dir.exists():
             continue
         for md_file in scan_dir.rglob("*.md"):

@@ -45,7 +45,7 @@ def check(repo_root: Path, thresholds: dict) -> list[Issue]:
     issues: list[Issue] = []
     mults = thresholds.get("severity_multipliers", {"p2": 1.5, "p1": 2.0, "p0": 3.0})
 
-    scan_dirs = [repo_root / "docs", repo_root / ".ai-memory", repo_root / ".skills"]
+    scan_dirs = [repo_root / "docs", repo_root / ".ai-memory", repo_root / "rules", repo_root / "skills"]
     # Skip entire subdirectories (trailing slash ensures prefix match is directory-scoped)
     skip_dir_prefixes = (".ai-memory/lessons/", ".ai-memory/evidence/")
     # Skip specific files (exact match only)

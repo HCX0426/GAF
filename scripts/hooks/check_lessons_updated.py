@@ -36,7 +36,7 @@ Usage:
     python check_lessons_updated.py --no-fail
 
 Exit codes:
-    0 — OK
+    0 — OK (⚠️ 条目只打印，不计入阻塞；无 ❌ 即 0)
     1 — Missing or invalid front matter
     2 — Configuration error
 """
@@ -189,8 +189,7 @@ def _check_one_lesson(path: Path, repo_root: Path) -> list[str]:
                     )
                     continue
                 # Warn-only: the file might be planned but not yet present.
-                # Look in both the GAF repo root and its parent (workspace
-                # root), because some specs live in `<workspace>/.skills/`.
+                # Look in both the GAF repo root and its parent (workspace root).
                 if not any((base / rel).exists() for base in search_roots):
                     issues.append(
                         f"⚠️  {path.name}: related_files entry does not exist "
@@ -306,9 +305,13 @@ def check_repo(
         for f in sorted(summaries.glob("*.md")):
             issues.extend(_check_one_lesson(f, root))
     issues.extend(_check_failure_modes(root / ".ai-memory" / "meta" / "failure-modes.md"))
-    if issues:
+    # ⚠️ 条目按 docstring 契约只作提醒（如 related_files 指向已迁走/计划中的路径），
+    # 不计入阻塞；只有 ❌ 才返回 1。此前把 warn 也计入 issues，导致既有仓库
+    # 基线永久 exit 1，pre-commit 无法提交。
+    errors = [m for m in issues if not m.startswith("⚠️")]
+    if errors:
         return 1, issues + info
-    return 0, info or [f"✅ {len(files)} lessons validated"]
+    return 0, issues + info or [f"✅ {len(files)} lessons validated"]
 
 
 def main(argv: list[str] | None = None) -> int:

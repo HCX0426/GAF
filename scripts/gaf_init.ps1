@@ -1,7 +1,7 @@
 ﻿# gaf_init.ps1 — v9.0 hard-constraint entry point (PowerShell 7.x equivalent of gaf_init.sh)
 # v9.0 restructure: fast/slow path split (gaf-workflow-v9-slim Task 1.8)
 #   - --fast (default): only L1 hard-load + session active (< 1s)
-#   - --full: pre-commit install + sync_ai_memory + sync_skills + L2 file existence
+#   - --full: pre-commit install + sync_ai_memory + L2 file existence
 #   - No args = --fast
 #
 # Maintained alongside gaf_init.sh (Linux/macOS); this file is Windows PowerShell 7.x+.
@@ -124,14 +124,11 @@ if ($MODE -eq "full") {
         python scripts/bootstrap/sync_ai_memory.py 2>&1 | Select-Object -First 20
     }
 
-    # 3.5. (N93 fix) Auto-run sync_skills --check — 强制 gaf-orchestrator 决策树存在 (v9.0 单一权威源).
-    if (Test-Path "scripts/bootstrap/sync_skills.py") {
-        Write-Host "🔧 [$MODE] sync_skills --check running..."
-        python scripts/bootstrap/sync_skills.py --check 2>&1 | Select-Object -First 10
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "⚠️ [$MODE] sync_skills --check 失败,自动同步中..."
-            python scripts/bootstrap/sync_skills.py 2>&1 | Select-Object -First 10
-        }
+    # 3.5. (2026-12-22 迁移) Verify new-framework mount (dev-skills/AGENTS.md)
+    if (Test-Path "dev-skills/AGENTS.md") {
+        Write-Host "🔧 [$MODE] dev-skills 已挂载 (新框架 L0 入口就位)"
+    } else {
+        Write-Host "⚠️ [$MODE] dev-skills 未挂载,请运行: git submodule update --init dev-skills"
     }
 
     # 3.5.5. (L2 session-context) Auto-generate .ai-memory/ref/session-context.md
@@ -146,20 +143,15 @@ if ($MODE -eq "full") {
         python scripts/bootstrap/build_memory_index.py 2>&1 | Select-Object -First 10
     }
 
-    # 3.6. (v8.5 restructure, 2026-07-17 updated) Verify 5 gaf-* skills + 1 rule distribution
-    $skillFiles = @(
-        ".skills/skills/gaf-orchestrator/SKILL.md",
-        ".skills/skills/gaf-knowledge-base/SKILL.md",
-        ".skills/skills/gaf-task-execution/SKILL.md",
-        ".skills/skills/gaf-reflect-and-evolve/SKILL.md",
-        ".skills/skills/gaf-lesson-router/SKILL.md"
-    )
-    $REPO_SKILLS = ($skillFiles | Where-Object { Test-Path $_ }).Count
-    $REPO_RULES = if (Test-Path ".skills/rules/project_rules.md") { 1 } else { 0 }
-    Write-Host "🌳 [$MODE] 5 gaf-* skills + 1 rule 分发: workspace 根(GAF) $REPO_SKILLS/5 + $REPO_RULES/1"
-    if ($REPO_SKILLS -ne 5 -or $REPO_RULES -ne 1) {
-        Write-Host "⚠️ [$MODE] 副本不齐,自动修复中..."
-        python scripts/bootstrap/sync_skills.py 2>&1 | Select-Object -First 15
+    # 3.6. (2026-12-22 迁移) Verify new-framework mount + project rules
+    $devSkillsOk = Test-Path "dev-skills/AGENTS.md"
+    $rulesOk = Test-Path "rules/project_rules.md"
+    Write-Host "🌳 [$MODE] 新框架挂载 + 项目规则: dev-skills/AGENTS.md $devSkillsOk + rules/project_rules.md $rulesOk"
+    if (-not $devSkillsOk) {
+        Write-Host "⚠️ [$MODE] dev-skills 子模块未挂载,请运行: git submodule update --init dev-skills"
+    }
+    if (-not $rulesOk) {
+        Write-Host "⚠️ [$MODE] rules/project_rules.md 缺失,请检查迁移状态"
     }
 
     # 3.8. (N104 fix) docs-index stale check — 警告过期文档, 不阻塞启动
@@ -285,8 +277,8 @@ if ($FM_LINES -gt $FM_P5_MAX) {
 }
 
 # 5. AI entry uniqueness hint (always)
-Write-Host "🌳 [$MODE] AI 唯一入口：.skills/skills/gaf-orchestrator/SKILL.md（决策树根节点, .trae/ .opencode/ junction 指向 .skills/）"
-Write-Host "🌳 [$MODE] 单一权威源: 决策树只在 gaf-orchestrator, 其他 4 个 gaf-* SKILL.md 引用"
+Write-Host "🌳 [$MODE] AI 规则入口：dev-skills/AGENTS.md（新框架 L0, 2026-12-22 迁移）"
+Write-Host "🌳 [$MODE] 项目专属规则: rules/project_rules.md + rules/env-hardrules.md"
 Write-Host "🌳 [$MODE] docs/ 整个是给 AI 用的，AI 自动维护，无需人类 review"
 
 # 6. session active (always, fast)
@@ -301,7 +293,7 @@ if ($MODE -eq "fast") {
     Write-Host "   - L1 hard-load: OK (failure-modes.md $N_COUNT entries)"
     Write-Host "   - session: active (24h)"
     Write-Host "   - encoding: UTF-8 forced"
-    Write-Host "   - 跳过: pre-commit / sync_ai_memory / sync_skills / docs-index"
+    Write-Host "   - 跳过: pre-commit / sync_ai_memory / docs-index"
     Write-Host "   - 如需完整流程: pwsh scripts/gaf_init.ps1 --full"
 } else {
     Write-Host "✅ gaf_init [$MODE] 完成,AI 可直接开始工作"

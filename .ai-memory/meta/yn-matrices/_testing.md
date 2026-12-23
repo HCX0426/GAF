@@ -14,7 +14,7 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 | N## | evidence_source | 验证方式 |
 |-----|-----------------|---------|
 | N118 (测试套件环境依赖) | `scripts/tests/test_gaf_commit_wrapper.py` (_find_bash) + `test_session_active.py` (binding hash) + `scripts/tests/run_all.py` (explicit module list) | `pytest scripts/tests/test_gaf_commit_wrapper.py scripts/tests/test_session_active.py` |
-| N119 (命令卡死, 无独立 Y/N 矩阵) | `project_rules.md §5.9` 88 行 N119 4 原则 + 档位表 + `failure-modes.md N119` | grep `N119` .skills/rules/project_rules.md |
+| N119 (命令卡死, 无独立 Y/N 矩阵) | `project_rules.md §5.9` 88 行 N119 4 原则 + 档位表 + `failure-modes.md N119` | grep `N119` rules/project_rules.md |
 | N142 (复制-粘贴重命名) | `verify_r37_p1_playwright.py` Playwright 全 4 页烟测 + grep 旧名残留 | `grep -n "<OldName>" <NewFile>` 应 0 结果 |
 | N143 (认证图片 blob) | `frontend/src/api/client.ts` axios baseURL + `revokeObjectURL` cleanup + `verify_r37_p1_playwright.py` failed responses = [] | grep `responseType.*blob\|createObjectURL\|revokeObjectURL` frontend/src/ |
 | N147 (Python import + 端到端验证) | `ruff check --select F821` undefined name + Playwright E2E 截图流 + agent 日志无 NameError | `ruff check --select F821 backend/ agent/` exit 0 |

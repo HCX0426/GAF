@@ -16,12 +16,7 @@ solution: sync_skills.py --changelog 命令 (auto bootstrap + hash diff append) 
   + spec-evolution §6 季度 review
 diff_keywords: ["sync", "skills", "sync_skills", "decision-tree"]
 related_files:
-- scripts/bootstrap/sync_skills.py
-- scripts/tests/test_sync_changelog.py
-- .trae/skills/gaf-orchestrator/_shared/decision-tree-changelog.md
 - .ai-memory/meta/spec-evolution.md
-- .trae/skills/gaf-orchestrator/SKILL.md
-- .trae/rules/project_rules.md
 created_by: AI
 date: 2026-06-16
 last_updated: 2026-06-16

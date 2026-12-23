@@ -6,7 +6,7 @@
 # 替代 Celery 定时任务, GAF 启动时显式调用一次 startup_checks (清理 + 遗忘机制),
 # 然后启动 Django runserver。无系统级调度依赖 (无 cron / 无 Celery beat / 无任务计划程序)。
 #
-# L0 硬约束 (.skills/rules/env-hardrules.md)
+# L0 硬约束 (rules/env-hardrules.md)
 # ----------------------------------------
 # 所有 Python 命令必用 `conda run -n gaf python ...`, 不可直接 `python manage.py ...`
 # conda 环境名固定为 `gaf`, Python 3.11.15

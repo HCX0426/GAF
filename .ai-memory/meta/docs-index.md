@@ -7,7 +7,7 @@ symptom: [docs-index, design-discovery, ai-navigation]
 solution: AI 任务开工 L2 硬加载,按 applies_to 决定是否查具体文档
 related_files:
   - .ai-memory/meta/failure-modes.md
-  - .skills/skills/gaf-orchestrator/SKILL.md
+  - AGENTS.md
 created_by: AI
 generated: 2026-08-28
 last_manual_edit: 2026-08-28

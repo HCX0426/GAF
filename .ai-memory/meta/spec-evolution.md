@@ -55,7 +55,7 @@ last_updated: 2026-07-18
 | **v9.1** | 2026-07-14 | project_rules.md 瘦身 (N## 索引迁到 failure-modes.md) + 5 组家族合并 + N140 文件命名规则 | `failure-modes.md` §归档流程 |
 | **v9.1+** | 2026-07-16~18 | N165-N171 新教训 + Y/N 矩阵 sub-file 分片 (8 个) + spec 粒度提交 + L3 循环 + 七维度评估 | `decision-tree-changelog.md` (自动) |
 
-> v9.x 决策树变更由 `sync_skills.py --changelog` 自动记录到 `gaf-orchestrator/_shared/decision-tree-changelog.md`, 不再手工维护本文件
+> v9.x 决策树变更原由 `sync_skills.py --changelog` 自动记录 (该机制已于 2026-12-22 随 .skills/ 迁移删除, 决策树与 changelog 不复存在)
 
 ---
 
@@ -85,18 +85,18 @@ last_updated: 2026-07-18
 
 ### 4.2 改 spec 后必做 5 步
 
-1. **决策树 changelog**: 跑 `python scripts/bootstrap/sync_skills.py --changelog --note "<描述>"` (自动追加到 decision-tree-changelog.md)
+1. ~~决策树 changelog~~ (已移除 2026-12-22: sync_skills.py 随 .skills/ 迁移删除, 此步不再需要)
 2. **更新映射表**: 本文件 §3 加旧引用 → 新路径 (如有路径变更)
 3. **更新 docs-index**: 重跑 `python scripts/bootstrap/sync_docs_index.py`
 4. **分发 (按规模分级)**: L1-小 (2 层) / L1-中 (3 层) / L1-大 (5 层), 见 `project_rules.md §6.2`
-5. **反思 + 沉淀**: 跑 `gaf-reflect-and-evolve` 分级反思 (中=5 项 / 大=24 项+L1 分发)
+5. **反思 + 沉淀**: 按 `dev-skills/LESSONS.md` 分级反思 (中=5 项 / 大=24 项+L1 分发)
 
 ---
 
 ## 5. 🆕 M1.H: 季度 review 提示
 
 > **来源**: M1.H 决策树 changelog + 季度 review (2026-06-16 闭环, N117)
-> **触发**: 每季度 (1/1, 4/1, 7/1, 10/1) 跑一次 `python scripts/bootstrap/sync_skills.py --changelog --note "Q{1-4} 2026 review"`
+> **触发**: ~~每季度跑 `sync_skills.py --changelog`~~ (已移除 2026-12-22, 该机制不复存在; 以下 review 步骤仅存档)
 
 ### 5.1 review 必做 5 步
 

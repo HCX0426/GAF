@@ -6,13 +6,13 @@ priority: high
 symptom: [yn-matrix, reflection-checklist, lesson-checklist]
 solution: 反思时按 topic 加载对应 sub-file, 跑 Y/N 检查表
 related_files:
-  - .skills/skills/gaf-orchestrator/SKILL.md
-  - .skills/skills/gaf-reflect-and-evolve/SKILL.md
+  - AGENTS.md
+  - dev-skills/LESSONS.md
   - .ai-memory/lessons/
   - .ai-memory/meta/yn-matrices/  # topic 分片
 created_by: AI (N132 文档治理)
 generated: 2026-06-22
-auto_updated: 2026-12-22
+auto_updated: 2026-12-23
 last_manual_edit: 2026-09-12
 ---
 

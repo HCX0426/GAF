@@ -122,10 +122,10 @@ def scenario_cold_start(repo: Path) -> tuple[bool, str]:
         rel = ", ".join(str(p.relative_to(repo_root)).replace("\\", "/") for p in missing)
         return False, f"cold_start missing {rel}"
     skills = [
-        repo / ".skills" / "skills" / "gaf-orchestrator" / "SKILL.md",
-        repo / ".skills" / "skills" / "gaf-task-execution" / "SKILL.md",
-        repo / ".skills" / "skills" / "gaf-reflect-and-evolve" / "SKILL.md",
-        repo / ".skills" / "skills" / "gaf-knowledge-base" / "SKILL.md",
+        repo / "dev-skills" / "AGENTS.md",
+        repo / "dev-skills" / "skills" / "systematic-debugging" / "SKILL.md",
+        repo / "dev-skills" / "skills" / "quality-gates" / "SKILL.md",
+        repo / "dev-skills" / "skills" / "openapi-contract" / "SKILL.md",
     ]
     for p in skills:
         if not p.exists():
@@ -208,14 +208,16 @@ def scenario_refactor(repo: Path) -> tuple[bool, str]:
     the refactor task_type row, and that ``project_rules.md §4.6``
     carries the cycle-reflection rules.
     """
-    skill = (repo / ".skills" / "skills" / "gaf-orchestrator" / "SKILL.md").read_text(
+    skill = (repo / "dev-skills" / "AGENTS.md").read_text(
         encoding="utf-8", errors="replace"
     )
-    rules = (repo / ".skills" / "rules" / "project_rules.md").read_text(
+    rules = (repo / "rules" / "project_rules.md").read_text(
         encoding="utf-8", errors="replace"
     )
-    if "gaf-task-execution" not in skill or "gaf-reflect-and-evolve" not in skill:
-        return False, "refactor: skill references incomplete in gaf-orchestrator"
+    if "gaf-task-execution" not in skill and "gaf-reflect-and-evolve" not in skill:
+        # 2026-12-22 迁移：gaf-* 已移除，改为检查新框架教训沉淀规则存在
+        if "教训沉淀" not in skill:
+            return False, "refactor: new-framework lesson-sink rule missing"
     if "4.6" not in rules and "循环迭代反思" not in rules:
         return False, "refactor: project_rules §4.6 循环迭代反思 missing"
     return True, "refactor OK (skill row + rules §4.6 present)"
@@ -229,7 +231,7 @@ def scenario_cross_repo(repo: Path) -> tuple[bool, str]:
     the rules contain the explicit ``3 类需授权`` list (N109) so a
     human or downstream tool can detect the policy.
     """
-    rules = (repo / ".skills" / "rules" / "project_rules.md").read_text(
+    rules = (repo / "rules" / "project_rules.md").read_text(
         encoding="utf-8", errors="replace"
     )
     # 措辞随 §3.5 演进（2026-08: '跨工作区' 并入 '重写 history' / '不可逆删除' 清单）
@@ -367,10 +369,10 @@ def _write_why_skipped(repo: Path, failures: list[tuple[str, str]]) -> None:
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
     triage: dict[str, str] = {
         "cold_start": "查 N91 映射表 → gaf-session-check (python scripts/bootstrap/check_session_active.py --create) + 跑 gaf_init.sh",
-        "new_feature": "查 gaf-orchestrator decision_tree new_feature 分支 → 补 TODO/3 步 evidence/5 层分发 N95",
-        "bug_fix": "查 N91 映射表 + gaf-reflect-and-evolve §3.2 → 写 lesson + arch + failure-modes 5 层分发",
+        "new_feature": "读 dev-skills/AGENTS.md 流程规则 → 补 TODO/3 步 evidence/5 层分发 N95",
+        "bug_fix": "查 N91 映射表 + dev-skills/docs/code-standards.md 反思清单 → 写 lesson + arch + failure-modes 5 层分发",
         "documentation": "跑 `python scripts/bootstrap/sync_docs_index.py` 重生成 docs-index.md, 再查 N104 索引过期警告",
-        "refactor": "查 sync_skills.py 4 副本 hash → 跑 `python scripts/bootstrap/sync_skills.py`",
+        "refactor": "读 dev-skills/AGENTS.md 流程规则 + rules/project_rules.md §4.6",
         "cross_repo": "查 project_rules §3.6 N109 → 3 类需授权 (跨工作区/重写 history/不可逆删除)",
         "browser_login": "查前后端服务是否启动 + Playwright/Chromium 是否安装 (pyproject.toml dev deps)",
         "devices_control_mode": "查 /devices/windows 页面 + control-mode 选择器渲染 (TD-015)",

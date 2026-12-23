@@ -174,9 +174,9 @@ sync-state.json
 # Agent session working documents (auto-generated per session, not project artifacts)
 .trae/documents/
 
-# === IDE skill/rules junctions (v9.4 multi-IDE) ===
-# 权威源: .skills/ (skills|rules 三兄弟), 已进 git
-# .trae/skills|rules 和 .opencode/skills|rules 均为 junction -> .skills/, 不重复入库
+# === IDE skill/rules junctions ===
+# 2026-12-22 迁移: 权威源 .skills/ 已移除 (新框架 dev-skills/ + 项目侧 rules/)。
+# 忽略规则保留, 防止 IDE 重建 junction。
 .trae/skills/
 .trae/rules/
 .opencode/

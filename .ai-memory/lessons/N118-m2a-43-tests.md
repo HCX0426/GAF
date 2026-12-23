@@ -13,7 +13,6 @@ diff_keywords: ["extract", "lessons", "extract_lessons", "m2a-tests"]
 related_files:
 - scripts/lessons/extract_lessons.py
 - scripts/tests/test_extract_lessons.py
-- scripts/tests/test_decision_tree_sync.py
 - scripts/tests/test_evidence_content.py
 - scripts/tests/test_session_active.py
 - scripts/tests/test_gaf_commit_wrapper.py

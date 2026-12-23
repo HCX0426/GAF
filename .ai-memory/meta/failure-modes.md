@@ -8,7 +8,7 @@ solution: 看 hook 输出找 ❌ 行 → 跑对应修复命令 → 重试
 related_files:
   - .ai-memory/meta/yn-matrices/
   - .ai-memory/lessons/
-  - .skills/skills/gaf-reflect-and-evolve/SKILL.md
+  - dev-skills/LESSONS.md
 created_by: AI
 generated: 2026-06-14
 auto_updated: 2026-07-18

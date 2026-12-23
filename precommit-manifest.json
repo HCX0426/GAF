@@ -1,0 +1,7 @@
+{
+  "_note": "pre-commit 门禁清单（口径单处定义，由 dev-skills/scripts/precommit-gate.py 消费）。A 组（ruff check / ruff format --check / mypy）暂未启用：2026-12-22 实测 ruff format --check 会拦下 393 个文件、ruff check 全量 1031 errors、mypy 全量 backend 崩溃（INTERNAL ERROR），此时启用等于每次 commit 都失败，反而诱导 --no-verify。代码规整后把 \"ruff\"/\"mypy\" 两个键按 dev-skills 脚本 docstring 补上即可生效，脚本无需改动。B 组不配 build：GAF 前端产物目录已被 .gitignore 忽略，无「产物提交进仓」的重建需求。",
+  "lint": {
+    "src": ["backend", "worker", "scripts"],
+    "cache_dir": ".cache/mypy"
+  }
+}

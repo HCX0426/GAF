@@ -28,7 +28,7 @@ def check(repo_root: Path, thresholds: dict) -> list[Issue]:
     issues: list[Issue] = []
     allow_marker = thresholds.get("allow_dynamic_marker", "动态计数")
     patterns = thresholds.get("patterns", [])
-    scan_dirs = [repo_root / "docs", repo_root / ".ai-memory", repo_root / ".skills"]
+    scan_dirs = [repo_root / "docs", repo_root / ".ai-memory", repo_root / "rules", repo_root / "skills"]
     # Skip historical record dirs (their hardcoded counts were correct at write
     # time but drift as the codebase evolves — false positives). Mirror d1/d2/d5/d6.
     skip_dir_prefixes = (

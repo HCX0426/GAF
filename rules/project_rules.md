@@ -4,7 +4,7 @@
 > **注入预算**: 本文件 ≤ 14KB + env-hardrules.md ≤ 4KB，超限由 governance hook 阻塞。
 
 ## AI 元规则文件导航
-**5 层**: rules=宪法+指针 / handbook=L2 / failure-modes=N## 索引 / yn-matrices=Y/N / lessons=历史；决策树权威源=`gaf-orchestrator/SKILL.md`（加载顺序见 handbook Part 1）。
+**5 层**: rules=宪法+指针 / handbook=L2 / failure-modes=N## 索引 / yn-matrices=Y/N / lessons=历史；流程与决策树权威源已迁至 `dev-skills/AGENTS.md`（新框架 L0，2026-12-22 迁移）。
 ## 0. 执行宪法
 
 | 任务规模 | 三份核心文档 | 教训文档 | 通用规范 | 七维度评估 | 反思分级 | 测试分级 | 加载分级 | 用时测量 |
@@ -25,7 +25,7 @@
 - 技术债务不堆积：发现违背约束的既有代码当次任务内迁移/修复；教训入口 `.ai-memory/lessons/`
 
 **通用规范** (写码前必读对应): 前端 `docs/standards/frontend-conventions.md` / 后端 `backend-conventions.md` / API `api-contract.md` / 测试 `testing-conventions.md`。
-**开发工作流（强制）**: 任何代码/功能/Bug 修复/测试任务开始前，必须先调用 `Skill(name="gaf-orchestrator")` 加载决策树。不可跳过。
+**开发工作流（强制）**: 任何代码/功能/Bug 修复/测试任务开始前，必须先读 `dev-skills/AGENTS.md`（新框架 L0 入口）并遵守其流程规则。不可跳过。
 
 ## 0.5 计划制定流程（大修改强制，中小修改豁免）
 
@@ -61,12 +61,12 @@
 
 | 层级 | 路径 |
 |:----:|------|
-| AI 元规则 | `.skills/rules/` |
-| AI skills | `.skills/skills/`（只允许 SKILL.md，❌ spec/plan/design） |
+| AI 元规则 | `rules/`（本项目规则，迁移后 2026-12-22） |
+| AI skills | `dev-skills/skills/`（通用集，新框架；本项目领域技能留项目侧） |
 | AI 工作产物 | `docs/specs/active/`、`docs/architecture/` |
 | AI 记忆 | `.ai-memory/`；项目级跨 app → `docs/`；后端子 app 约定 → `backend/<app>/README.md` |
 
-创建新文档前自问归属（Skill 定义 → `.skills/skills/`；执行产物 → `docs/specs/active/`）。Spec 完成即归档 `docs/specs/archived/YYYY-MM/` + 更新状态 + Skill 引用。
+创建新文档前自问归属（通用机制 → `dev-skills/`；项目领域 → `rules/` 或项目文档；执行产物 → `docs/specs/active/`）。Spec 完成即归档 `docs/specs/archived/YYYY-MM/` + 更新状态。
 
 ## 3. Git 操作规范（强制）
 
@@ -122,7 +122,7 @@
 - 修改完成后必跑同步更新检查（引用路径/计数/状态标记/TD 状态迁移）
 - 同步三层次: 立即同步（引用/计数/状态/TD 迁移出 active.md）→ 同 spec 内（跨文件引用/索引）→ 跨 spec 待办（登记 active-tech-debt）
 - TD 修复 commit 时必把段落从 active.md 剪切到 fixed.md/wontfix.md；禁止原地标 ✅ 不迁出
-- 工具: `sync_ai_memory.py` / `sync_skills.py --check` / `check_yn_matrices_index.py` / `check_path_consistency.py`
+- 工具: `sync_ai_memory.py` / `check_yn_matrices_index.py` / `check_path_consistency.py`（`sync_skills.py` 已随 `.skills/` 迁移移除，2026-12-22）
 
 ### 4.6 反思分级（强制）
 - 反思分级见 §0 执行宪法规模表（小豁免 / 中 5 项反思 / 大 全套 + L1 分发）；行数口径: 小 <50 / 中 50-500 / 大 >500 行；"无 A 类"必填"已检查 X 项反模式均不适用"
@@ -155,7 +155,7 @@
 
 ## 5. 工具使用规范
 - HTTP 用 `Invoke-WebRequest`；单行命令用 `;` 连接；多行 Python 写临时 .py 执行
-- 教训加载/收集: `gaf-lesson-router load: <scope>` / `collect`
+- 教训加载/收集: 由 `dev-skills/AGENTS.md` §5 教训沉淀规则接管（magpie 范式，2026-12-22 迁移；旧 `gaf-lesson-router` 已并入）
 - 命令/脚本/性能测量完整细节见 handbook Part 2（命令使用 N111/N153/N160 + 脚本性能测量 N171 段）
 
 ## 6. 教训分发机制（指针）

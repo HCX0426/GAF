@@ -9,7 +9,7 @@ priority: high
 symptom: [workflow-commit, commit-spec, hook-failure, skill-sync, trash-cleanup]
 solution: commit/hook/skill 治理 Y/N 矩阵 (N95/N96/N114/N117/N122/N124/N125/N126/N140/N150/N165/N169/N170) + evidence_source 表; 详见 §1 各家族
 related_files:
-  - .skills/rules/project_rules.md
+  - rules/project_rules.md
   - .pre-commit-config.yaml
   - scripts/hooks/gaf_governance_batch.py
 ---
@@ -27,12 +27,12 @@ related_files:
 | N95 (分级分发) | `project_rules.md §6.2` L0/L1-小/中/大 子分级表 + lesson 文件 frontmatter `priority` 字段 | grep `priority:.*high\|priority:.*medium` .ai-memory/lessons/*.md |
 | N96 (L1/L2/L3 加载) | `scripts/gaf_init.sh` (L1) + `sync_ai_memory.py` (L3) + Read 计数 in session | `bash scripts/gaf_init.sh` exit 0 + sync_ai_memory.py --query 返回条数 |
 | N114 (pre-commit staged-only) | `.pre-commit-config.yaml` 4 hook `pass_filenames: true` + `types: [file]` | `grep "pass_filenames\|types:" .pre-commit-config.yaml` |
-| N117 (决策树 changelog) | `scripts/bootstrap/sync_skills.py --changelog` + `decision-tree-changelog.md` 6 列表 | `pytest scripts/tests/test_sync_changelog.py` (6 tests) |
+| N117 (决策树 changelog) | **已移除 (2026-12-22)**: sync_skills/决策树 changelog 机制随 .skills/ 迁移删除, 本节仅存档 | N/A |
 | N122 (scripts/ 维护) | `scripts/frontmatter.py` 复用 + `sync_docs_index.py` 重建 + e2e documentation 场景 | `pytest scripts/tests/test_e2e_run_all.py -k documentation` |
 | N124/N125/N126 (工作流治理 + .trash + 诚实标记) | `.trash/README.md` manifest + grep "(N126 验证)" + `pending-roadmap.md §二.20` | `ls .trash/` + `grep "(N126 验证)" docs/` |
 | N140 (文件命名禁版本号) | `Get-ChildItem -Recurse` 扫描 + git log 同一文件多次 commit | `Get-ChildItem -Recurse | Where BaseName -match 'v\d+'` 应空 |
 | N150 (hook 失败根因修复) | `gaf_governance_batch.py` 13 check pass + TD-NNN 登记 + `--no-verify` 检查 | `git log --grep "no-verify"` 应空 + `pre-commit run --all-files` PASS |
-| N165/N169/N170 (合并) | `project_rules.md §3.4` N170 硬约束 + `§4.8` N169 硬约束 + L2 handbook Part 2 | grep `N170\|N169` .skills/rules/project_rules.md |
+| N165/N169/N170 (合并) | `project_rules.md §3.4` N170 硬约束 + `§4.8` N169 硬约束 + L2 handbook Part 2 | grep `N170\|N169` rules/project_rules.md |
 
 ## §1 workflow — commit/hook/skill 治理
 
@@ -102,6 +102,8 @@ related_files:
 
 ### ⑰ N117 M1.H 决策树 changelog + 季度 review Y/N 矩阵
 
+> **⚠️ 已退役 (2026-12-22)**: sync_skills.py / decision-tree-changelog.md / gaf-orchestrator 决策树随 .skills/ 迁移全部删除, 本节矩阵仅作历史存档, AI 不再执行其中任何步骤。
+
 > **触发条件** (任意一条即触发):
 > - 改 `gaf-orchestrator/SKILL.md` 中 `## Decision Tree` ↔ `## End Decision Tree` 块
 > - 4 决策树副本任一 hash 漂移 (sync_skills.py --check 报错)
@@ -127,7 +129,7 @@ related_files:
 - ❌ **NEVER 改决策树而不跑 --changelog** (N95 家族反模式, 改了不知道)
 - ❌ **NEVER 手动编辑 decision-tree-changelog.md** (除非人工修正错误, 否则由 script 维护)
 - ❌ **NEVER 跳过季度 review** (即使决策树没改, 也要跑一次, hash 不变 = no-op)
-- ❌ **NEVER 在 .skills/skills/ 根平级建 _shared/** (违反子目录约定)
+- ❌ **NEVER 在 skills/ 根平级建 _shared/** (违反子目录约定)
 
 **AI 终止条件 (M1.H 反模式)**:
 - 改决策树块 5+ 分钟还没跑 `--changelog` → 停下, 跑后再继续
@@ -180,7 +182,7 @@ related_files:
 **Y/N 检查表**:
 | # | 检查项 | Y/N | 验证 |
 |:-:|--------|:---:|------|
-| 1 | 删除 skill 前 grep 全仓库引用, 同步更新所有 marker/路径 | | `grep -r "<skill_name>" scripts/ .skills/` 无残留 |
+| 1 | 删除 skill 前 grep 全仓库引用, 同步更新所有 marker/路径 | | `grep -r "<skill_name>" scripts/ skills/ dev-skills/` 无残留 |
 | 2 | 决策树块同步用 `\n## Decision Tree\n` 行首匹配, 不用 find() | | 检查同步脚本正则 |
 | 3 | 临时脚本放 `GAF/.trash/`, 不散落仓库根目录 | | `git status` 无 `_*.py` 未跟踪 |
 | 4 | `.trash/README.md` manifest 表登记每个临时文件 | | 检查 manifest 表 |

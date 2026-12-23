@@ -7,7 +7,7 @@ N201 (2026-08-16) 增强: 复盘触发闭环 (TEST workflow_rules §3 借鉴) �
 rate 排除 unknowable (N/A 语义), 累计有效记录 ≥ 3 且最近 3 条中 ≥ 2 条
 < 50% 时输出 🔴 复盘警告并写触发标记, 供 AI 暂停问用户执行复盘模板.
 TD-364/s29 (2026-08-17) 增强: 覆盖率盲区补测 — commit message 无声称 N##
-但 diff 触及规则文件 (.skills/rules/ .ai-memory/ scripts/hooks/ 等) 时,
+但 diff 触及规则文件 (rules/ .ai-memory/ scripts/hooks/ 等) 时,
 追记 NO-CLAIM 行 (verdict=NO-CLAIM, rate=N/A), 使"改规则未声称"的沉默违反
 可观测. NO-CLAIM 不参与复盘触发判定 (rate=None 语义沿用 N201).
 
@@ -62,8 +62,8 @@ OPS_RECORD = REPO_ROOT / ".ai-memory" / "ops" / "claimed-activation.md"
 # 规则影响文件前缀 (TD-364/s29 2026-08-17): commit 触及这些路径但 message
 # 未声称 N## → 追记 NO-CLAIM 行, 补 M2 覆盖率盲区 ("沉默违反"可观测).
 RULE_DIRS = (
-    ".skills/rules/",
-    ".skills/skills/",
+    "rules/",
+    "skills/",
     ".ai-memory/",
     "scripts/hooks/",
     "scripts/lessons/",

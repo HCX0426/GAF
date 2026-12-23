@@ -12,7 +12,7 @@ import sys
 
 EXCLUDE_DIRS = {
     '.git', 'node_modules', '__pycache__', '.venv', 'venv', 'dist', 'build',
-    '.trae', '.opencode', '.skills', '.cache', 'staticfiles', '.pytest_cache', '.ruff_cache',
+    '.trae', '.opencode', '.cache', 'staticfiles', '.pytest_cache', '.ruff_cache',
     'migrations', '.trash', '.ai-memory', '__tests__', '__pycache__',
 }
 # Files that are intentionally empty (scaffold/placeholder convention)

@@ -4,7 +4,7 @@ Covers 6 cases verifying gaf_init.sh's structural properties:
 1. test_script_exists_and_executable — gaf_init.sh exists, is a file, has bash shebang
 2. test_set_e_and_utf8                — script uses `set -e` and forces UTF-8 (N92 fix)
 3. test_conda_validation_step         — script checks for conda gaf env
-4. test_sync_steps                    — script invokes sync_ai_memory + sync_skills
+4. test_sync_steps                    — script invokes sync_ai_memory + sync_docs_index (--check)
 5. test_session_active_step           — script invokes check_session_active --create
 6. test_l1_hardload_and_entry_hint    — script checks failure-modes N## count (L1) + AI entry hint
 
@@ -109,19 +109,14 @@ class TestGafInitShell(unittest.TestCase):
     # ---- 4. sync steps -------------------------------------------------
 
     def test_sync_steps(self) -> None:
-        """Script invokes both sync_ai_memory.py and sync_skills.py."""
+        """Script invokes sync_ai_memory.py and sync_docs_index.py (--check)."""
         self.assertIn(
             "sync_ai_memory.py", self.content,
             "gaf_init.sh must call sync_ai_memory.py",
         )
         self.assertIn(
-            "sync_skills.py", self.content,
-            "gaf_init.sh must call sync_skills.py",
-        )
-        # N93 fix: auto-run sync_skills --check (no manual step)
-        self.assertIn(
-            "sync_skills", self.content,
-            "gaf_init.sh must call sync_skills",
+            "sync_docs_index.py", self.content,
+            "gaf_init.sh must call sync_docs_index.py",
         )
         # Verify the script calls --check at least once
         self.assertIn(
@@ -161,15 +156,15 @@ class TestGafInitShell(unittest.TestCase):
             "5", self.content,
             "gaf_init.sh must enforce the ≥5 N## entries threshold",
         )
-        # AI entry hint: should mention gaf-orchestrator
+        # AI entry hint: should point at dev-skills/AGENTS.md (新框架 L0)
         self.assertIn(
-            "gaf-orchestrator", self.content,
-            "gaf_init.sh must reference gaf-orchestrator (AI entry point)",
+            "dev-skills/AGENTS.md", self.content,
+            "gaf_init.sh must reference dev-skills/AGENTS.md (AI entry point)",
         )
-        # v8.3.1: hint about decision tree sync
+        # 2026-12-22 迁移: dev-skills 未挂载时给出 submodule 挂载提示
         self.assertIn(
-            "sync_skills", self.content,
-            "gaf_init.sh should mention sync_skills / 4 副本同步",
+            "git submodule update --init dev-skills", self.content,
+            "gaf_init.sh should hint at mounting the dev-skills submodule",
         )
 
 

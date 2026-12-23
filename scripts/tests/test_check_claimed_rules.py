@@ -213,7 +213,7 @@ def test_main_with_claims_records(tmp_path, monkeypatch):
 
 def test_rule_files_filters_rule_dirs():
     paths = [
-        ".skills/rules/env-hardrules.md",
+        "rules/env-hardrules.md",
         ".ai-memory/meta/failure-modes.md",
         "scripts/hooks/check_claimed_rules.py",
         "scripts/lessons/promote_lessons.py",
@@ -223,7 +223,7 @@ def test_rule_files_filters_rule_dirs():
         "frontend/src/app.ts",
     ]
     assert c._rule_files(paths) == [
-        ".skills/rules/env-hardrules.md",
+        "rules/env-hardrules.md",
         ".ai-memory/meta/failure-modes.md",
         "scripts/hooks/check_claimed_rules.py",
         "scripts/lessons/promote_lessons.py",

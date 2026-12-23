@@ -53,15 +53,15 @@ class TestPathPatterns(unittest.TestCase):
         self.assertIn("N117", n_ids)
 
     def test_rules_md_matches_n166_n167(self):
-        """.skills/rules/*.md triggers N166 + N167."""
-        selected = select_checks([".skills/rules/project_rules.md"], "")
+        """rules/*.md triggers N166 + N167."""
+        selected = select_checks(["rules/project_rules.md"], "")
         n_ids = {n for n, _ in selected}
         self.assertIn("N166", n_ids)
         self.assertIn("N167", n_ids)
 
     def test_skill_md_matches_n117_n124_n166_n167(self):
         """SKILL.md triggers N117 + N124 + N166 + N167."""
-        selected = select_checks([".skills/skills/gaf-orchestrator/SKILL.md"], "")
+        selected = select_checks(["skills/pipeline-task-diagnosis/SKILL.md"], "")
         n_ids = {n for n, _ in selected}
         for expected in ("N117", "N124", "N166", "N167"):
             self.assertIn(expected, n_ids)
@@ -133,12 +133,11 @@ class TestSelectChecksTrimming(unittest.TestCase):
             "backend/tasks/models.py",                  # N112, N128
             "backend/tasks/serializers.py",              # N112, N128 (dup)
             "scripts/bootstrap/sync_ai_memory.py",                 # N116, N117
-            "scripts/bootstrap/sync_skills.py",          # N117 (dup)
             "scripts/lessons/promote_lessons.py",        # N95
             "frontend/src/types/models.ts",              # N112 (dup)
             "docs/specs/active/test.md",                 # N160
-            ".skills/rules/project_rules.md",              # N166, N167
-            ".skills/skills/gaf-orchestrator/SKILL.md",    # N117, N124, N166, N167 (dup)
+            "rules/project_rules.md",                     # N166, N167
+            "skills/pipeline-task-diagnosis/SKILL.md",     # N117, N124, N166, N167 (dup)
             "docs/standards/api-contract.md",            # N167 (dup)
             ".ai-memory/meta/failure-modes.md",          # N95 (dup), N132
         ]

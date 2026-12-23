@@ -68,7 +68,7 @@ def _make_temp_repo(files: dict | None = None) -> Path:
 
     `files` is a mapping of relative paths -> file content. All paths
     are placed under .ai-memory/ by default unless they already start
-    with .ai-memory/ or .skills/.
+    with .ai-memory/.
     """
     tmp = Path(tempfile.mkdtemp(prefix="gaf_test_cache_"))
     ai_memory = tmp / ".ai-memory"
@@ -84,14 +84,14 @@ def _make_temp_repo(files: dict | None = None) -> Path:
     (ai_memory / "meta" / "archived-lessons.md").write_text(
         "# Archived\n", encoding="utf-8"
     )
-    # project_rules.md dep — create .skills/rules/
-    (tmp / ".skills" / "rules").mkdir(parents=True, exist_ok=True)
-    (tmp / ".skills" / "rules" / "project_rules.md").write_text(
+    # project_rules.md dep — create rules/ (2026-12-22 迁移后位于仓库根)
+    (tmp / "rules").mkdir(parents=True, exist_ok=True)
+    (tmp / "rules" / "project_rules.md").write_text(
         "# Project rules\n", encoding="utf-8"
     )
     # Add caller-specified files
     for rel, content in (files or {}).items():
-        if rel.startswith(".ai-memory/") or rel.startswith(".skills/"):
+        if rel.startswith(".ai-memory/"):
             p = tmp / rel
         else:
             p = tmp / ".ai-memory" / rel
@@ -269,14 +269,14 @@ class EndToEndCacheHitTests(unittest.TestCase):
 
 class ManifestIncludesExternalDepsTests(unittest.TestCase):
     def test_manifest_includes_project_rules(self):
-        """_build_mtime_manifest 包含 .skills/rules/project_rules.md."""
+        """_build_mtime_manifest 包含 rules/project_rules.md."""
         tmp = _make_temp_repo({"lessons/test.md": SAMPLE_LESSON})
         try:
             manifest = sync_ai_memory._build_mtime_manifest(tmp)
             # Should include .ai-memory/lessons/test.md
             self.assertIn(".ai-memory/lessons/test.md", manifest)
-            # Should include .skills/rules/project_rules.md (counter-sync dep)
-            self.assertIn(".skills/rules/project_rules.md", manifest)
+            # Should include rules/project_rules.md (counter-sync dep)
+            self.assertIn("rules/project_rules.md", manifest)
             # Should include counter-sync dep files
             self.assertIn(".ai-memory/lessons/README.md", manifest)
             self.assertIn(".ai-memory/meta/yn-matrices.md", manifest)
@@ -337,7 +337,9 @@ class DocsCacheMissFirstRunTests(unittest.TestCase):
             # No cache file exists
             self.assertFalse(sync_docs_index._docs_cache_path(tmp).exists())
             # First run: full scan, should write cache
-            rc = sync_docs_index.main(["--root", str(tmp), "--check"])
+            rc = sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--stale-days", "36500"]
+            )
             self.assertEqual(rc, 0)
             # Cache should now exist
             self.assertTrue(sync_docs_index._docs_cache_path(tmp).exists())
@@ -352,9 +354,13 @@ class DocsCacheHitSecondRunTests(unittest.TestCase):
         tmp = _make_temp_docs_repo({"test.md": SAMPLE_DOC})
         try:
             # First run: full scan, write cache
-            sync_docs_index.main(["--root", str(tmp), "--check"])
+            sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--stale-days", "36500"]
+            )
             # Second run: should hit cache (same date, no file changes)
-            rc = sync_docs_index.main(["--root", str(tmp), "--check"])
+            rc = sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--stale-days", "36500"]
+            )
             self.assertEqual(rc, 0)
         finally:
             import shutil
@@ -366,7 +372,9 @@ class DocsCacheInvalidateOnModifyTests(unittest.TestCase):
         """修改 docs/*.md → cache 失效 → 全量扫描 → 更新 cache."""
         tmp = _make_temp_docs_repo({"test.md": SAMPLE_DOC})
         try:
-            sync_docs_index.main(["--root", str(tmp), "--check"])
+            sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--stale-days", "36500"]
+            )
             # Modify a doc file
             (tmp / "docs" / "test.md").write_text(
                 SAMPLE_DOC + "\n# modified\n", encoding="utf-8"
@@ -387,7 +395,9 @@ class DocsCacheInvalidateOnDateChangeTests(unittest.TestCase):
         """日期变化 → cache 失效 (stale 检查依赖 today)."""
         tmp = _make_temp_docs_repo({"test.md": SAMPLE_DOC})
         try:
-            sync_docs_index.main(["--root", str(tmp), "--check"])
+            sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--stale-days", "36500"]
+            )
             # Simulate next-day run by checking with a different date
             tomorrow = (_dt.date.today() + _dt.timedelta(days=1)).isoformat()
             hit, _, _ = sync_docs_index._check_docs_cache_valid(
@@ -409,7 +419,9 @@ class DocsCacheCorruptFallbackTests(unittest.TestCase):
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             cache_path.write_text("{invalid json", encoding="utf-8")
             # Should fall back to cache miss, run full scan
-            rc = sync_docs_index.main(["--root", str(tmp), "--check"])
+            rc = sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--stale-days", "36500"]
+            )
             self.assertEqual(rc, 0)
         finally:
             import shutil
@@ -422,7 +434,9 @@ class DocsCacheStrictModeSkippedTests(unittest.TestCase):
         tmp = _make_temp_docs_repo({"test.md": SAMPLE_DOC})
         try:
             # First run with --strict (no cache write for strict mode)
-            rc1 = sync_docs_index.main(["--root", str(tmp), "--check", "--strict"])
+            rc1 = sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--strict", "--stale-days", "36500"]
+            )
             self.assertEqual(rc1, 0)
             # Cache should NOT exist (strict mode doesn't write cache)
             self.assertFalse(sync_docs_index._docs_cache_path(tmp).exists())
@@ -439,7 +453,9 @@ class DocsCacheDeleteFileInvalidatesTests(unittest.TestCase):
             "test2.md": SAMPLE_DOC_2,
         })
         try:
-            sync_docs_index.main(["--root", str(tmp), "--check"])
+            sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--stale-days", "36500"]
+            )
             # Delete a file
             (tmp / "docs" / "test2.md").unlink()
             # Cache should be invalid
@@ -484,7 +500,9 @@ class DocsCacheExcludesPerformanceBaselineTests(unittest.TestCase):
         })
         try:
             # First run: build cache
-            sync_docs_index.main(["--root", str(tmp), "--check"])
+            sync_docs_index.main(
+                ["--root", str(tmp), "--check", "--stale-days", "36500"]
+            )
             today_str = _dt.date.today().isoformat()
             hit_before, _, _ = sync_docs_index._check_docs_cache_valid(
                 tmp, tmp / "docs", today_str
