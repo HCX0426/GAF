@@ -93,11 +93,11 @@ def _sync_yn_matrices_auto_updated(root: Path, *, dry_run: bool = False) -> bool
 
 
 def _sync_archived_count_in_rules(root: Path, *, dry_run: bool = False) -> bool:
-    """TD-171 — sync project_rules.md §6.4 "约 N 条" archived count.
+    """TD-171 — sync project_rules.md archived-lessons count (旧 §6.4，已迁 dev-skills).
 
     Counts N## entries in `.ai-memory/meta/archived-lessons.md` table rows
     (lines matching `^| N` pattern — covers both dormant + archived tables)
-    and updates project_rules.md §6.4 "约 N 条" annotation. Returns True
+    and updates the "约 N 条" annotation. Returns True
     if file was modified.
     """
     archived_path = root / ".ai-memory" / "meta" / "archived-lessons.md"
@@ -108,7 +108,7 @@ def _sync_archived_count_in_rules(root: Path, *, dry_run: bool = False) -> bool:
     # Count N## table rows (each `| N...` row is one archived/dormant entry)
     count = len(re.findall(r"^\|\s+N[\dA-Za-z\-]+\s+\|", archived_text, re.MULTILINE))
     rules_text = rules_path.read_text(encoding="utf-8")
-    # Match "约 N 条" pattern in §6.4 archived-lessons.md annotation
+    # Match "约 N 条" pattern in the archived-lessons.md annotation
     new_text = re.sub(
         r"(archived-lessons\.md` \(已闭环 OR 罕见触发, 约 )\d+( 条\))",
         rf"\g<1>{count}\g<2>",

@@ -11,7 +11,7 @@ The hook is a no-op (exit 0) when:
 
 Otherwise the commit is blocked with a remediation hint.
 
-spec-context 承载体内容要求 (project_rules.md §6.x):
+spec-context 承载体内容要求 (project_rules.md §6 spec-context 承载体条):
 - 用户决策原文 (对话片段)
 - N151 5 步法评估过程
 - N167 七维度评分细节
@@ -334,7 +334,7 @@ def main(argv=None) -> int:
     )
     print(f"❌ spec-context 承载体缺失 (spec: {spec_name})", file=sys.stderr)
     print("", file=sys.stderr)
-    print("💡 B2 大修改 commit 需先写 spec-context 承载体 (project_rules.md §6.x):", file=sys.stderr)
+    print("💡 B2 大修改 commit 需先写 spec-context 承载体 (project_rules.md §6 spec-context 承载体条):", file=sys.stderr)
     print(f"   1. 创建 docs/archive/spec-context/{spec_name}-context.md", file=sys.stderr)
     print("   2. 内容必含:", file=sys.stderr)
     print("      - 用户决策原文 (对话片段)", file=sys.stderr)

@@ -85,7 +85,7 @@ def test_d7_active_n_missing_from_yn_matrices(tmp_path):
 
 
 def test_d7_a_minus_c_whitelist_skips_l1_small_medium(tmp_path):
-    """Spec-53: L1-小/中 N## don't require yn-matrices (project_rules §6.2).
+    """Spec-53: L1-小/中 N## don't require yn-matrices (project_rules §4.12 N## 出清机制).
 
     a_minus_c_whitelist removes N## from the A-C drift check. L1-小/中 lessons
     only update rules + handbook (2-3 layers), not yn-matrices. Without the

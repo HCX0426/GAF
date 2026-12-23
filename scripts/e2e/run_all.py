@@ -205,7 +205,8 @@ def scenario_refactor(repo: Path) -> tuple[bool, str]:
 
     Verifies that the decision-tree SKILL.md contains both
     ``gaf-task-execution`` and ``gaf-reflect-and-evolve`` references in
-    the refactor task_type row, and that ``project_rules.md §4.6``
+    the refactor task_type row, and that ``project_rules.md §4.6`` (a pointer
+    to ``dev-skills/docs/code-standards.md`` task-reflection tiers)
     carries the cycle-reflection rules.
     """
     skill = (repo / "dev-skills" / "AGENTS.md").read_text(
@@ -220,7 +221,7 @@ def scenario_refactor(repo: Path) -> tuple[bool, str]:
             return False, "refactor: new-framework lesson-sink rule missing"
     if "4.6" not in rules and "循环迭代反思" not in rules:
         return False, "refactor: project_rules §4.6 循环迭代反思 missing"
-    return True, "refactor OK (skill row + rules §4.6 present)"
+    return True, "refactor OK (skill row + rules §4.6 pointer present)"
 
 
 @register("cross_repo")
@@ -372,8 +373,8 @@ def _write_why_skipped(repo: Path, failures: list[tuple[str, str]]) -> None:
         "new_feature": "读 dev-skills/AGENTS.md 流程规则 → 补 TODO/3 步 evidence/5 层分发 N95",
         "bug_fix": "查 N91 映射表 + dev-skills/docs/code-standards.md 反思清单 → 写 lesson + arch + failure-modes 5 层分发",
         "documentation": "跑 `python scripts/bootstrap/sync_docs_index.py` 重生成 docs-index.md, 再查 N104 索引过期警告",
-        "refactor": "读 dev-skills/AGENTS.md 流程规则 + rules/project_rules.md §4.6",
-        "cross_repo": "查 project_rules §3.6 N109 → 3 类需授权 (跨工作区/重写 history/不可逆删除)",
+        "refactor": "读 dev-skills/AGENTS.md 流程规则 + rules/project_rules.md §4.6 (指针 → dev-skills/docs/code-standards.md 反思分级)",
+        "cross_repo": "查 project_rules §3.5 → 3 类需授权 (跨工作区/重写 history/不可逆删除)",
         "browser_login": "查前后端服务是否启动 + Playwright/Chromium 是否安装 (pyproject.toml dev deps)",
         "devices_control_mode": "查 /devices/windows 页面 + control-mode 选择器渲染 (TD-015)",
         "ai_qa_chat": "查 LLMConfig 是否配置 + SiliconFlow API key + /qa/ask/ 端点 (commit 6a32763 回归)",

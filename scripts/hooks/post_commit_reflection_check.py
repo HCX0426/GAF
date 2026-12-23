@@ -3,14 +3,16 @@
 Runs as a `post-commit` hook. For commits whose diff is 50+ lines, checks
 whether reflection evidence exists in `.ai-memory/evidence/<date>-<task>/`
 and whether that evidence contains the A/B/C classification required by
-`project_rules.md` §4.6 (循环迭代反思) and the gaf-reflect-and-evolve skill.
+`project_rules.md` §4.6 (指针 → `dev-skills/docs/code-standards.md`「任务反思分级清单」,
+循环迭代反思) and the gaf-reflect-and-evolve skill.
 
 Git limitation: post-commit hooks run AFTER the commit is created, so they
 cannot block it. This script therefore only prints WARNINGS to stderr and
 always exits 0. The warnings are meant to remind the developer to run the
 reflection checklist (N134: "每段 commit 后必跑反思清单").
 
-Diff-size threshold (50 lines) matches the "中修改" boundary in §4.6:
+Diff-size threshold (50 lines) matches the "中修改" boundary in the task
+reflection tier list (`dev-skills/docs/code-standards.md`):
   - < 50 lines  → small change, reflection optional, exit silently
   - >= 50 lines → medium/large change, reflection required → warn if missing
 
@@ -50,7 +52,7 @@ EVIDENCE_DIR = REPO_ROOT / ".ai-memory" / "evidence"
 DIFF_THRESHOLD = 50  # lines (insertions + deletions) — "中修改" boundary
 RECENT_WINDOW_SEC = 3600  # 1 hour — evidence file mtime window
 
-# A/B/C classification keywords (project_rules.md §4.6).
+# A/B/C classification keywords (project_rules.md §4.6 → dev-skills/docs/code-standards.md).
 # Evidence must reference at least one of these to be considered complete.
 CLASSIFICATION_KEYWORDS = (
     "A/B/C",
@@ -188,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
 
     diff_lines = _diff_line_count()
     if diff_lines < DIFF_THRESHOLD:
-        # Small change — reflection optional (§4.6 small-change tier).
+        # Small change — reflection optional (small-change tier, dev-skills/docs/code-standards.md).
         return 0
 
     evidence_files = _find_commit_evidence(full_hash, short_hash)
@@ -209,7 +211,7 @@ def main(argv: list[str] | None = None) -> int:
             f"   Expected evidence in: {EVIDENCE_DIR}/{_dt.date.today().isoformat()}-<task>/"
         )
         warnings.append("")
-        warnings.append("   Per project_rules.md §4.6 (N134), medium/large")
+        warnings.append("   Per project_rules.md §4.6 (N134) → dev-skills/docs/code-standards.md, medium/large")
         warnings.append("   commits require the 4-question reflection with")
         warnings.append("   A/B/C classification:")
         warnings.append("     [A] 立即修复 / [B] 后续 Phase / [C] 无法解决")
@@ -230,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
             f"   Files: {', '.join(f.name for f in evidence_files)}"
         )
         warnings.append("")
-        warnings.append("   Per project_rules.md §4.6, reflection must classify")
+        warnings.append("   Per project_rules.md §4.6 → dev-skills/docs/code-standards.md, reflection must classify")
         warnings.append("   findings as one of:")
         warnings.append("     [A] 立即修复 / [B] 后续 Phase / [C] 无法解决")
         warnings.append("")

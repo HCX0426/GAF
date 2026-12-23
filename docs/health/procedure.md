@@ -691,7 +691,7 @@ cd D:\code\GAF
 # 搜索 backend/ 和 worker/src/ 中的 win32api / win32con / ctypes.windll 直接调用
 ```
 - ✅ 所有 Win32 调用封装在 `worker/src/platforms/windows/` 或 `backend/device_bridge/platforms/windows/`
-- ❌ 业务逻辑中有直接 Win32 调用 = 违反 project_rules.md §0 核心约束
+- ❌ 业务逻辑中有直接 Win32 调用 = 违反 project_rules.md §2.0 核心约束
 
 ### L2. 平台抽象接口完整性
 - 检查 `worker/src/platforms/` 下是否有 Windows / macOS / Linux 三个目录
@@ -726,7 +726,7 @@ cd D:\code\GAF
 cd D:\code\GAF
 # 搜索 ctypes.windll / win32api / win32con 在 platforms/ 之外的引用
 ```
-- ❌ `platforms/` 之外的代码直接调用 Win32 API = 违反 project_rules.md §0 核心约束
+- ❌ `platforms/` 之外的代码直接调用 Win32 API = 违反 project_rules.md §2.0 核心约束
 - 检查范围：`backend/`、`worker/src/`（排除 `platforms/`）
 - 白名单：`backend/agent_client.py` 中通过平台抽象层间接调用是允许的
 

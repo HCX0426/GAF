@@ -5,7 +5,8 @@ Scans the GAF repository for code that uses inline path construction
 that act as a single source of truth (N106 fix / SYNC_STATE pattern).
 
 This is the enforcement companion to the N106 lesson (sync_ai_memory.py
-path drift) and project_rules.md §5.2.1 (SYNC_STATE constant usage).
+path drift) and the SYNC_STATE constant convention (module-level path
+constants instead of inline construction).
 
 Severity levels
 ---------------
@@ -16,8 +17,8 @@ Severity levels
   but the literal string matches a known canonical name (e.g.
   ``sync-state.json``). The hook will emit a non-fatal warning.
 
-The known-path catalogue mirrors ``project_rules.md §5.2.1`` plus
-the spec.md §5 file tree. Adding a new canonical file requires
+The known-path catalogue mirrors the SYNC_STATE constants in
+``scripts/bootstrap/sync_ai_memory.py``. Adding a new canonical file requires
 updating KNOWN_CANONICAL_PATHS below.
 
 Usage

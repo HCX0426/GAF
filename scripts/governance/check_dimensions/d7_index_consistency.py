@@ -177,7 +177,7 @@ def check(repo_root: Path, thresholds: dict) -> list[Issue]:
     yn_dir = repo_root / ".ai-memory/meta/yn-matrices"
     if yn_dir.exists():
         c = _n_in_yn_matrices(repo_root)
-        # Spec-53: L1-小/中 N## don't require yn-matrices (project_rules §6.2).
+        # Spec-53: L1-小/中 N## don't require yn-matrices (project_rules §4.12 N## 出清机制).
         # Whitelist them to avoid false positive a_minus_c P2.
         whitelist = set(thresholds.get("a_minus_c_whitelist", []))
         a_minus_c = a - c - whitelist

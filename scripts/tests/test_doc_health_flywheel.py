@@ -464,7 +464,7 @@ def test_patch_involves_rules_triggers_d3(tmp_path):
     """Patch that modifies rules/handbook files → D3 trigger fires.
 
     Verifies spec-42 §3.3.3: when AI patches any of RULES_FILES, the caller
-    must sync sedimentation to the corresponding sections (§3.8 边执行边沉淀).
+    must sync sedimentation to the corresponding sections (dev-skills/AGENTS.md §5.2 边执行边沉淀).
     """
     planner = PatchPlanner(tmp_path / "report.json", tmp_path / "consumed.json")
 
@@ -477,7 +477,7 @@ def test_patch_involves_rules_triggers_d3(tmp_path):
     assert ".ai-memory/meta/failure-modes.md" in triggered
     assert ".ai-memory/lessons/d7_recurrence.md" not in triggered
     # Caller (main session AI) must now sync failure-modes.md sections
-    # per §3.8 边执行边沉淀 (e.g. add N## index row if new anti-pattern).
+    # per dev-skills/AGENTS.md §5.2 边执行边沉淀 (e.g. add N## index row if new anti-pattern).
 
 
 def test_f1_flywheel_next_session_skips_consumed(tmp_path):

@@ -97,6 +97,16 @@ bash scripts/gaf_init.sh --full
 
 `.ps1` 版本会自动发现 conda 安装位置并加载 PowerShell hook（无需手动 `conda init powershell`）。
 
+### 质量门禁
+
+分层口径（pre-commit / fast / full / CI）见 `dev-skills/skills/quality-gates/SKILL.md`；
+GAF 的步骤命令只写在 `gate-manifest.json` 与 `precommit-manifest.json`，本文件不复述。
+
+```powershell
+python dev-skills/scripts/gate.py --manifest gate-manifest.json --list   # 列出步骤
+python dev-skills/scripts/gate.py --manifest gate-manifest.json          # 默认 fast
+```
+
 ### 手动启动
 
 重新打开 PowerShell 后：

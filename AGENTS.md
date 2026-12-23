@@ -1,30 +1,19 @@
-# GAF — 项目开发规则（消费项目根）
-
-> 本文件是 GAF 项目入口。通用开发技能集规则由 `dev-skills/AGENTS.md` 提供
-> （agent 自动发现，无需 junction 或任何 agent 配置文件注入）。
-> 本文件只放 GAF 专属规则与指针；通用机制（契约漂移、质量门禁、教训沉淀、调试方法论）
-> 在 `dev-skills/` 内，不在本项目重复实现。
+# GAF 开发规则
 
 ## 通用规则
-
-- 必读并遵守 `dev-skills/AGENTS.md`（L0 常驻唯一权威入口）。
-- 门禁默认 fast：`python dev-skills/scripts/gate.py --manifest gate-manifest.json`
-- 仅检测到大重构：`python dev-skills/scripts/gate.py --manifest gate-manifest.json --full`
-- CI（日常 fast，大重构切 full）：`python dev-skills/scripts/gate.py --manifest gate-manifest.json --ci`
+- 必读并遵守 `dev-skills/AGENTS.md`（L0 唯一权威入口）。原则、计划、验证分层
+  （pre-commit / fast / full / CI）、提交纪律、教训沉淀与夜间 review、技能清单、
+  集成模型、迁移前置都在那里，本项目不重复写。
 
 ## 项目专属规则
-
-- GAF 领域硬约束（conda/PowerShell/Git 回退/commit 纪律）见 `rules/env-hardrules.md`。
-- GAF 项目开发规则（代码规范/提交纪律/变更操作/教训分发）见 `rules/project_rules.md`。
-- 领域技能与运行时行为留本项目，不反向污染通用集。
-
-## 模块结构
-
-- 一个功能部件 = 一个模块；模块目录自带 `README.md`，说明与代码同生共死。
-- 每个模块统一交代：入口、职责、依赖、接口、测试/验证；文档边界与代码边界一致。
-- 跨多个模块、单模块看不出来的稳定决策才进 `docs/decisions/`；不建全局 `docs/subsystems/` 索引层。
+- `rules/env-hardrules.md` — 每次对话都适用的硬约束：conda gaf（3.11.15）、PowerShell 7、
+  Git 回退前检查、Commit message 纪律（N188/N190/N207/N208 + N192/N204 常驻提醒）。
+- `rules/project_rules.md` — GAF 项目规则：环境/端口、代码规范与跨平台约束、文档分层、
+  Git 粒度与授权边界、L3 循环模式、变更操作与同步检查、技术债务、N## 出清。
+- `.ai-memory/meta/ai-operating-handbook.md` — L2 自治边界与命令细节（Part 1/2）。
+- `skills/pipeline-task-diagnosis/SKILL.md` — 领域技能，命中失败关键词时按需加载。
 
 ## 事实源
-
-- 代码、测试、配置、清单是事实源；文档只在机制、边界、入口或决策变化时更新。
-- AI 判断实现时优先读代码/测试/配置，不靠滞后的长篇文档。
+- 代码/测试/配置是事实源；文档只在机制、边界、入口或决策变化时更新。
+- 门禁步骤：`gate-manifest.json`（fast/full）与 `precommit-manifest.json`（提交前）。
+- 架构与规范：`docs/architecture/`、`docs/standards/`；文档导航 `docs/README.md`。

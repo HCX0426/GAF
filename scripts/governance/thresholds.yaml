@@ -74,7 +74,7 @@ d7_index_consistency:
   a_minus_b_severity: "P1"
   b_minus_a_severity: "P2"
   a_minus_c_severity: "P2"
-  # Spec-53: L1-小/中 N## don't require yn-matrices (project_rules §6.2).
+  # Spec-53: L1-小/中 N## don't require yn-matrices (project_rules §4.12 N## 出清机制).
   # Whitelist to avoid false positive a_minus_c P2 for these N##.
   # New L1-小/中 N## should be added here when sedimented.
   a_minus_c_whitelist:

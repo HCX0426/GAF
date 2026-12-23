@@ -1,10 +1,9 @@
 #!/usr/bin/env python
 """CI scanner: detect scripts/ .py files not registered in scripts/README.md.
 
-TD-259 #1 (P1) — project_rules.md §5.5 hard-constraint requires every new
-script to be registered in scripts/README.md (Purpose / Invocation / Trigger
-columns). This scanner enforces the rule at CI time so drift cannot
-accumulate across specs.
+TD-259 #1 (P1) — 脚本注册约定（`scripts/README.md` 的 Purpose / Invocation /
+Trigger 三列）要求每个新脚本都登记在册。本扫描器在 CI 时执行该约定，防止
+漂移跨 spec 累积。
 
 Scope:
     - Walks scripts/ recursively, collects all .py files.

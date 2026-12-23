@@ -174,7 +174,8 @@ repos:
       #
       # Runs AFTER the commit is created. Cannot block (git limitation) —
       # only prints WARNINGS to stderr when a 50+ line commit lacks
-      # reflection evidence with A/B/C classification (project_rules.md §4.6).
+      # reflection evidence with A/B/C classification (project_rules.md §4.6 →
+      # dev-skills/docs/code-standards.md「任务反思分级清单」).
       # Also runs P4 auto-select Y/N reflection checklist (select_reflection_checks.py).
       # Both checks are advisory (always exit 0).
       - id: gaf-post-commit-batch

@@ -357,7 +357,7 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 6. L3 按需加载: sync_ai_memory.py --query <symptom> + version-compat.md + docs-index.md
 7. 执行: 写代码 + 3 步 evidence + lessons (如新坑)
 8. commit: 按 §3.4 spec 粒度自决 commit (普通 git commit, 不用 gaf-commit.sh wrapper)
-9. 反思: §3.2 反思清单 (小/中/大分级)
+9. 反思: dev-skills/docs/code-standards.md「任务反思分级清单」(小/中/大分级)
 ```
 
 ### 9.7 关键路径速查 (AI 不用 Glob 找)

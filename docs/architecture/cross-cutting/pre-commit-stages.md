@@ -154,7 +154,7 @@ SKIP=eslint,prettier,ruff,mypy git commit -m "..."
 
 | Hook ID | 触发命令 | 用途 |
 |---------|----------|------|
-| `gaf-post-commit-batch` | `python scripts/hooks/gaf_post_commit_batch.py` | N134 + N171 — 折叠 2 项检查为单 hook (单 venv, post-commit 2.37s → ~1.2s): ① 50+ 行 commit 缺反思 evidence + A/B/C 分类时打印 WARNING (project_rules.md §4.6); ② P4 auto-select Y/N reflection checklist (`select_reflection_checks.py`). 均 advisory (always exit 0, git 限制不能阻止 commit) |
+| `gaf-post-commit-batch` | `python scripts/hooks/gaf_post_commit_batch.py` | N134 + N171 — 折叠 2 项检查为单 hook (单 venv, post-commit 2.37s → ~1.2s): ① 50+ 行 commit 缺反思 evidence + A/B/C 分类时打印 WARNING (project_rules.md §4.6 → dev-skills/docs/code-standards.md「任务反思分级清单」); ② P4 auto-select Y/N reflection checklist (`select_reflection_checks.py`). 均 advisory (always exit 0, git 限制不能阻止 commit) |
 | `gaf-lesson-diff-trigger` | `python scripts/lessons/match_lessons_by_diff.py --base HEAD~1 --head HEAD` | M3 (2026-08-15) — 按提交 diff (路径 + 新增行) 匹配 lessons front-matter diff_keywords, 输出相关教训清单 (只提示不阻断, 让教训在"下一次踩坑"时自动出现) |
 
 > **为什么折叠成 batch**: 同 pre-commit batch, 避免每个 post-commit hook ~1s venv 启动开销. 见 `.pre-commit-config.yaml:134-142` 注释.
