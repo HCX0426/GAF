@@ -30,65 +30,21 @@ $env:PYTHONIOENCODING = "utf-8"
 $env:PYTHONUTF8 = "1"
 $env:LC_ALL = "C.UTF-8"
 
-# 1. conda verification (always)
-# Auto-discover conda + load PowerShell hook if not loaded (N160 — avoid forcing user to conda init).
-# Note: conda.bat on PATH is NOT enough — it can't modify current PowerShell session env.
-#       Must load PowerShell hook so `conda` becomes a Function (not Application).
-if ($env:CONDA_DEFAULT_ENV -ne "gaf") {
-    $condaCmd = Get-Command conda -ErrorAction SilentlyContinue
-    $needHook = $true
-    if ($condaCmd -and $condaCmd.CommandType -eq "Function") {
-        $needHook = $false
-    }
-    if ($needHook) {
-        $condaBase = $null
-        # Try $env:CONDA_EXE first (set by conda activate in parent shell if inherited)
-        if ($env:CONDA_EXE -and (Test-Path $env:CONDA_EXE)) {
-            $condaBase = Split-Path (Split-Path $env:CONDA_EXE)
-        }
-        # Try existing conda command source (conda.bat in condabin/)
-        if (-not $condaBase -and $condaCmd -and $condaCmd.Source) {
-            $condaBase = Split-Path (Split-Path $condaCmd.Source)
-        }
-        # Try common Windows install locations
-        if (-not $condaBase) {
-            $candidates = @(
-                "D:\code\environment\conda\Miniconda3",
-                "D:\code\environment\conda\Anaconda3",
-                "$env:USERPROFILE\Miniconda3",
-                "$env:USERPROFILE\Anaconda3",
-                "$env:LOCALAPPDATA\Miniconda3",
-                "$env:LOCALAPPDATA\Anaconda3",
-                "C:\Miniconda3",
-                "C:\Anaconda3",
-                "C:\ProgramData\Miniconda3",
-                "C:\ProgramData\Anaconda3"
-            )
-            foreach ($cand in $candidates) {
-                if (Test-Path "$cand\shell\condabin\conda-hook.ps1") {
-                    $condaBase = $cand
-                    break
-                }
-            }
-        }
-        if ($condaBase -and (Test-Path "$condaBase\shell\condabin\conda-hook.ps1")) {
-            & "$condaBase\shell\condabin\conda-hook.ps1"
-        }
-    }
-    try {
-        conda activate gaf 2>$null
-        if ($LASTEXITCODE -ne 0) { throw "conda activate failed" }
-    } catch {
-        Write-Host "❌ conda gaf env not found, run: conda activate gaf"
-        Write-Host "   (PowerShell 需先跑一次 conda init powershell, 或确保 conda 在 PATH)"
-        exit 1
-    }
+# 1. Python env verification (always) — N188: repo-local .venv managed by uv.
+# f5b5110 (2026-12-22) moved the toolchain from conda to uv sync; conda is gone
+# from this machine, so probing for it here only produced a false "env missing".
+$GafEnvPython = Join-Path $PSScriptRoot "..\.venv\Scripts\python.exe"
+if (-not (Test-Path $GafEnvPython)) {
+    Write-Host "❌ Python env missing: $GafEnvPython"
+    Write-Host "   fix: uv sync --locked --extra dev --extra worker   (creates the repo .venv)"
+    exit 1
 }
+$GafEnvPython = (Resolve-Path $GafEnvPython).Path
 
-# 2. dependency check (always, fast)
-python -c "import yaml, watchdog, click" 2>$null
+# 2. dependency check (always, fast) — only what the repo actually imports.
+& $GafEnvPython -c "import yaml, django" 2>$null
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "❌ Missing dependencies, run: conda run -n gaf pip install pyyaml watchdog click"
+    Write-Host "❌ Missing dependencies in .venv, run: uv sync --locked --extra dev --extra worker"
     exit 1
 }
 
@@ -99,9 +55,9 @@ if ($MODE -eq "full") {
     $precommitCmd = Get-Command pre-commit -ErrorAction SilentlyContinue
     if (-not $precommitCmd) {
         Write-Host "🔧 [$MODE] pre-commit 未安装,自动安装中(避免让用户手动跑)..."
-        pip install --quiet pre-commit
+        & $GafEnvPython -m pip install --quiet pre-commit
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "❌ pre-commit 安装失败,run: conda run -n gaf pip install pre-commit"
+            Write-Host "❌ pre-commit 安装失败,run: uv sync --locked --extra dev (或 uv tool install pre-commit)"
             exit 1
         }
         Write-Host "✅ [$MODE] pre-commit 已自动安装"
@@ -121,7 +77,7 @@ if ($MODE -eq "full") {
     # 3. (N93 fix) Auto-run sync_ai_memory — AI 默默维护 KB,无需用户手跑.
     if (Test-Path "scripts/bootstrap/sync_ai_memory.py") {
         Write-Host "🔧 [$MODE] sync_ai_memory running..."
-        python scripts/bootstrap/sync_ai_memory.py 2>&1 | Select-Object -First 20
+        & $GafEnvPython scripts/bootstrap/sync_ai_memory.py 2>&1 | Select-Object -First 20
     }
 
     # 3.5. (2026-12-22 迁移) Verify new-framework mount (dev-skills/AGENTS.md)
@@ -134,13 +90,13 @@ if ($MODE -eq "full") {
     # 3.5.5. (L2 session-context) Auto-generate .ai-memory/ref/session-context.md
     if (Test-Path "scripts/bootstrap/sync_session_context.py") {
         Write-Host "🔧 [$MODE] sync_session_context running..."
-        python scripts/bootstrap/sync_session_context.py 2>&1 | Select-Object -First 10
+        & $GafEnvPython scripts/bootstrap/sync_session_context.py 2>&1 | Select-Object -First 10
     }
 
     # 3.5.6. (C1 治本机制 2026-07-16) Auto-build .ai-memory/ semantic index for hybrid search.
     if (Test-Path "scripts/bootstrap/build_memory_index.py") {
         Write-Host "🔧 [$MODE] build_memory_index running (C1 hybrid search)..."
-        python scripts/bootstrap/build_memory_index.py 2>&1 | Select-Object -First 10
+        & $GafEnvPython scripts/bootstrap/build_memory_index.py 2>&1 | Select-Object -First 10
     }
 
     # 3.6. (2026-12-22 迁移) Verify new-framework mount + project rules
@@ -158,10 +114,10 @@ if ($MODE -eq "full") {
     if (Test-Path "scripts/bootstrap/sync_docs_index.py") {
         if (-not (Test-Path ".ai-memory/meta/docs-index.md")) {
             Write-Host "🔧 [$MODE] docs-index 不存在, 自动生成中..."
-            python scripts/bootstrap/sync_docs_index.py 2>&1 | Select-Object -First 3
+            & $GafEnvPython scripts/bootstrap/sync_docs_index.py 2>&1 | Select-Object -First 3
         }
         # 统计过期文档数 (只警告, 不阻塞)
-        $staleOut = python scripts/bootstrap/sync_docs_index.py --check --stale-days 90 2>&1
+        $staleOut = & $GafEnvPython scripts/bootstrap/sync_docs_index.py --check --stale-days 90 2>&1
         if ($staleOut -match "stale doc") {
             Write-Host "⚠️  [$MODE] docs-index 检测到过期文档 (>90 天未更新):"
             $staleOut | ForEach-Object { Write-Host "   $_" }
@@ -173,7 +129,7 @@ if ($MODE -eq "full") {
     # 3.10. (spec-41) Doc health check — produce .cache/doc_health_report.json for AI consumption.
     if (Test-Path "scripts/governance/doc_health_check.py") {
         Write-Host "🔧 [$MODE] doc_health_check running (spec-41, 7 dimensions)..."
-        python scripts/governance/doc_health_check.py --no-fail 2>&1 | Select-Object -First 5
+        & $GafEnvPython scripts/governance/doc_health_check.py --no-fail 2>&1 | Select-Object -First 5
     }
 
     # [TD-387 2026-08-22] L2 文件清单校验已移至 always 段 (见下方 3.7.3),
@@ -221,7 +177,7 @@ if ($L2_MISSING -eq 0) {
 $N181_THRESHOLD = 70
 if ($N_COUNT -gt $N181_THRESHOLD) {
     Write-Host "⚠️ [$MODE] N181 紧急评估: Active N## $N_COUNT > $N181_THRESHOLD 硬阈值"
-    Write-Host "   (project_rules.md §4.12) — 跑 python scripts/governance/n181_retirement_eval.py 评估退役候选"
+    Write-Host "   (project_rules.md §4.12) — 跑 .venv\Scripts\python.exe scripts/governance/n181_retirement_eval.py 评估退役候选"
 }
 
 # 3.7.1. (spec 2026-07-17-ai-meta-rules-eval-and-fix Phase 2) L2 量化校验 — ai-operating-handbook.md Part 2 红线模式 grep
@@ -272,8 +228,8 @@ for ($i = 0; $i -lt $fmContent.Count; $i++) {
 }
 if ($FM_LINES -gt $FM_P5_MAX) {
     Write-Host "⚠️ [$MODE] P5 警告: failure-modes.md 正文 $FM_LINES 行 (总 $FM_TOTAL - frontmatter $FM_FRONTMATTER) > $FM_P5_MAX 行硬上限"
-    Write-Host "   修复: python scripts/lessons/promote_lessons.py --enforce-limits --apply"
-    Write-Host "   (dry-run 预览: python scripts/lessons/promote_lessons.py --enforce-limits --dry-run)"
+    Write-Host "   修复: .venv\Scripts\python.exe scripts/lessons/promote_lessons.py --enforce-limits --apply"
+    Write-Host "   (dry-run 预览: .venv\Scripts\python.exe scripts/lessons/promote_lessons.py --enforce-limits --dry-run)"
 }
 
 # 5. AI entry uniqueness hint (always)
@@ -282,7 +238,7 @@ Write-Host "🌳 [$MODE] 项目专属规则: rules/project_rules.md + rules/env-
 Write-Host "🌳 [$MODE] docs/ 整个是给 AI 用的，AI 自动维护，无需人类 review"
 
 # 6. session active (always, fast)
-python scripts/bootstrap/check_session_active.py --create 2>&1 | Select-Object -First 5
+& $GafEnvPython scripts/bootstrap/check_session_active.py --create 2>&1 | Select-Object -First 5
 Write-Host "🔐 [$MODE] session active 已创建（24h TTL + 跨平台 binding）"
 
 # 7. Final summary

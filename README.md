@@ -57,7 +57,7 @@ GAF 术语已归一化（OQ-10）：**执行节点/进程改称 Worker**，"Agen
 # 以管理员身份打开 PowerShell，进入项目目录
 cd d:\code\GAF
 
-# 运行部署脚本（自动安装 Git/Redis/Miniconda/Node.js，创建 conda gaf 环境）
+# 运行部署脚本（自动安装 Git/Redis/Miniconda/Node.js，再用 uv sync 建仓库 .venv）
 powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
 ```
 
@@ -95,7 +95,7 @@ bash scripts/gaf_init.sh --fast
 bash scripts/gaf_init.sh --full
 ```
 
-`.ps1` 版本会自动发现 conda 安装位置并加载 PowerShell hook（无需手动 `conda init powershell`）。
+`.ps1` 版本自动定位仓库 `.venv`；缺 `.venv` 时直接报错并提示先跑 `uv sync --locked`，不会静默退回系统 python。
 
 ### 质量门禁
 
@@ -117,14 +117,13 @@ cd D:\code\environment\redis
 .\redis-server.exe
 
 # 2. 后端（新终端）
-conda activate gaf
-cd d:\code\GAF\backend
-python manage.py migrate
-python manage.py runserver
+cd d:\code\GAF
+.\.venv\Scripts\python.exe backend\manage.py migrate
+.\.venv\Scripts\python.exe backend\manage.py runserver
 
 # 3. Worker（新终端）
 cd d:\code\GAF\worker
-conda activate gaf
+& ..\.venv\Scripts\python.exe -m src --agent-token <AGENT_TOKEN>
 # TD-338: 本地开发需先生成 worker token (GAF_ALLOW_LOCALHOST_BYPASS 默认禁用)
 #   curl -X POST http://127.0.0.1:8000/api/v2/accounts/auth/login/ \
 #     -H "Content-Type: application/json" \
@@ -132,7 +131,6 @@ conda activate gaf
 #   curl -X POST http://127.0.0.1:8000/api/v2/agents/<id>/generate-token/ \
 #     -H "Authorization: Bearer <JWT>"                  # 拿 worker token（REST 路由保持 /agents/ 历史路径）
 # TD-339: worker 自带单例锁, 已有 worker 在跑会 exit(1), 调试用 --skip-singleton-check 绕过
-python -m src --agent-token <AGENT_TOKEN>
 
 # 4. 前端（新终端）
 cd d:\code\GAF\frontend

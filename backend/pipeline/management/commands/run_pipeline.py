@@ -1,7 +1,7 @@
 """run_pipeline command — execute a Pipeline via dispatch_task (spec-2026-08-02).
 
 Usage:
-    conda run -n gaf python backend/manage.py run_pipeline <pipeline_id> [--device <device_id>] [--agent <agent_id>] [--wait]
+    .venv\Scripts\python.exe backend/manage.py run_pipeline <pipeline_id> [--device <device_id>] [--agent <agent_id>] [--wait]
 
 The command creates a TaskExecution (task=None, pipeline FK) and dispatches
 it through the unified dispatch_task path — same as PipelineViewSet.execute.

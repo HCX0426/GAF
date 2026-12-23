@@ -52,7 +52,7 @@ last_updated: 2026-09-01
 # 1) 确保服务在线（若已启动可跳过）
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 status
 # 2) 全量 E2E（含真实无头浏览器 46 路由 smoke + 7 场景）
-conda run -n gaf python scripts/e2e/run_all.py
+.venv\Scripts\python.exe scripts/e2e/run_all.py
 # 3) 失败详情落盘 .trash/.e2e-failures.log + .ai-memory/ops/why-skipped.md
 # 4) 同步回填 e2e-coverage.md「发现问题登记」并归档；新增页面时更新 full_routes.py ROUTES
 # 5) 统计卡片对账抽查 (B-04, N218): 直连 DB 数各 status 行 → API ?status= 比对 count → 核对工作台卡片

@@ -22,15 +22,15 @@
 
 ## 1. 项目环境
 
-> conda gaf 环境硬约束权威源在 `env-hardrules.md`。本节仅速查。
+> Python 环境硬约束权威源在 `env-hardrules.md`（N188）。本节仅速查。
 
-- conda 环境 `gaf`；始终用 `main` 分支；backend :8000 / frontend :5173（代理指向 8000）
+- 仓库内 `.venv`（uv 管理）；始终用 `main` 分支；backend :8000 / frontend :5173（代理指向 8000）
 - 测试账号 `admin`/`admin123`；默认终端 PowerShell 7.x
 - 后端和前端**独立终端**分别启动，不可合并
 - 打开 GAF 界面必启动 console_monitor.py（`scripts/e2e/scenarios/`）+ 每 2-5min Read log
 - Agent 默认关闭由 backend 自动拉起；测试时 `$env:GAF_AUTO_START_AGENT=1`；backend .py 编辑不需确认
 - Vite dev proxy 用 `127.0.0.1`；worker 单例锁/heartbeat 见 lessons/N186-agent-standalone-process-no-pid-lock.md
-- 所有服务统一 conda gaf 环境；禁止手动 `python -m src`，必须 `gaf_services.ps1` 管理
+- 所有服务统一用 `.venv\Scripts\python.exe`；禁止手动 `python -m src`，必须 `gaf_services.ps1` 管理
 - 临时文件 → `.trash/`；工具缓存 → `.cache/`；pytest/mypy/ruff 从仓库根目录跑
 
 ## 2. 代码规范

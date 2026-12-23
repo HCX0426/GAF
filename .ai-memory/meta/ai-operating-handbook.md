@@ -68,7 +68,7 @@
 | 症状/关键词 | 知识点位置 |
 |------------|----------|
 | schema 重构/字段重命名/坐标偏移/chain schema 残留/跨层数据流不一致 | `.ai-memory/meta/env-hardrules-contextual.md` §Schema 归一化硬约束 (N191) |
-| conda 环境/Python 失败 | `rules/env-hardrules.md` §Python 环境 (L0 常驻硬约束) |
+| Python 环境（`.venv`）失败 | `rules/env-hardrules.md` §Python 环境 (L0 常驻硬约束) |
 | PowerShell heredoc/git commit 失败/&& 短路/-F 临时文件 | `rules/env-hardrules.md` §Shell + `.ai-memory/_archive/lessons-retired/N190-*.md` |
 | InMemoryChannelLayer/WS 消息丢失/execution stuck | 先读 `backend/config/settings/{dev,test}.py` 的 channel layer 配置 + `backend/tasks/redis_utils.py` 注释 (lesson 已归档, 无权威教训条目, 不要按编号引用) |
 | pre-commit hook 失败 | `meta/yn-matrices/_workflow-commit.md` §7 (N91/N150) |
@@ -191,7 +191,7 @@
 > git 暂存与提交口径（`git add <specific>`、暂存后 `git status` 二次确认、`-m` 而非 `-F`）是通用纪律，
 > 单一权威源在 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」；本节只留 GAF 专属部分。
 
-- ❌ 禁止 `pytest -v` / 用非 gaf 环境跑代码 / 多行 `python -c` / `&&` 链式 / bash heredoc (N165) → ✅ `pytest -q`; `conda run -n gaf`; 写临时 .py; `;` 分隔
+- ❌ 禁止 `pytest -v` / 用非 gaf 环境跑代码 / 多行 `python -c` / `&&` 链式 / bash heredoc (N165) → ✅ `pytest -q`; `.venv\Scripts\python.exe`; 写临时 .py; `;` 分隔
 - ❌ 禁止每子任务 1 commit / 重复启动 dev server / 命令失败直接换 / 杀超时放弃目标 → ✅ 按 spec 粒度提交 (§3.4); 先查已在运行 (N155); 先根因分析; 换方式继续 (N111 §3.5)
 - ❌ 禁止命令超时傻等/放弃 → ✅ CheckCommandStatus → StopCommand → 换方式继续 (N111)
 - ❌ 禁止脚本不复用不落地 → ✅ 可复用脚本持久化到 `scripts/` 对应子目录 + 更新 `scripts/README.md`; 新增前查同类 (N122)

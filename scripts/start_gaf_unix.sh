@@ -28,10 +28,12 @@ if [ ! -f "$GAF_ROOT/.env" ]; then
     echo "[配置] .env 已创建，请按需修改后重新运行"
 fi
 
-# 检查 conda 环境
-echo "[检查] conda 环境 gaf..."
-if ! conda run -n gaf python --version >/dev/null 2>&1; then
-    echo "[错误] conda 环境 gaf 不存在，请先运行部署脚本创建环境"
+# 检查仓库 .venv (N188: uv sync 产物, 不再用 conda)
+echo "[检查] 仓库 .venv..."
+VENV_PY="$GAF_ROOT/.venv/bin/python"
+[[ -x "$VENV_PY" ]] || VENV_PY="$GAF_ROOT/.venv/Scripts/python.exe"
+if ! "$VENV_PY" --version >/dev/null 2>&1; then
+    echo "[错误] 仓库 .venv 不存在，请先运行: uv sync --locked --extra dev --extra worker"
     exit 1
 fi
 
@@ -56,7 +58,7 @@ fi
 if [ -f "$GAF_ROOT/backend/manage.py" ]; then
     echo "[迁移] 数据库迁移..."
     cd "$GAF_ROOT/backend"
-    conda run -n gaf python manage.py migrate --noinput 2>/dev/null || true
+    "$VENV_PY" manage.py migrate --noinput 2>/dev/null || true
     cd "$GAF_ROOT"
 fi
 
@@ -64,7 +66,7 @@ fi
 echo "[启动] Django 后端..."
 if [ -f "$GAF_ROOT/backend/manage.py" ]; then
     cd "$GAF_ROOT/backend"
-    conda run -n gaf python manage.py runserver 0.0.0.0:8000 &
+    "$VENV_PY" manage.py runserver 0.0.0.0:8000 &
     BACKEND_PID=$!
     cd "$GAF_ROOT"
 fi
@@ -73,8 +75,8 @@ fi
 echo "[启动] GAF Agent..."
 if [ -f "$GAF_ROOT/worker/src/__main__.py" ]; then
     cd "$GAF_ROOT/agent"
-    # N199: 环境归一化 — 统一 conda env gaf, 废弃 venv gaf-agent
-    conda run -n gaf python -m src &
+    # N188: 环境归一化 — 统一仓库 .venv (uv sync), 废弃 conda env gaf / venv gaf-agent
+    "$VENV_PY" -m src &
     AGENT_PID=$!
     cd "$GAF_ROOT"
 fi

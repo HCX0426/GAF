@@ -34,24 +34,26 @@ export PYTHONIOENCODING=utf-8
 export PYTHONUTF8=1
 export LC_ALL=C.UTF-8
 
-# 1. conda verification (always)
-if [[ "$CONDA_DEFAULT_ENV" != "gaf" ]]; then
-    source activate gaf 2>/dev/null || {
-        echo "❌ conda gaf env not found, run: conda activate gaf"
-        exit 1
-    }
+# 1. Python env verification (always) — N188: repo-local .venv managed by uv.
+# f5b5110 (2026-12-22) dropped conda for `uv sync`; keep both sides on one interpreter.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GAF_ENV_PY="$SCRIPT_DIR/../.venv/bin/python"
+if [[ ! -x "$GAF_ENV_PY" ]]; then
+    echo "❌ Python env missing: $GAF_ENV_PY"
+    echo "   fix: uv sync --locked --extra dev --extra worker   (creates the repo .venv)"
+    exit 1
 fi
 
-# 2. dependency check (always, fast)
-python -c "import yaml, watchdog, click" 2>/dev/null || {
-    echo "❌ Missing dependencies, run: conda run -n gaf pip install pyyaml watchdog click"
+# 2. dependency check (always, fast) — only what the repo actually imports
+"$GAF_ENV_PY" -c "import yaml, django" 2>/dev/null || {
+    echo "❌ Missing dependencies in .venv, run: uv sync --locked --extra dev --extra worker"
     exit 1
 }
 
-# 2.5 check-env mode: verify conda gaf + UTF-8 then exit (N188/N190 env probe, TD-370)
+# 2.5 check-env mode: verify .venv + UTF-8 then exit (N188/N190 env probe, TD-370)
 if [[ "$MODE" == "check-env" ]]; then
-    echo "✅ [check-env] conda gaf env OK (python $(python -c 'import sys; print(sys.version.split()[0])' 2>/dev/null))"
-    python -c "import sys; print('✅ [check-env] utf8_mode=%s stdout=%s' % (sys.flags.utf8_mode, sys.stdout.encoding))" 2>/dev/null || echo "⚠️ [check-env] utf8 probe failed (python missing?)"
+    echo "✅ [check-env] .venv OK (python $("$GAF_ENV_PY" -c 'import sys; print(sys.version.split()[0])' 2>/dev/null))"
+    "$GAF_ENV_PY" -c "import sys; print('✅ [check-env] utf8_mode=%s stdout=%s' % (sys.flags.utf8_mode, sys.stdout.encoding))" 2>/dev/null || echo "⚠️ [check-env] utf8 probe failed (.venv python broken?)"
     exit 0
 fi
 
@@ -61,8 +63,8 @@ if [[ "$MODE" == "full" ]]; then
     # 2.5. (N93 fix) Auto-install pre-commit if missing — avoid forcing user to run pip install.
     if ! command -v pre-commit >/dev/null 2>&1; then
         echo "🔧 [$MODE] pre-commit 未安装,自动安装中(避免让用户手动跑)..."
-        pip install --quiet pre-commit || {
-            echo "❌ pre-commit 安装失败,run: conda run -n gaf pip install pre-commit"
+        "$GAF_ENV_PY" -m pip install --quiet pre-commit || {
+            echo "❌ pre-commit 安装失败,run: uv sync --locked --extra dev (或 uv tool install pre-commit)"
             exit 1
         }
         echo "✅ [$MODE] pre-commit 已自动安装"
@@ -81,7 +83,7 @@ if [[ "$MODE" == "full" ]]; then
     # 3. (N93 fix) Auto-run sync_ai_memory — AI 默默维护 KB,无需用户手跑.
     if [[ -f "scripts/bootstrap/sync_ai_memory.py" ]]; then
         echo "🔧 [$MODE] sync_ai_memory running..."
-        python scripts/bootstrap/sync_ai_memory.py 2>&1 | head -20 || true
+        "$GAF_ENV_PY" scripts/bootstrap/sync_ai_memory.py 2>&1 | head -20 || true
     fi
 
     # 3.5. (2026-12-22 迁移) Verify new-framework mount
@@ -96,14 +98,14 @@ if [[ "$MODE" == "full" ]]; then
     # that AI loads at the start of each session.
     if [[ -f "scripts/bootstrap/sync_session_context.py" ]]; then
         echo "🔧 [$MODE] sync_session_context running..."
-        python scripts/bootstrap/sync_session_context.py 2>&1 | head -10 || true
+        "$GAF_ENV_PY" scripts/bootstrap/sync_session_context.py 2>&1 | head -10 || true
     fi
 
     # 3.5.6. (C1 治本机制 2026-07-16) Auto-build .ai-memory/ semantic index for hybrid search.
     # Incremental update (mtime-based); skip if chromadb not installed.
     if [[ -f "scripts/bootstrap/build_memory_index.py" ]]; then
         echo "🔧 [$MODE] build_memory_index running (C1 hybrid search)..."
-        python scripts/bootstrap/build_memory_index.py 2>&1 | head -10 || true
+        "$GAF_ENV_PY" scripts/bootstrap/build_memory_index.py 2>&1 | head -10 || true
     fi
 
     # 3.6. (2026-12-22 迁移) Verify new-framework mount + project rules
@@ -118,10 +120,10 @@ if [[ "$MODE" == "full" ]]; then
     if [[ -f "scripts/bootstrap/sync_docs_index.py" ]]; then
         if [[ ! -f ".ai-memory/meta/docs-index.md" ]]; then
             echo "🔧 [$MODE] docs-index 不存在, 自动生成中..."
-            python scripts/bootstrap/sync_docs_index.py 2>&1 | head -3
+            "$GAF_ENV_PY" scripts/bootstrap/sync_docs_index.py 2>&1 | head -3
         fi
         # 统计过期文档数 (只警告, 不阻塞)
-        STALE_OUT=$(python scripts/bootstrap/sync_docs_index.py --check --stale-days 90 2>&1 || true)
+        STALE_OUT=$("$GAF_ENV_PY" scripts/bootstrap/sync_docs_index.py --check --stale-days 90 2>&1 || true)
         if echo "$STALE_OUT" | grep -q "stale doc"; then
             echo "⚠️  [$MODE] docs-index 检测到过期文档 (>90 天未更新):"
             echo "$STALE_OUT" | sed 's/^/   /'
@@ -134,7 +136,7 @@ if [[ "$MODE" == "full" ]]; then
     # Read-only scan of docs/ + .ai-memory/ across 7 dimensions. <2s budget (N171).
     if [[ -f "scripts/governance/doc_health_check.py" ]]; then
         echo "🔧 [$MODE] doc_health_check running (spec-41, 7 dimensions)..."
-        python scripts/governance/doc_health_check.py --no-fail 2>&1 | head -5 || true
+        "$GAF_ENV_PY" scripts/governance/doc_health_check.py --no-fail 2>&1 | head -5 || true
     fi
 
     # [TD-387 2026-08-22] L2 文件清单校验已移至 always 段 (见下方 3.7.3),
@@ -182,7 +184,7 @@ fi
 N181_THRESHOLD=70
 if [[ "$N_COUNT" -gt "$N181_THRESHOLD" ]]; then
     echo "⚠️ [$MODE] N181 紧急评估: Active N## $N_COUNT > $N181_THRESHOLD 硬阈值"
-    echo "   (project_rules.md §4.12) — 跑 python scripts/governance/n181_retirement_eval.py 评估退役候选"
+    echo "   (project_rules.md §4.12) — 跑 .venv/bin/python scripts/governance/n181_retirement_eval.py 评估退役候选"
 fi
 
 # 3.7.1. (spec 2026-07-17-ai-meta-rules-eval-and-fix Phase 2) L2 量化校验 — ai-operating-handbook.md Part 2 红线模式 grep
@@ -211,8 +213,8 @@ FM_P5_MAX=$(awk '/^---$/{c++; next} c==1 && /^p5_max_lines:/ {gsub(/[^0-9]/, "",
 FM_P5_MAX=${FM_P5_MAX:-120}
 if [[ "$FM_LINES" -gt "$FM_P5_MAX" ]]; then
     echo "⚠️ [$MODE] P5 警告: failure-modes.md 正文 $FM_LINES 行 (总 $FM_TOTAL - frontmatter $FM_FRONTMATTER) > $FM_P5_MAX 行硬上限"
-    echo "   修复: python scripts/lessons/promote_lessons.py --enforce-limits --apply"
-    echo "   (dry-run 预览: python scripts/lessons/promote_lessons.py --enforce-limits --dry-run)"
+    echo "   修复: .venv/bin/python scripts/lessons/promote_lessons.py --enforce-limits --apply"
+    echo "   (dry-run 预览: .venv/bin/python scripts/lessons/promote_lessons.py --enforce-limits --dry-run)"
 fi
 
 # 5. AI entry uniqueness hint (always)
@@ -221,7 +223,7 @@ echo "🌳 [$MODE] 项目专属规则: rules/project_rules.md + rules/env-hardru
 echo "🌳 [$MODE] docs/ 整个是给 AI 用的，AI 自动维护，无需人类 review"
 
 # 6. session active (always, fast)
-python scripts/bootstrap/check_session_active.py --create 2>&1 | head -5
+"$GAF_ENV_PY" scripts/bootstrap/check_session_active.py --create 2>&1 | head -5
 echo "🔐 [$MODE] session active 已创建（24h TTL + 跨平台 binding）"
 
 # 7. Final summary

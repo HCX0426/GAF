@@ -8,8 +8,8 @@
 #
 # L0 硬约束 (rules/env-hardrules.md)
 # ----------------------------------------
-# 所有 Python 命令必用 `conda run -n gaf python ...`, 不可直接 `python manage.py ...`
-# conda 环境名固定为 `gaf`, Python 3.11.15
+# 所有 Python 命令必用 `.venv/bin/python ...` (或 `.venv\Scripts\python.exe`), 不可直接 `python manage.py ...`
+# venv 由 uv sync 生成, 版本由 pyproject.toml + uv.lock 决定
 #
 # Usage
 # -----
@@ -21,7 +21,7 @@
 # ----------
 #   0 - 正常退出 (Django 被 Ctrl+C 终止)
 #   1 - startup_checks 失败 (非 dry-run 模式)
-#   2 - 配置错误 (非 git repo / conda env 不存在)
+#   2 - 配置错误 (非 git repo / .venv 不存在)
 
 set -e
 
@@ -44,14 +44,16 @@ if [[ ! -d "$REPO_ROOT/.git" ]]; then
 fi
 cd "$REPO_ROOT"
 
-# Step 2: 校验 conda gaf 环境 (L0 硬约束)
-if ! conda env list 2>/dev/null | grep -q "^gaf\s"; then
-    echo "❌ [start_gaf] conda env 'gaf' not found. Run: conda create -n gaf python=3.11"
+# Step 2: 校验仓库 .venv (L0 硬约束, N188)
+VENV_PY="$REPO_ROOT/.venv/bin/python"
+[[ -x "$VENV_PY" ]] || VENV_PY="$REPO_ROOT/.venv/Scripts/python.exe"
+if [[ ! -x "$VENV_PY" ]]; then
+    echo "❌ [start_gaf] repo .venv not found. Run: uv sync --locked --extra dev --extra worker"
     exit 2
 fi
 
 echo "[start_gaf] repo: $REPO_ROOT"
-echo "[start_gaf] conda env: gaf (Python 3.11.15)"
+echo "[start_gaf] python: $VENV_PY ($("$VENV_PY" -c 'import sys; print(sys.version.split()[0])'))"
 echo ""
 
 # Step 3: 跑 startup_checks (spec §5.2)
@@ -61,11 +63,11 @@ else
     echo "[start_gaf] Running startup checks (spec §5.2)..."
     if [[ "$DRY_RUN" == "true" ]]; then
         echo "[start_gaf] Dry-run mode: 只打印不实际修改, 不启动 Django"
-        conda run -n gaf python manage.py run_startup_checks --dry-run
+        "$VENV_PY" manage.py run_startup_checks --dry-run
         exit 0
     else
         # 非 dry-run: 跑实际清理, 失败则退出
-        if ! conda run -n gaf python manage.py run_startup_checks; then
+        if ! "$VENV_PY" manage.py run_startup_checks; then
             echo "❌ [start_gaf] startup_checks failed (exit $?)"
             exit 1
         fi
@@ -77,4 +79,4 @@ fi
 echo "[start_gaf] Starting Django runserver..."
 echo "[start_gaf] Press Ctrl+C to stop"
 echo ""
-exec conda run -n gaf python manage.py runserver
+exec "$VENV_PY" manage.py runserver

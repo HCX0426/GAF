@@ -193,7 +193,7 @@ debug/YYYYMMDD/diag_<method>/
 > **注意（2026-12-23）**: 以下脚本是本机调试工具，位于 `worker/debug/`，该目录被
 > `.gitignore` 忽略（`git ls-files worker/debug` 为空），**不随仓库分发**。新环境里没有
 > 这些脚本时，按下面的用途用现成组件（OCR / 模板匹配 / 截图）自行临时拼一段即可，
-> 不要去找"缺失的文件"。命令中的 `conda run -n gaf` 也按本机环境替换。
+> 不要去找"缺失的文件"。命令统一用仓库 `.venv\Scripts\python.exe`。
 
 ### 脚本列表
 
@@ -210,36 +210,36 @@ debug/YYYYMMDD/diag_<method>/
 
 ```bash
 # 1. 节点隔离测试
-conda run -n gaf python worker/debug/_diag_node.py \
+.venv\Scripts\python.exe worker/debug/_diag_node.py \
     --node-id wait_regular_email \
     --pipeline "resources/BrownDust II/tasks/get_email.json" \
     --save-screenshots
 
 # 2. OCR 验证 (对比全图 vs ROI 裁剪)
-conda run -n gaf python worker/debug/_diag_ocr.py \
+.venv\Scripts\python.exe worker/debug/_diag_ocr.py \
     --text "普通邮箱" \
     --roi "[214,10,333,276]" \
     --compare-full
 
 # 3. 模板匹配验证 (对比不同截图方法)
-conda run -n gaf python worker/debug/_diag_template.py \
+.venv\Scripts\python.exe worker/debug/_diag_template.py \
     --template "templates/get_email/邮箱.png" \
     --roi "[1564,28,95,61]" \
     --threshold 0.8
 
 # 4. 弹窗检测 (检查中间弹窗框 + 右上角 ×)
-conda run -n gaf python worker/debug/_diag_popup.py \
+.venv\Scripts\python.exe worker/debug/_diag_popup.py \
     --popup-templates "templates/public/关闭按钮.png,templates/public/跳过.png" \
     --roi "[600, 200, 720, 680]"  # 屏幕中央区域
 
 # 5. 同 ROI 降级匹配 (关键诊断策略)
-conda run -n gaf python worker/debug/_diag_template_fallback.py \
+.venv\Scripts\python.exe worker/debug/_diag_template_fallback.py \
     --primary-template "templates/get_email/邮箱.png" \
     --roi "[1564,28,95,61]" \
     --mapping "resources/BrownDust II/docs/roi-template-mapping.md"
 
 # 6. 完整诊断 (推荐)
-conda run -n gaf python worker/debug/_diag_full.py \
+.venv\Scripts\python.exe worker/debug/_diag_full.py \
     --pipeline get_email \
     --node wait_regular_email \
     --level 2

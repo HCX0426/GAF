@@ -86,24 +86,26 @@ class TestGafInitShell(unittest.TestCase):
             "gaf_init.sh should set LC_ALL to a UTF-8 locale",
         )
 
-    # ---- 3. conda validation -------------------------------------------
+    # ---- 3. .venv validation -------------------------------------------
 
-    def test_conda_validation_step(self) -> None:
-        """Script validates the conda gaf environment before proceeding."""
-        # Should check $CONDA_DEFAULT_ENV
+    def test_venv_validation_step(self) -> None:
+        """Script validates the repo-local .venv before proceeding (N188).
+
+        f5b5110 (2026-12-22) dropped conda for `uv sync`; the script must point
+        at `.venv/bin/python` and tell the reader how to rebuild it, and must
+        not keep probing conda (which is not installed on this machine).
+        """
         self.assertIn(
+            ".venv/bin/python", self.content,
+            "gaf_init.sh must use the repo .venv interpreter",
+        )
+        self.assertIn(
+            "uv sync --locked", self.content,
+            "gaf_init.sh must tell the reader how to rebuild the .venv",
+        )
+        self.assertNotIn(
             "CONDA_DEFAULT_ENV", self.content,
-            "gaf_init.sh must check CONDA_DEFAULT_ENV",
-        )
-        # Should mention "gaf" env name
-        self.assertIn(
-            '"gaf"', self.content,
-            "gaf_init.sh must reference the 'gaf' env name",
-        )
-        # Should attempt to activate
-        self.assertIn(
-            "activate", self.content,
-            "gaf_init.sh should attempt to activate the conda env",
+            "gaf_init.sh must not probe conda (toolchain is uv since f5b5110)",
         )
 
     # ---- 4. sync steps -------------------------------------------------

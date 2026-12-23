@@ -3,7 +3,7 @@
 Used by the monthly health check (category N: Project Hygiene).
 
 Usage:
-    conda run -n gaf python scripts/scan_empty.py [root_dir]
+    .venv\Scripts\python.exe scripts/scan_empty.py [root_dir]
 
 If root_dir is not provided, scans the current working directory.
 """

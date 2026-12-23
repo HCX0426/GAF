@@ -7,7 +7,7 @@ captures a frame with each, runs a template_match against it, and reports
 which method gives the highest confidence.
 
 Usage:
-    conda run -n gaf python -m utils.screenshot_diagnostic \\
+    ..\.venv\Scripts\python.exe -m utils.screenshot_diagnostic \\
         --template "BrownDust-II/templates/public/主界面.png" \\
         --roi 1720,20,120,70 \\
         --base-res 1920,1080

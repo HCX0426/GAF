@@ -44,6 +44,22 @@ DEFAULT_MAX_ISSUES = 10
 # Prevents hangs from blocking the AI patch flow at session start.
 _SUBPROCESS_TIMEOUT = 10
 
+
+def _venv_python() -> str:
+    """Return the repo-local interpreter (N188: ``.venv`` produced by ``uv sync``).
+
+    Shelling out to the bare ``python`` on PATH would pick up whatever system
+    interpreter happens to be first (no project deps), which is exactly the
+    failure mode this helper removes. Falls back to ``sys.executable`` only
+    when the caller is already running inside a repo interpreter.
+    """
+    repo_root = Path(__file__).resolve().parents[2]
+    for rel in (Path(".venv") / "Scripts" / "python.exe", Path(".venv") / "bin" / "python"):
+        cand = repo_root / rel
+        if cand.exists():
+            return str(cand)
+    return sys.executable
+
 # Files that, when patched, trigger D3 mandatory sedimentation per spec-42 §3.3.3.
 # Patching any of these requires the caller (AI in main session) to sync the
 # corresponding rules/handbook sections per dev-skills/docs/lessons-rules.md §2
@@ -191,9 +207,9 @@ class PatchVerifier:
     def rerun_check(self) -> list[Issue]:
         """Re-run ``doc_health_check.py`` via subprocess. Return new issues list.
 
-        Uses ``subprocess.run(["conda", "run", "-n", "gaf", "python",
+        Uses ``subprocess.run([<repo .venv python>,
         "scripts/governance/doc_health_check.py", "--no-fail"])`` to ensure
-        the conda env ``gaf`` is used (project_rules §1). The script rewrites
+        the repo ``.venv`` is used (N188). The script rewrites
         ``.cache/doc_health_report.json`` in-place; this method parses the
         rewritten file and returns the current Issue list.
 
@@ -202,7 +218,7 @@ class PatchVerifier:
         "verification not possible" rather than "all issues resolved".
         """
         cmd = [
-            "conda", "run", "-n", "gaf", "python",
+            _venv_python(),
             "scripts/governance/doc_health_check.py",
             "--no-fail",
         ]
@@ -259,7 +275,7 @@ class PatchVerifier:
             - ``consumed`` (Phase 1) → ``scripts/tests/test_doc_health_consumed.py``
             - ``patch`` (Phase 2) → ``scripts/tests/test_doc_health_patch.py``
 
-        Uses ``subprocess.run(["conda", "run", "-n", "gaf", "pytest", ...])``
+        Uses ``subprocess.run([<repo .venv python>, "-m", "pytest", ...])``
         to match the project environment. Parses the combined stdout+stderr
         for ``"X passed"`` and ``"Y failed"`` patterns.
 
@@ -278,7 +294,7 @@ class PatchVerifier:
             return (0, 0)
 
         cmd = [
-            "conda", "run", "-n", "gaf",
+            _venv_python(), "-m",
             "pytest", test_file, "-v", "--tb=short",
         ]
         try:

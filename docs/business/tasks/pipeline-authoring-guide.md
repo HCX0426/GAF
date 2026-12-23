@@ -441,7 +441,7 @@ verify_at_main → click_guild_icon ──success──→ verify_guild_shop →
 
 1. **资源导入**：5 张 PNG 已复制到 `resources/BrownDust-II/templates/`（见 §6.3 状态）
 2. **Pipeline 注册**：`POST /api/v2/pipeline/pipelines/` 创建 Pipeline（`pipeline_data` 为 §6.2 JSON）。注意：pipeline 应用挂载在 `/api/v2/pipeline/` 前缀下（见 `backend/config/urls.py:25`），而非 `/api/v2/tasks/`。
-3. **Agent 在线**：启动 GAF agent 进程（`cd GAF/agent && conda run -n gaf python -m src`），确认 `/api/v2/agents/` 的 `last_heartbeat` 是当前时间
+3. **Agent 在线**：启动 GAF agent 进程（`cd GAF/agent && ..\.venv\Scripts\python.exe -m src`），确认 `/api/v2/agents/` 的 `last_heartbeat` 是当前时间
 4. **设备准备**：启动 BrownDust II 客户端，确认 `/api/v2/devices/?status=online` 列出 Windows 设备
 5. **执行**：`POST /api/v2/pipeline/pipelines/<pk>/execute/`（body: `{"device_id": <id>, "agent_id": <id>}`，见 `backend/pipeline/views.py:198` 的 `execute` action）
 6. **验证**：观察 Agent 日志 + `TaskExecution` 状态（`/api/v2/tasks/task-executions/<id>/`），确认每个节点 ✅ 或诚实失败

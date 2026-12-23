@@ -6,8 +6,8 @@ reads the task name from each file, and binds matching Task records
 to the corresponding ResourcePack.
 
 Usage:
-    conda run -n gaf python manage.py backfill_resource_pack
-    conda run -n gaf python manage.py backfill_resource_pack --dry-run
+    .venv\Scripts\python.exe manage.py backfill_resource_pack
+    .venv\Scripts\python.exe manage.py backfill_resource_pack --dry-run
 """
 
 import json

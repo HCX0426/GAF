@@ -85,12 +85,12 @@ last_updated: 2026-08-28
 
 ## 环境约定
 
-- **conda 环境**：`gaf`（位于 `D:\code\environment\conda\envs\gaf`）
+- **Python 环境**：仓库 `.venv`（uv 管理，`uv sync --locked --extra dev --extra worker` 创建）
 - **默认终端**：PowerShell 7.x
 - **后端目录**：`backend/`
 - **前端目录**：`frontend/`
 - **Agent 目录**：`agent/`
-- 命令中 `conda run -n gaf` 用于在 gaf 环境中执行 Python
+- 命令统一用 `.venv\Scripts\python.exe`（下方示例已按此写）
 - 前端命令需先 `cd frontend`
 
 ## 检查项总览
@@ -125,7 +125,7 @@ last_updated: 2026-08-28
 ### A1. Backend Django check
 ```powershell
 cd D:\code\GAF\backend
-conda run -n gaf python manage.py check
+.venv\Scripts\python.exe manage.py check
 ```
 - ✅ 0 errors
 - ❌ 记录错误数 + 具体错误信息
@@ -150,7 +150,7 @@ npx vite build
 ### A4. Agent 模块导入检查
 ```powershell
 cd D:\code\GAF
-conda run -n gaf python -c "import worker.src.core.orchestrator; print('OK')"
+.venv\Scripts\python.exe -c "import worker.src.core.orchestrator; print('OK')"
 ```
 - ✅ 导入成功
 - ❌ 导入失败（记录 ImportError / ModuleNotFoundError）
@@ -162,7 +162,7 @@ conda run -n gaf python -c "import worker.src.core.orchestrator; print('OK')"
 ### B1. Backend 测试
 ```powershell
 cd D:\code\GAF\backend
-conda run -n gaf python manage.py test --verbosity 1
+.venv\Scripts\python.exe manage.py test --verbosity 1
 ```
 - ✅ 全部通过
 - ❌ 记录失败数 + 失败的测试名
@@ -179,7 +179,7 @@ npx vitest run
 ### B3. Agent 测试
 ```powershell
 cd D:\code\GAF
-conda run -n gaf python -m pytest worker/tests/ -q
+.venv\Scripts\python.exe -m pytest worker/tests/ -q
 ```
 - ✅ 全部通过
 - ❌ 记录失败数
@@ -259,7 +259,7 @@ cd D:\code\GAF\frontend
 
 ### D1. Python 过期依赖
 ```powershell
-conda run -n gaf pip list --outdated --format=columns
+.venv\Scripts\python.exe -m pip list --outdated --format=columns
 ```
 - 记录过期依赖数量
 - ⚠️ 安全相关依赖（cryptography / pyotp / requests）过期需优先更新
@@ -292,7 +292,7 @@ npm audit
 ### E1. Migration 应用状态
 ```powershell
 cd D:\code\GAF\backend
-conda run -n gaf python manage.py showmigrations
+.venv\Scripts\python.exe manage.py showmigrations
 ```
 - ✅ 所有 migration 标记 `[X]`
 - ❌ 有 `[ ]` 未应用的 migration
@@ -300,7 +300,7 @@ conda run -n gaf python manage.py showmigrations
 ### E2. Migration drift 检测
 ```powershell
 cd D:\code\GAF\backend
-conda run -n gaf python manage.py makemigrations --dry-run
+.venv\Scripts\python.exe manage.py makemigrations --dry-run
 ```
 - ✅ "No changes detected"
 - ❌ 有未生成的 migration（模型与 migration 不一致）
@@ -372,7 +372,7 @@ rg "router\.register\(r'(\w+)/" --type py
 
 ```powershell
 cd D:\code\GAF
-conda run -n gaf python scripts/bootstrap/sync_docs_index.py --check --strict
+.venv\Scripts\python.exe scripts/bootstrap/sync_docs_index.py --check --strict
 ```
 - ✅ 0 stale, 0 missing
 - ❌ 记录报错数
@@ -383,7 +383,7 @@ conda run -n gaf python scripts/bootstrap/sync_docs_index.py --check --strict
 
 ```powershell
 cd D:\code\GAF
-conda run -n gaf python scripts/bootstrap/sync_ai_memory.py --stats
+.venv\Scripts\python.exe scripts/bootstrap/sync_ai_memory.py --stats
 ```
 - ✅ 0 conflict, 0 read-only
 - ⚠️ 记录 warnings 数（预存 evidence 模板问题可接受）
@@ -537,7 +537,7 @@ npx eslint src/ --quiet
 ### I3. Ruff 检查（后端）
 ```powershell
 cd D:\code\GAF\backend
-conda run -n gaf ruff check . --exclude migrations
+.venv\Scripts\ruff.exe check . --exclude migrations
 ```
 - ✅ 0 errors
 - ⚠️ 记录 warning 数
@@ -621,7 +621,7 @@ git ls-files | Select-String -Pattern "\.env$|\.key$|\.pem$|credentials"
 ```powershell
 cd D:\code\GAF\backend
 # Check JWT refresh token lifetime
-conda run -n gaf python -c "import os; os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings.dev'); import django; django.setup(); from django.conf import settings; print(f'REFRESH_TOKEN_LIFETIME={settings.SIMPLE_JWT[\"REFRESH_TOKEN_LIFETIME\"]}'); print(f'GAF_REMEMBER_ME_DAYS={getattr(settings,\"GAF_REMEMBER_ME_DAYS\",\"NOT SET\")}')"
+.venv\Scripts\python.exe -c "import os; os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings.dev'); import django; django.setup(); from django.conf import settings; print(f'REFRESH_TOKEN_LIFETIME={settings.SIMPLE_JWT[\"REFRESH_TOKEN_LIFETIME\"]}'); print(f'GAF_REMEMBER_ME_DAYS={getattr(settings,\"GAF_REMEMBER_ME_DAYS\",\"NOT SET\")}')"
 # Check frontend remember_me promise
 cd D:\code\GAF\frontend
 rg 'remember|记住|30' src/ --type tsx -i | Select-String -NotMatch 'comment'
@@ -663,7 +663,7 @@ try {
 ### K1. Django 部署检查
 ```powershell
 cd D:\code\GAF\backend
-conda run -n gaf python manage.py check --deploy
+.venv\Scripts\python.exe manage.py check --deploy
 ```
 - ✅ 0 warnings
 - ⚠️ 记录 warning 数（开发环境可接受，生产需修复）
@@ -671,7 +671,7 @@ conda run -n gaf python manage.py check --deploy
 ### K2. 静态文件收集
 ```powershell
 cd D:\code\GAF\backend
-conda run -n gaf python manage.py collectstatic --dry-run
+.venv\Scripts\python.exe manage.py collectstatic --dry-run
 ```
 - ✅ 收集成功
 - ❌ 收集失败（记录错误）
@@ -734,7 +734,7 @@ cd D:\code\GAF
 ```powershell
 # 检查是否有循环导入
 cd D:\code\GAF\backend
-conda run -n gaf python -c "import importlib; [importlib.import_module(app) for app in ['accounts','agents','tasks','pipeline','resources','skills','protocol','device_bridge']]"
+.venv\Scripts\python.exe -c "import importlib; [importlib.import_module(app) for app in ['accounts','agents','tasks','pipeline','resources','skills','protocol','device_bridge']]"
 ```
 - ✅ 所有 app 可独立导入
 - ❌ 循环导入 = 架构设计问题
@@ -818,7 +818,7 @@ rg '^<<<<<<<|^=======$|^>>>>>>>' docs/ .ai-memory/ dev-skills/ rules/ --type md
 ```powershell
 # 扫描项目中的空目录（排除 .git, node_modules, __pycache__, .gitignore 的目录）
 cd D:\code\GAF
-conda run -n gaf python scripts/scan_empty.py D:\code\GAF
+.venv\Scripts\python.exe scripts/scan_empty.py D:\code\GAF
 ```
 - ✅ 无空目录（gitignore 的运行时目录如 logs/、media/ 可接受）
 - ❌ 有空目录 = 残留垃圾或缺失 .gitkeep
@@ -831,7 +831,7 @@ conda run -n gaf python scripts/scan_empty.py D:\code\GAF
 ```powershell
 # 扫描项目中的空文件（排除 __init__.py, .gitkeep, .keep 等）
 cd D:\code\GAF
-conda run -n gaf python scripts/scan_empty.py D:\code\GAF
+.venv\Scripts\python.exe scripts/scan_empty.py D:\code\GAF
 ```
 - ✅ 无意外空文件
 - ❌ 有空文件 = 残留 scaffold 或未完成的文件
@@ -862,7 +862,7 @@ adb devices
 ```powershell
 # 启动后端，调用设备扫描 API，验证能发现真实模拟器
 cd D:\code\GAF\backend
-conda run -n gaf python manage.py runserver
+.venv\Scripts\python.exe manage.py runserver
 # 另一终端：
 $token = (Invoke-WebRequest -Uri "http://localhost:8000/api/v2/accounts/auth/login/" -Method POST -Body '{"username":"admin","password":"admin123"}' -ContentType "application/json" -UseBasicParsing).Content | ConvertFrom-Json | Select -ExpandProperty access
 Invoke-WebRequest -Uri "http://localhost:8000/api/v2/devices/scan/?type=all" -Headers @{Authorization="Bearer $token"} -UseBasicParsing
@@ -909,7 +909,7 @@ print(f"total={total} overdue(>7d)={overdue}")
 if earliest:
     print(f"earliest_first_seen={earliest.first_seen}")
 @
-conda run -n gaf python _check_logs.py
+.venv\Scripts\python.exe _check_logs.py
 Remove-Item _check_logs.py
 ```
 - ✅ overdue = 0（TTL 清理任务正常工作）
@@ -934,7 +934,7 @@ print(f"rows={total} total_occurrences={aggregated['total_occ'] or 0} deduped_ro
 ratio = (aggregated['total_occ'] or 0) / total * 100 if total else 0
 print(f"dedup_ratio={ratio:.1f}%")
 @
-conda run -n gaf python _check_dedup.py
+.venv\Scripts\python.exe _check_dedup.py
 Remove-Item _check_dedup.py
 ```
 - ✅ deduped_rows > 0（dedup 机制在工作）
@@ -946,9 +946,9 @@ Remove-Item _check_dedup.py
 ```powershell
 cd D:\code\GAF\backend
 # 1. 检查 celery beat 是否注册了 cleanup-old-logs 任务
-conda run -n gaf python -c "from config.celery import app; print([name for name in app.conf.beat_schedule if 'log' in name])"
+.venv\Scripts\python.exe -c "from config.celery import app; print([name for name in app.conf.beat_schedule if 'log' in name])"
 # 2. 检查 LOG_RETENTION_DAYS 配置
-conda run -n gaf python -c "import os; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.dev'); import django; django.setup(); from django.conf import settings; print(getattr(settings, 'LOG_RETENTION_DAYS', 'NOT SET'))"
+.venv\Scripts\python.exe -c "import os; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.dev'); import django; django.setup(); from django.conf import settings; print(getattr(settings, 'LOG_RETENTION_DAYS', 'NOT SET'))"
 ```
 - ✅ celery beat 输出含 `cleanup-old-logs`
 - ✅ LOG_RETENTION_DAYS 输出 7（或配置值）
@@ -985,7 +985,7 @@ for e in top:
 if not top:
     print("no error logs")
 @
-conda run -n gaf python _check_top.py
+.venv\Scripts\python.exe _check_top.py
 Remove-Item _check_top.py
 ```
 - 列出 occurrence_count 最高的 10 条 ERROR/CRITICAL 日志
@@ -1031,7 +1031,7 @@ rg '>[A-Z][a-z]+ [A-Z]?[a-z]+<' src/ --type tsx
 ```powershell
 cd D:\code\GAF\frontend
 # Export key sets from each locale and diff
-conda run -n gaf python -c "
+.venv\Scripts\python.exe -c "
 import re, sys
 files = ['src/i18n/locales/zh.ts','src/i18n/locales/en.ts','src/i18n/locales/ja.ts','src/i18n/locales/ko.ts']
 keys = {}
@@ -1070,8 +1070,8 @@ rg "from ['\"]react-i18next['\"]" src/
 ### R1. Playwright 登录冒烟测试
 ```powershell
 cd D:\code\GAF
-conda run -n gaf python -m playwright install chromium
-conda run -n gaf python scripts/e2e/run_all.py browser_login
+.venv\Scripts\python.exe -m playwright install chromium
+.venv\Scripts\python.exe scripts/e2e/run_all.py browser_login
 ```
 - ✅ Login scenario passes (login → dashboard redirect → token set)
 - ❌ Login fails = authentication API broken or login form changed
@@ -1079,7 +1079,7 @@ conda run -n gaf python scripts/e2e/run_all.py browser_login
 ### R2. Playwright 关键导航冒烟（全场景）
 ```powershell
 cd D:\code\GAF
-conda run -n gaf python scripts/e2e/run_all.py
+.venv\Scripts\python.exe scripts/e2e/run_all.py
 # Runs all 5 scenarios: browser_login / console_verify / console_monitor / ai_qa_chat / devices_control_mode
 ```
 - ✅ All scenarios pass
@@ -1103,7 +1103,7 @@ cd D:\code\GAF
 # Check viewport/launch params in scenario files
 rg 'viewport|launch|headless|no_viewport' scripts/e2e/scenarios/ --type py
 # Verify Chromium installed
-conda run -n gaf python -m playwright install --dry-run chromium
+.venv\Scripts\python.exe -m playwright install --dry-run chromium
 ```
 - ✅ Scenarios use `no_viewport=True` (Chrome 134+ compatible) or reasonable viewport
 - ❌ `viewport=None` (doesn't work on Chrome 134+) / viewport too small / Chromium not installed

@@ -53,9 +53,9 @@ SCAN_PATTERNS: list[dict[str, Any]] = [
         "hit_count": 1,
     },
     {
-        "pattern": r"conda run -n gaf|python manage\.py runserver|python -m pytest",
+        "pattern": r"conda run -n gaf|python manage\.py runserver|python -m pytest|(?<!\.venv\\Scripts\\)python\.exe ",
         "n_id": "N188",
-        "description": "Conda 环境",
+        "description": "Python 环境 (.venv)",
         "last_hit": "2026-08-06T13:41:38.142254+00:00",
         "hit_count": 1,
     },

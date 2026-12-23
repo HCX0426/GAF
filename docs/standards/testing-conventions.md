@@ -20,11 +20,11 @@ key_decisions:
 
 | 层 | 框架 | 位置 | 运行命令 |
 |----|------|------|---------|
-| 后端单测 | Django TestCase / pytest-django | `backend/<app>/tests/test_<module>.py` | `conda run -n gaf python manage.py test` |
+| 后端单测 | Django TestCase / pytest-django | `backend/<app>/tests/test_<module>.py` | `.venv\Scripts\python.exe manage.py test` |
 | 前端单测 | Vitest + jsdom + @testing-library/react | `frontend/src/<dir>/__tests__/<Component>.test.tsx` | `npm run test` / `npm run test:coverage` |
 | E2E (Python) | Playwright (sync_playwright) | `scripts/e2e/scenarios/` | `python scripts/e2e/run_all.py <scenario>` |
 | E2E (TypeScript) | @playwright/test (async) | `frontend/e2e/` | `npx playwright test` / `npm run e2e` |
-| agent 节点测试 | pytest + MagicMock | `worker/tests/`（参考 `test_ocr.py`） | `D:\code\environment\conda\envs\gaf\python.exe -m pytest worker/tests/ -q` |
+| agent 节点测试 | pytest + MagicMock | `worker/tests/`（参考 `test_ocr.py`） | `.venv\Scripts\python.exe -m pytest worker/tests/ -q` |
 
 > **agent 节点测试层**：测试范围覆盖 agent 引擎节点（`template_match` / `OCR` / `click` / `wait` 等）。覆盖要求：节点关键方法（非 happy path）必须有单测（如 `_get_image` fallback / `execute` fail_result），详见 §7。
 
@@ -133,8 +133,8 @@ class TaskDispatchTest(TestCase):
 ### 2.7 覆盖率
 
 ```powershell
-conda run -n gaf coverage run manage.py test
-conda run -n gaf coverage report
+.venv\Scripts\python.exe -m coverage run manage.py test
+.venv\Scripts\python.exe -m coverage report
 ```
 
 - 配置在 `pyproject.toml [tool.coverage.run]` / `[tool.coverage.report]`
@@ -217,13 +217,13 @@ npm run test:coverage
 
 ```powershell
 # 单场景
-conda run -n gaf python scripts/e2e/run_all.py browser_login
+.venv\Scripts\python.exe scripts/e2e/run_all.py browser_login
 
 # 全部 10 场景
-conda run -n gaf python scripts/e2e/run_all.py
+.venv\Scripts\python.exe scripts/e2e/run_all.py
 
 # 非零退出码（CI 用）
-conda run -n gaf python scripts/e2e/run_all.py --strict
+.venv\Scripts\python.exe scripts/e2e/run_all.py --strict
 ```
 
 ### 4.2 编写规范
@@ -249,7 +249,7 @@ with sync_playwright() as p:
 ### 4.3 Chromium 安装
 
 ```powershell
-conda run -n gaf python -m playwright install chromium
+.venv\Scripts\python.exe -m playwright install chromium
 ```
 
 ### 4.4 浏览器交互测试 (Playwright / browser-use)
@@ -262,10 +262,10 @@ conda run -n gaf python -m playwright install chromium
 
 ```powershell
 # Ensure Chromium binary is installed
-conda run -n gaf python -m playwright install chromium
+.venv\Scripts\python.exe -m playwright install chromium
 
 # Run the bundled login smoke test
-conda run -n gaf python scripts/e2e/run_all.py browser_login
+.venv\Scripts\python.exe scripts/e2e/run_all.py browser_login
 ```
 
 Python snippet for ad-hoc checks:

@@ -12,9 +12,9 @@ N194 fix (2026-07-28, BD2 资源包没绑定根因):
     - 数据迁移 / 备份恢复后, FK 丢失
 
 Usage:
-    conda run -n gaf python manage.py bind_resource_packs            # 执行
-    conda run -n gaf python manage.py bind_resource_packs --dry-run  # 预览
-    conda run -n gaf python manage.py bind_resource_packs --include-devices  # 同时修 Device.game_profile
+    .venv\Scripts\python.exe manage.py bind_resource_packs            # 执行
+    .venv\Scripts\python.exe manage.py bind_resource_packs --dry-run  # 预览
+    .venv\Scripts\python.exe manage.py bind_resource_packs --include-devices  # 同时修 Device.game_profile
 """
 from django.core.management.base import BaseCommand
 from workers.models import Device

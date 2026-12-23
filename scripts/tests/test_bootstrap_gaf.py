@@ -75,14 +75,22 @@ class TestBootstrapGaf(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    # ---- 1. conda env check ---------------------------------------------
+    # ---- 1. repo .venv check --------------------------------------------
 
-    def test_conda_env_check(self) -> None:
-        """Step 1: gaf_init.sh requires conda gaf env; we verify by running a
-        python interpreter via `conda run -n gaf`."""
-        # Use the real `conda run -n gaf python -c ...` to verify the env works
+    def test_venv_env_check(self) -> None:
+        """Step 1: gaf_init.sh requires the repo-local .venv (uv managed).
+
+        f5b5110 (2026-12-22) moved the toolchain from conda to `uv sync`; this
+        asserts the same interpreter the scripts use, so a regression back to a
+        bare `python` (system interpreter, no project deps) fails here.
+        """
+        venv_python = self.repo_root / ".venv" / "Scripts" / "python.exe"
+        self.assertTrue(
+            venv_python.is_file(),
+            f"repo .venv missing: {venv_python} (fix: uv sync --locked --extra dev --extra worker)",
+        )
         proc = subprocess.run(
-            ["conda", "run", "-n", "gaf", "python", "-c", "import sys; print(sys.executable)"],
+            [str(venv_python), "-c", "import sys; print(sys.executable)"],
             cwd=str(self.repo_root),
             env=self.env,
             capture_output=True,
@@ -93,12 +101,12 @@ class TestBootstrapGaf(unittest.TestCase):
         )
         self.assertEqual(
             proc.returncode, 0,
-            f"conda gaf env not functional: stderr={proc.stderr!r}",
+            f"repo .venv not functional: stderr={proc.stderr!r}",
         )
-        # The python path should mention gaf env (e.g. .../envs/gaf/...)
+        # The interpreter must BE the repo .venv, not a system/uv-managed python.
         self.assertIn(
-            "gaf", proc.stdout.lower(),
-            f"python executable path should include 'gaf': {proc.stdout!r}",
+            ".venv", proc.stdout.replace("\\", "/").lower(),
+            f"python executable should live under the repo .venv: {proc.stdout!r}",
         )
 
     # ---- 2. .ai-memory bootstrap ---------------------------------------

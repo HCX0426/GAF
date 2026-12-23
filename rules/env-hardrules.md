@@ -10,8 +10,8 @@ alwaysApply: true
 
 ## Python 环境 (N188)
 
-1. 所有 Python 命令必须 `conda run -n gaf python ...`（或先 `conda activate gaf`）
-2. 环境名固定 `gaf`；Python 必须 3.11.15（系统 3.10 不可用）
+1. 所有 Python 命令必须 `.venv\Scripts\python.exe ...`（`uv sync` 装出的仓库内 venv；Linux/macOS 用 `.venv/bin/python`）
+2. 版本由 `pyproject.toml` + `uv.lock` 决定，规则里不写死；找不到 `.venv` 先跑 `uv sync --locked`
 3. 大/中修改开工前跑 `bash scripts/gaf_init.sh`
 4. 多行 `python -c` 禁止 → 写临时 .py 再执行
 

@@ -17,16 +17,14 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-# Resolve a usable Python interpreter (N188 conda gaf hard rule).
-# Priority: $GAF_PYTHON env var > conda gaf env > PATH python.
+# Resolve a usable Python interpreter (N188: repo .venv from uv sync).
+# Priority: $GAF_PYTHON env var > repo .venv > PATH python.
 # Avoids the Windows Store python stub (exit 9009) silently failing checks.
 GAF_PYTHON_BIN="${GAF_PYTHON:-}"
 if [[ -z "$GAF_PYTHON_BIN" ]]; then
     for candidate in \
-        "$HOME/miniconda3/envs/gaf/bin/python" \
-        "$HOME/miniconda3/envs/gaf/python.exe" \
-        "/d/code/environment/conda/envs/gaf/python.exe" \
-        "/c/Users/$USERNAME/miniconda3/envs/gaf/python.exe"; do
+        "$REPO_ROOT/.venv/bin/python" \
+        "$REPO_ROOT/.venv/Scripts/python.exe"; do
         if [[ -x "$candidate" ]]; then
             GAF_PYTHON_BIN="$candidate"
             break

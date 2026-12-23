@@ -93,7 +93,7 @@ d7_index_consistency:
     - N176  # 单对话批量 spec 单 commit (L1-中)
     - N177  # 分级测试策略 (L1-中, tech-stack §9.2 基线)
     - N181  # 规则退役机制 (L1-中, failure-modes §退役流程)
-    - N188  # conda gaf 环境 (L0 硬约束, env-hardrules.md)
+    - N188  # .venv 环境 (L0 硬约束, env-hardrules.md)
     - N190  # PowerShell shell 硬约束 (L0, env-hardrules.md §Shell)
     - N192  # 双调试视角 (L0, env-hardrules.md 检查清单)
     - N193  # 任务归属硬约束 (L0, env-hardrules.md 检查清单)

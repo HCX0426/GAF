@@ -6,7 +6,7 @@
   集成模型、迁移前置都在那里，本项目不重复写。
 
 ## 项目专属规则
-- `rules/env-hardrules.md` — 每次对话都适用的硬约束：conda gaf（3.11.15）、PowerShell 7、
+- `rules/env-hardrules.md` — 每次对话都适用的硬约束：Python 环境见 N188、PowerShell 7、
   Git 回退前检查、Commit message 纪律（N188/N190/N207/N208 + N192/N204 常驻提醒）。
 - `rules/project_rules.md` — GAF 项目规则：环境/端口、代码规范与跨平台约束、文档分层、
   Git 粒度与授权边界、L3 循环模式、变更操作与同步检查、技术债务、N## 出清。

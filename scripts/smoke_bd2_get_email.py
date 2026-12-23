@@ -2,7 +2,7 @@
 the live game window.
 
 Usage (from GAF root):
-    conda run -n gaf python scripts/smoke_bd2_get_email.py
+    .venv\Scripts\python.exe scripts/smoke_bd2_get_email.py
 
 Not a pytest test (manual smoke run only; the name deliberately does not
 start with ``test_`` so a bare ``pytest`` at the repo root won't collect it).

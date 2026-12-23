@@ -11,9 +11,9 @@ DB 中 task id=3 之前是旧 steps 格式, 与已转换为新 schema 的 pipeli
 4. 报告同步结果 (新增/更新/跳过).
 
 用法:
-    conda run -n gaf python scripts/sync_brown_dust_pipelines_to_db.py
-    conda run -n gaf python scripts/sync_brown_dust_pipelines_to_db.py --game BrownDust-II
-    conda run -n gaf python scripts/sync_brown_dust_pipelines_to_db.py --dry-run
+    .venv\Scripts\python.exe scripts/sync_brown_dust_pipelines_to_db.py
+    .venv\Scripts\python.exe scripts/sync_brown_dust_pipelines_to_db.py --game BrownDust-II
+    .venv\Scripts\python.exe scripts/sync_brown_dust_pipelines_to_db.py --dry-run
 
 注意:
 - 默认 --game BrownDust-II, 可通过 --game 指定其他游戏.
