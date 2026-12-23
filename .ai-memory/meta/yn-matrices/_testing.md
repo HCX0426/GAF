@@ -1,7 +1,7 @@
 ---
 summary: 测试套件环境依赖 Y/N 矩阵 — 环境依赖/命令卡死/复制粘贴重命名/认证图片blob/Python import遗漏/实机测试流程
 applies_to: [test-environment, copy-paste, auth-image, python-import, reflection, real-device-test]
-last_updated: 2026-08-17
+last_updated: 2026-12-24
 source: Split from yn-matrices.md (Phase 4 Task 4.2)
 ---
 
@@ -14,7 +14,7 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 | N## | evidence_source | 验证方式 |
 |-----|-----------------|---------|
 | N118 (测试套件环境依赖) | `scripts/tests/test_gaf_commit_wrapper.py` (_find_bash) + `test_session_active.py` (binding hash) + `scripts/tests/run_all.py` (explicit module list) | `pytest scripts/tests/test_gaf_commit_wrapper.py scripts/tests/test_session_active.py` |
-| N119 (命令卡死, 无独立 Y/N 矩阵) | `project_rules.md §5.9` 88 行 N119 4 原则 + 档位表 + `failure-modes.md N119` | grep `N119` rules/project_rules.md |
+| N119 (命令卡死, 无独立 Y/N 矩阵) | `lessons/N119-m2b-command-hang.md` (N119 4 原则 + 档位表) + `archived-yn-matrices/_ai-autonomy.md` N111 段 | grep `N119` .ai-memory/lessons/ |
 | N142 (复制-粘贴重命名) | `verify_r37_p1_playwright.py` Playwright 全 4 页烟测 + grep 旧名残留 | `grep -n "<OldName>" <NewFile>` 应 0 结果 |
 | N143 (认证图片 blob) | `frontend/src/api/client.ts` axios baseURL + `revokeObjectURL` cleanup + `verify_r37_p1_playwright.py` failed responses = [] | grep `responseType.*blob\|createObjectURL\|revokeObjectURL` frontend/src/ |
 | N147 (Python import + 端到端验证) | `ruff check --select F821` undefined name + Playwright E2E 截图流 + agent 日志无 NameError | `ruff check --select F821 backend/ agent/` exit 0 |
@@ -63,7 +63,7 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 ### N119 命令卡死让用户手动结束 (参考, 无独立 Y/N 矩阵)
 
 > **注**: N119 (M2.B 闭环) 是 N111 (命令超时主动中止) 的强化版本, 关于 "命令卡死让用户手动结束" 的反模式。
-> N119 的完整规则在 `project_rules.md §5.9` (88 行新规则: N119 4 原则 + 档位表 + 正确模式 vs 反模式)。
+> N119 的完整规则在 `lessons/N119-m2b-command-hang.md` (N119 4 原则 + 档位表 + 正确模式 vs 反模式)。
 > N119 与 N111 同根因 (工具调用治理缺位), 反思时按 N111 Y/N 矩阵检查即可, N119 提供更细粒度的档位表。
 >
 > **N119 4 原则** (摘要):
@@ -72,7 +72,7 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 > - ✅ 0 输出 + 超预期必须 StopCommand 杀
 > - ✅ 主动结束 ≠ 失败 = AI 成熟标志
 >
-> **详细**: `failure-modes.md N119` + `architecture-mistakes.md #47`
+> **详细**: `failure-modes.md N119` + `lessons/N119-m2b-command-hang.md`
 
 ### ㉖ N142 复制-粘贴重命名必须更新所有标识符 Y/N 矩阵 (R37-P1 闭环 — 加项)
 

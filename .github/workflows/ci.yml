@@ -245,7 +245,7 @@ jobs:
           name: e2e-failure-logs
           path: |
             .trash/.e2e-failures.log
-            ops/why-skipped.md
+            .ai-memory/ops/why-skipped.md
           retention-days: 30
           if-no-files-found: ignore
       - name: Notify on failure

@@ -1,7 +1,7 @@
 ---
 summary: AI 决策/节奏/入口/推进自决 Y/N 矩阵 — 自决范围/命令超时/节奏/入口/推进/大修改架构视角
 applies_to: [ai-decision, command-timeout, task-progression, architecture, reflection]
-last_updated: 2026-07-18
+last_updated: 2026-12-24
 source: Split from yn-matrices.md (Phase 4 Task 4.2)
 ---
 
@@ -33,7 +33,7 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 - ❌ NEVER 把 P1/P2 已有计划任务推给用户选 (N93+N109 反模式)
 - ❌ NEVER 等命令到 Trae session 5min 强制 timeout (AI 应主动提前 StopCommand, N111)
 
-### ㉙ N172 AI 主动用 subagent + 真沉淀 Y/N 矩阵（必填, L1-大 5 层分发）
+### ㉙ N172 AI 主动用 subagent + 真沉淀 Y/N 矩阵（必填, 按 lessons-rules 落层）
 
 > **触发条件**（任意一条即触发）:
 > - AI 在 L3 循环中或处理 TD 列表时, 剩余 ≥ 2 个独立任务
@@ -50,7 +50,7 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 | 4 | 主会话是否统一更新 `active.md` + commit (避免 subagent 并行 commit 冲突)? | ☐ | git log + active.md diff |
 | 5 | AI 说"应该沉淀" 时, 是否在同一回复内调用 Write/Edit 工具写文档? | ☐ | 工具调用记录 |
 | 6 | 沉淀完成是否列出实际修改的文件路径 (lesson + failure-modes + handbook + rules + yn-matrices)? | ☐ | 回复中文件路径列表 |
-| 7 | L1 分级是否正确 (L1-小 2 层 / L1-中 3 层 / L1-大 5 层)? | ☐ | 沉淀位置与 §6.2 表格一致 |
+| 7 | 沉淀是否按写入门槛/查重/升级标准落层, 未过度分发? | ☐ | 对照 `dev-skills/docs/lessons-rules.md` §3–§6 |
 | 8 | (spec-49) 隐性冲突 Grep 检测: subagent 任务描述中提到的 "目标文件引用" 是否 Grep 交叉? | ☐ | Grep 任务描述中提到的 .md 文件 |
 | 9 | (spec-49) 质量抽查 1 文件: 每个 subagent 至少 Read 1 个修改文件验证内容? | ☐ | Read 工具调用记录 |
 | 10 | (spec-49) subagent prompt 必含 3 条规则摘要 (commit 规范 + 禁 --no-verify + 禁版本号)? | ☐ | Task 工具 prompt 内容检查 |
@@ -122,20 +122,20 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 
 > **合并理由**: 原三矩阵 (N113 节奏 / N115 入口 / N127 推进) 的 "AI 必做" 段内容高度重复 (都含 "commit 后推进 + 报告 ≤5 行 + NEVER 问是否继续"), 现合并为单一矩阵 + 共用硬约束块 + 各自保留差异化检查项。
 > **触发条件** (任意一条即触发):
-> - AI 完成任务 commit 成功 + §6.2 子分级分发 OK，准备推进下一段
+> - AI 完成任务 commit 成功 + 教训已按 lessons-rules 落层，准备推进下一段
 > - 用户原话 "继续" / "做完后继续" / "下一步" / 没说"停下来"
 > - AI 想报告完停下问"下一步开始吗?" / "是否继续?" / "你想做 X 还是 Y?"
 > - ROADMAP.md 全部 P1/P2 都完成 (停下报告，不需推)
-> - §6.2 子分级分发失败 (L1 任一层未写) (停下报告)
+> - 教训未按 lessons-rules 落层 (停下报告)
 
 **Y/N 检查表** (合并, 差异化项标来源):
 | # | 检查项 | 来源 | Y/N | 验证 |
 |:-:|--------|:---:|:---:|------|
 | 1 | 本轮 commit 成功 (`git log --oneline -1` 有新 hash) | 共用 | | `git log --oneline -1` |
-| 2 | §6.2 子分级分发完成 (按 L1-小/中/大子分级分发, 见 project_rules §6.2) | 共用 | | `grep N113/N115/N127 <各层文件>` |
+| 2 | 教训已按 `dev-skills/docs/lessons-rules.md` §3/§5 落层 (门槛 + 查重 + 升级) | 共用 | | `grep N113/N115/N127 <各层文件>` |
 | 3 | R## 阶段标 ✅ 已更新 (如有阶段) | 共用 | | `pending-roadmap.md` 阶段行 |
 | 4 | pending-roadmap.md 还有 P1/P2 未完成 | 共用 | | `grep "❌ 待开始" docs/pending-roadmap.md` |
-| 5 | 报告内容 ≤ 5 行 (commit hash + §6.2 子分级分发 + ROADMAP 状态 + 下一段任务) | N115 | | 文本输出行数 |
+| 5 | 报告内容 ≤ 5 行 (commit hash + 沉淀落层 + ROADMAP 状态 + 下一段任务) | N115 | | 文本输出行数 |
 | 6 | 立即按 7 步流程第 1 步选下一段 (不需问"go"/"开始") | N113 | | 文本输出证明 |
 | 7 | 跨类别推进: 当前类别完成后立即推进下一类别 | N127 | | 观察对话流 |
 | 8 | 自决选任务: 按 ROI/依赖/优先级自选, 写理由到 plan (N109 §3.6) | N115/N127 | | pending-roadmap.md |
@@ -143,7 +143,7 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 
 **AI 必做 (共用硬约束 — 适用于 N113/N115/N127 全部)**:
 - ✅ **完成 commit 后立即进入下一段** (无停顿, 无问"是否开始" / "是否继续" / "下一步")
-- ✅ **报告 ≤ 5 行** (commit hash + §6.2 子分级分发 + R## 标 + 下一段预告)
+- ✅ **报告 ≤ 5 行** (commit hash + 沉淀落层 + R## 标 + 下一段预告)
 - ✅ **AI 自选下一任务** (按 ROI/依赖/优先级, 写理由到 plan)
 - ✅ **跨类别推进**: 当前类别完成 → 立即推进下一类别 (不等用户回应)
 - ✅ **N109 + N113/N115/N127 关系**: N109 决策自决 (选任务/拆子任务) + N113/N115/N127 推进自决 (不停下等用户) = AI 完全自治
@@ -155,12 +155,12 @@ source: Split from yn-matrices.md (Phase 4 Task 4.2)
 | "停下来" / "暂停" / "等我决定" | 停下报告, 等用户 |
 | 没有用户消息 + 本轮已 commit + 仍有 pending | 默认进入第 1 步 (节奏自决) |
 | 没有用户消息 + 本轮已 commit + 全部 P1/P2 完成 | 停下报告 (N101 状态诚实) |
-| §6.2 子分级分发失败 (L1 任一层未写) | 停下报告, 提醒补足 |
+| 教训未按 lessons-rules 落层 | 停下报告, 提醒补足 |
 | 跨工作区/重写 history/不可逆删除 (N109 3 类需授权) | 停下报告, 等用户授权 |
 
 **报告模板 (≤ 5 行, 必背)**:
 ```text
-✅ P-020-D 完成, commit 7a8b9c0, §6.2 子分级分发 OK. 进入 P-024-2 升级阈值配置
+✅ P-020-D 完成, commit 7a8b9c0, 沉淀落层 OK. 进入 P-024-2 升级阈值配置
 ✅ R24 阶段完成 (8 commit). 下一段: P-020-A 恢复日志 API
 ✅ P-020 全套完成 (4 commit, 30 测试). 下一段: M1.A.2 j 类收尾
 ```

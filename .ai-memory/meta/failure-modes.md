@@ -145,16 +145,16 @@ last_manual_edit: 2026-07-23
 
 | N## | 主题 | 家族主条目 | Y/N 矩阵位置 |
 |:---:|------|-----------|--------------|
-| N107/N110/N114 | commit 透传 bug 早期变体 | N105 | `_workflow.md` N105 段 |
+| N107/N110/N114 | commit 透传 bug 早期变体 | N105 | `_workflow-commit.md` §1 ⑬ N114 段（N105 硬约束见 `project_rules.md §3.4`） |
 | N113/N115/N127 | AI 决策自决早期变体 | N109 | `archived-yn-matrices/_ai-autonomy.md` N109 段 |
 | N119 | 命令挂起 | N111 | `archived-yn-matrices/_ai-autonomy.md` N111 段 |
 | N128/N130 | 文档诚实标记早期变体 | N126 | `archived-yn-matrices/_honest-status.md` N126 段 |
 | N147 | 测试先于理解早期变体 | N156 | `_testing.md` N156 段 |
-| N153 | pre-commit stash 早期变体 | N150 | `_workflow.md` §7 N150 段 |
+| N153 | pre-commit stash 丢失防护 | N150 | `_workflow-commit.md` §7 N153 段 |
 | N155 | 黑屏 agent storm 早期变体 | N154 | `archived-yn-matrices/_misc.md §12 platform-env` (spec-25 Phase 5 TD-248 从 `archived-yn-matrices/_ai-autonomy.md §㉖` 迁入, 主 lesson 在 platform-env topic) |
-| N162 | 上下文预算早期变体 | N160 | `_workflow.md` ㊲ N160/N162 Y/N 矩阵段 (TD-316 修复 2026-07-21, 原引用 `_command-errors.md` 断链) |
+| N162 | 上下文预算早期变体 | N160 | `archived-yn-matrices/_workflow-reflection.md` ㊲ N160/N162 段 |
 | N163 | 自决不推卸早期变体 | N161 | `archived-yn-matrices/_ai-autonomy.md` N161 段 |
-| N169 | TD "延后" 语义 + L3 循环被动触发早期变体 (spec-33 Phase 4 合并) | N166 | `_workflow.md` N166 段 |
+| N169 | TD "延后" 语义 + L3 循环被动触发早期变体 (spec-33 Phase 4 合并) | N166 | `archived-yn-matrices/_workflow-spec.md` ㉝ N166 段（合并说明见 `_workflow-commit.md` ㊱） |
 
 ## 加载策略 (AI 自决 — N132 强化, v9.3 归一化)
 
@@ -174,7 +174,7 @@ last_manual_edit: 2026-07-23
 | N<编号> | <一句话失败名> | <1 行硬约束> | `lessons/<topic>_<date>-n<编号>-<slug>.md` |
 ```
 
-**配套动作** (L1-大 5 层分发; 通用写入门槛与追加方式见 `dev-skills/docs/lessons-rules.md` §3–§4):
+**配套动作** (落层与写入门槛见 `dev-skills/docs/lessons-rules.md` §3–§4; 下列 1–5 全部只在条目适用时执行):
 1. 创建 lesson 文件: `.ai-memory/lessons/<topic>_<date>-n<编号>-<slug>.md` (topic 见 `lessons/README.md`)
 2. 在 `yn-matrices/_<topic>.md` 追加 `### ⑲ N<编号> ...` Y/N 矩阵段
 3. 在 `yn-matrices.md` 索引表对应 topic 行的"包含 N##"列追加 `N<编号>`

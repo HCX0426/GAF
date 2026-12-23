@@ -40,7 +40,7 @@ related_files:
 |:-:|--------|:---:|----------|
 | 1 | 用户对话中的工作模式要求已沉淀到 project_rules.md | | `git diff .trae/rules/project_rules.md` |
 | 2 | 用户对话中的反模式已沉淀到 failure-modes.md N## + lessons/ | | `git log --oneline .ai-memory/lessons/` |
-| 3 | L1 教训按 §6.2 子分级分发 (L1-小→2层/L1-中→3层/L1-大→5层含新 N##), 未过度分发 | | 自检 |
+| 3 | L1 教训按 `dev-skills/docs/lessons-rules.md` §3/§5 的写入门槛与升级标准落层, 未过度分发 | | 自检 |
 | 4 | 沉淀后跑 sync_ai_memory.py 验证索引一致 | | `python scripts/bootstrap/sync_ai_memory.py --check` |
 | 5 | 沉淀后跑 sync_skills.py --check 验证 5 skills+1 rule 同步 | | `python scripts/bootstrap/sync_skills.py --check` |
 
@@ -48,9 +48,9 @@ related_files:
 - ✅ **判定标准** (只问 1 个问题): "用户说的这句话, 下次对话 AI 是否需要遵守?" → 是 → 必须沉淀 / 否 → 不沉淀
 - ✅ **当轮任务结束前完成沉淀**: 不等用户提醒, 不留到下次对话
 - ❌ **禁止** 用户要求只在当前对话生效
-- ❌ **禁止** 沉淀时只写 lessons 不更新 rules (L1 教训必须按 §6.2 子分级分发, L1-小不创建 lesson/N##/Y/N 矩阵)
+- ❌ **禁止** 沉淀时只写 lessons 不更新 rules (L1 教训须按 `dev-skills/docs/lessons-rules.md` §3/§5 落层; 达不到写入门槛的候选不进库, 更不建 lesson/N##/Y/N 矩阵)
 
-> **交叉引用**: N173 spec/plan 用时测量 + AI 自决沉淀 (L1-大 5 层分发) 详见 [_workflow-spec.md](_workflow-spec.md) §㉙
+> **交叉引用**: N173 spec/plan 用时测量 + AI 自决沉淀 详见 [_workflow-spec.md](_workflow-spec.md) §㉙
 
 ### ㉟ N164 L1/L2 不加载教训内容 Y/N 矩阵 (AI 元认知系统)
 

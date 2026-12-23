@@ -7,7 +7,7 @@ last_manual_edit: 2026-07-26
 load_when: [commit, hook, skill, pre-commit, .trash, 文件命名, git]
 priority: high
 symptom: [workflow-commit, commit-spec, hook-failure, skill-sync, trash-cleanup]
-solution: commit/hook/skill 治理 Y/N 矩阵 (N95/N96/N114/N117/N122/N124/N125/N126/N140/N150/N165/N169/N170) + evidence_source 表; 详见 §1 各家族
+solution: commit/hook/skill 治理 Y/N 矩阵 (N95/N96/N97/N114/N117/N122/N124/N125/N126/N140/N150/N153/N165/N169/N170) + evidence_source 表; 详见 §1 各家族
 related_files:
   - rules/project_rules.md
   - .pre-commit-config.yaml
@@ -24,32 +24,44 @@ related_files:
 
 | N## | evidence_source | 验证方式 |
 |-----|-----------------|---------|
-| N95 (分级分发) | `project_rules.md §6.2` L0/L1-小/中/大 子分级表 + lesson 文件 frontmatter `priority` 字段 | grep `priority:.*high\|priority:.*medium` .ai-memory/lessons/*.md |
+| N95 (分级分发) | `dev-skills/docs/lessons-rules.md` §3 写入门槛 + §5 升级标准 + §6 防膨胀; 落点见 `project_rules.md §3.8` + lesson 文件 frontmatter `priority` 字段 | grep `priority:.*high\|priority:.*medium` .ai-memory/lessons/*.md |
 | N96 (L1/L2/L3 加载) | `scripts/gaf_init.sh` (L1) + `sync_ai_memory.py` (L3) + Read 计数 in session | `bash scripts/gaf_init.sh` exit 0 + sync_ai_memory.py --query 返回条数 |
+| N97 (evidence 必须进仓库) | `.gitignore` 知识系统段 (evidence/ 明确标注"必须 commit") + `evidence/YYYY-MM-DD/<task>/` 已填产物 + commit 内 `git ls-files` 结果 | `git ls-files .ai-memory/evidence \| wc -l` > 0 且 `git status` 无 evidence 未跟踪项 |
 | N114 (pre-commit staged-only) | `.pre-commit-config.yaml` 4 hook `pass_filenames: true` + `types: [file]` | `grep "pass_filenames\|types:" .pre-commit-config.yaml` |
 | N117 (决策树 changelog) | **已移除 (2026-12-22)**: sync_skills/决策树 changelog 机制随 .skills/ 迁移删除, 本节仅存档 | N/A |
 | N122 (scripts/ 维护) | `scripts/frontmatter.py` 复用 + `sync_docs_index.py` 重建 + e2e documentation 场景 | `pytest scripts/tests/test_e2e_run_all.py -k documentation` |
 | N124/N125/N126 (工作流治理 + .trash + 诚实标记) | `.trash/README.md` manifest + grep "(N126 验证)" + `pending-roadmap.md §二.20` | `ls .trash/` + `grep "(N126 验证)" docs/` |
 | N140 (文件命名禁版本号) | `Get-ChildItem -Recurse` 扫描 + git log 同一文件多次 commit | `Get-ChildItem -Recurse | Where BaseName -match 'v\d+'` 应空 |
-| N150 (hook 失败根因修复) | `gaf_governance_batch.py` 13 check pass + TD-NNN 登记 + `--no-verify` 检查 | `git log --grep "no-verify"` 应空 + `pre-commit run --all-files` PASS |
+| N150 (hook 失败根因修复) | `gaf_governance_batch.py` 24 check pass + TD-NNN 登记 + `--no-verify` 检查 | `git log --grep "no-verify"` 应空 + `pre-commit run --all-files` PASS |
 | N165/N169/N170 (合并) | `project_rules.md §3.4` N170 硬约束 + `§4.8` N169 硬约束 + L2 handbook Part 2 | grep `N170\|N169` rules/project_rules.md |
 
 ## §1 workflow — commit/hook/skill 治理
 
 ### ⑥ N95 分级分发 Y/N 矩阵
 
-> **单一权威源**: `project_rules.md §6.2` (L0/L1-小/L1-中/L1-大 子分级表 + 判定流程)
-> 本节仅保留 Y/N 检查项, 完整判定流程和分发层表见 §6.2
+> **单一权威源**: `dev-skills/docs/lessons-rules.md` (写入门槛 / 追加方式 / 升级标准 / 防膨胀 / 夜间 review)
+> GAF 落点见 `project_rules.md §3.8`; 本节仅保留 Y/N 检查项, 不复述规则正文
 
 | # | 检查项 | Y/N |
 |:-:|--------|:---:|
-| 1 | 写完教训后问了 2 个问题 (L0 vs L1? L1-小/中/大?) | |
-| 2 | L1-小: 只更新 rules + handbook (2 层), 未创建 lesson/N##/Y/N 矩阵 | |
-| 3 | L1-中: 更新 lesson + rules + handbook (3 层), 未写 Y/N 矩阵/N## | |
-| 4 | L1-大: 5 层全分发 (lesson + arch-mistakes + yn-matrices + rules + failure-modes 索引) | |
-| 5 | 未把小改动过度分发 (反例: N170 分发到 7 个地方) | |
+| 1 | 候选教训经用户确认后才写入 (lessons-rules §3 写入门槛)? | |
+| 2 | 新教训先查重, 同根因合并到原条目并累计日期 (§4)? | |
+| 3 | 同一教训 ≥3 个独立日观察到 → 转移升级为常驻标准, 原条目留痕不删 (§5)? | |
+| 4 | 会话内纠正 → 落 lessons/rules; 跨项目通用编码陷阱 → dev-skills `code-pitfalls` | |
+| 5 | 未把小改动过度分发 (反例: 一条 commit 弹窗规则铺到 7 个文件) | |
 
 ### ⑦ N96 L1/L2/L3 加载 Y/N 矩阵（必填，缺一层即视为未闭环）
+
+### ⑧ N97 evidence 产物必须进仓库 Y/N 矩阵
+
+> **来源**：`failure-modes.md` Dormant 表 N97 行（M0.M 闭环）；`evidence/` 是反思飞轮的读侧，
+> 不进仓库 = 下个会话读不到，飞轮空转。
+
+| # | 检查项 | Y/N |
+|:-:|--------|:---:|
+| 1 | 本轮 `evidence/YYYY-MM-DD/<task>/` 下的已填产物在 commit 内（`git ls-files` 能列出）? | |
+| 2 | `evidence/` 没有被加进 `.gitignore` / `.git/info/exclude`? | |
+| 3 | 收尾报告列出了 evidence 实际路径（不只说"已记录"）? | |
 
 | 层级 | 触发 | 验证 | Y/N |
 |------|------|------|:---:|
@@ -244,7 +256,7 @@ related_files:
 
 ### ㊱ N165/N169/N170 已合并
 
-> **合并原因**: N165 → N170 (commit 弹窗规则家族) / N169 → N166 (L3 循环被动触发家族) / N170 是 L1-小改动过度分发反例 (§6.2 L1-小不应有 Y/N 矩阵)
+> **合并原因**: N165 → N170 (commit 弹窗规则家族) / N169 → N166 (L3 循环被动触发家族) / N170 是小改动过度分发的反例 (按 lessons-rules §3/§6 不应铺成 Y/N 矩阵)
 > **检查项归属**:
 > - N165/N170 (commit -F 弹窗 + PowerShell heredoc) → `project_rules.md §3.4` N170 硬约束 + `ai-operating-handbook.md` Part 2 命令使用段 (L2 硬加载)
 > - N169 (TD "延后" 语义 + TD 处理顺序) → `project_rules.md §4.8` 硬约束
@@ -301,6 +313,25 @@ related_files:
 6. 登记新 TD（如有）+ 创建新 lesson（如有可复用经验）
 
 **同根因家族**: N82 (审计错觉) + N91 (hook 失败映射) + N105 (`--no-verify` 透传) + N110 (lint 阻塞) + N114 (hook 误用) + N126 (诚实标记) + N128 (3 步验证) + **N150 (本条 hook 失败根因修复)** — 同根因 (hook 治理缺位)
+
+### N153 commit 前暂存完整性（stash 丢失防护）
+
+> **来源**：`lessons/N150-n153-pre-commit-stash-governance.md` N153 段；与 N150 同属 pre-commit 治理家族。
+> **跨引用**：N150（hook 失败根因修复）、`project_rules.md §3.4` 分段提交步骤 5
+
+**触发**：commit 前有未暂存变更（`git status` 出现 `Changes not staged for commit`）。
+
+**机制**：pre-commit 检测到未暂存文件会 `git stash push --keep-index`，hook 跑完再恢复；
+Windows 文件锁（IDE / 索引进程占用）会让恢复失败，stash 只 warning 不报错 → 变更静默丢失。
+
+| # | 检查项 | Y/N |
+|---|--------|-----|
+| 1 | **Y**: commit 前 `git status` 确认没有 `Changes not staged for commit` 行？ | |
+| 2 | **Y**: 不想 commit 的变更先手动 `git stash`，commit 后 `git stash pop`？ | |
+| 3 | **Y**: 跨文件依赖场景（脚本 + 配置 + 测试同时改）用 `git add -A` 单次 commit（无未暂存文件即不触发 stash）？ | |
+
+**恢复**（已丢失时）：pre-commit patch 在 `~/.cache/pre-commit/patch<timestamp>-<pid>` →
+`git restore .` → `git apply --3way <patch>`。
 
 ### ㊷ N215 对话起始未加载 orchestrator Y/N 矩阵 (2026-09-01 补登, workflow)
 

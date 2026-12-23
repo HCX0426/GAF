@@ -61,11 +61,43 @@ def _data_rows(text: str) -> list[str]:
 def test_appends_one_row_under_cap(tmp_path):
     path = _make_baseline(tmp_path, rows=3)
 
-    batch._append_performance_baseline(tmp_path, 24, 24, 1.5, [])
+    # A different outcome from the last row (23/24 failed) is always recorded.
+    batch._append_performance_baseline(tmp_path, 24, 24, 1.5, ["check_a"])
 
     rows = _data_rows(path.read_text(encoding="utf-8"))
     assert len(rows) == 4
-    assert "| 24 | 24 | 1.50 | all pass |" in rows[-1]
+    assert "| 24 | 24 | 1.50 | FAILED: check_a |" in rows[-1]
+
+
+def test_repeated_all_pass_row_is_not_appended(tmp_path):
+    # Same pass/total as the last row → no trend information, and appending it
+    # would leave the working tree dirty after every commit.
+    path = _make_baseline(tmp_path, rows=3)
+    before = path.read_text(encoding="utf-8")
+
+    batch._append_performance_baseline(tmp_path, 24, 24, 1.5, [])
+
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_pass_count_change_is_appended(tmp_path):
+    path = _make_baseline(tmp_path, rows=3)
+
+    batch._append_performance_baseline(tmp_path, 23, 24, 1.5, [])
+
+    rows = _data_rows(path.read_text(encoding="utf-8"))
+    assert len(rows) == 4
+    assert "| 23 | 24 | 1.50 | all pass |" in rows[-1]
+
+
+def test_failure_after_all_pass_is_appended(tmp_path):
+    path = _make_baseline(tmp_path, rows=3)
+
+    batch._append_performance_baseline(tmp_path, 24, 24, 1.5, ["check_b"])
+
+    rows = _data_rows(path.read_text(encoding="utf-8"))
+    assert len(rows) == 4
+    assert "FAILED: check_b" in rows[-1]
 
 
 def test_caps_table_and_keeps_newest_rows(tmp_path):
@@ -86,7 +118,7 @@ def test_other_sections_untouched(tmp_path):
     before = path.read_text(encoding="utf-8")
     tail_before = before[before.find("## pytest 耗时记录") :]
 
-    batch._append_performance_baseline(tmp_path, 24, 24, 1.0, [])
+    batch._append_performance_baseline(tmp_path, 24, 24, 1.0, ["check_c"])
 
     after = path.read_text(encoding="utf-8")
     assert after[after.find("## pytest 耗时记录") :] == tail_before

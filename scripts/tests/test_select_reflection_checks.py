@@ -24,6 +24,7 @@ from scripts.select_reflection_checks import (  # noqa: E402
     MAX_CHECKS,
     MIN_CHECKS,
     PATH_PATTERNS,
+    resolve_sub_file,
     select_checks,
 )
 
@@ -32,38 +33,34 @@ class TestPathPatterns(unittest.TestCase):
     """PATH_PATTERNS regex coverage."""
 
     def test_backend_models_py_matches(self):
-        """backend/<app>/models.py triggers N112 + N128."""
+        """backend/<app>/models.py triggers N112 (前后端字段同步)."""
         selected = select_checks(["backend/tasks/models.py"], "")
         n_ids = {n for n, _ in selected}
         self.assertIn("N112", n_ids)
-        self.assertIn("N128", n_ids)
 
     def test_backend_serializers_py_matches(self):
-        """backend/<app>/serializers.py triggers N112 + N128."""
+        """backend/<app>/serializers.py triggers N112."""
         selected = select_checks(["backend/tasks/serializers.py"], "")
         n_ids = {n for n, _ in selected}
         self.assertIn("N112", n_ids)
-        self.assertIn("N128", n_ids)
 
-    def test_sync_scripts_match_n116_n117(self):
-        """scripts/sync_*.py triggers N116 + N117."""
+    def test_sync_scripts_match_n116(self):
+        """scripts/sync_*.py triggers N116 (协作冲突 + 性能分层)."""
         selected = select_checks(["scripts/bootstrap/sync_ai_memory.py"], "")
         n_ids = {n for n, _ in selected}
         self.assertIn("N116", n_ids)
-        self.assertIn("N117", n_ids)
 
-    def test_rules_md_matches_n166_n167(self):
-        """rules/*.md triggers N166 + N167."""
+    def test_rules_md_matches_n167(self):
+        """rules/*.md triggers N167 (7 维度评估)."""
         selected = select_checks(["rules/project_rules.md"], "")
         n_ids = {n for n, _ in selected}
-        self.assertIn("N166", n_ids)
         self.assertIn("N167", n_ids)
 
-    def test_skill_md_matches_n117_n124_n166_n167(self):
-        """SKILL.md triggers N117 + N124 + N166 + N167."""
+    def test_skill_md_matches_n117_n124(self):
+        """SKILL.md triggers N117 + N124 (均落在 _workflow-commit.md)."""
         selected = select_checks(["skills/pipeline-task-diagnosis/SKILL.md"], "")
         n_ids = {n for n, _ in selected}
-        for expected in ("N117", "N124", "N166", "N167"):
+        for expected in ("N117", "N124"):
             self.assertIn(expected, n_ids)
 
     def test_docs_standards_md_matches_n167(self):
@@ -72,12 +69,11 @@ class TestPathPatterns(unittest.TestCase):
         n_ids = {n for n, _ in selected}
         self.assertIn("N167", n_ids)
 
-    def test_failure_modes_md_matches_n95_n132(self):
-        """failure-modes.md triggers N95 + N132."""
+    def test_failure_modes_md_matches_n95(self):
+        """failure-modes.md triggers N95 (分级分发). N132 是文档治理, 无 Y/N 矩阵."""
         selected = select_checks([".ai-memory/meta/failure-modes.md"], "")
         n_ids = {n for n, _ in selected}
         self.assertIn("N95", n_ids)
-        self.assertIn("N132", n_ids)
 
 
 class TestContentPatterns(unittest.TestCase):
@@ -139,7 +135,7 @@ class TestSelectChecksTrimming(unittest.TestCase):
             "rules/project_rules.md",                     # N166, N167
             "skills/pipeline-task-diagnosis/SKILL.md",     # N117, N124, N166, N167 (dup)
             "docs/standards/api-contract.md",            # N167 (dup)
-            ".ai-memory/meta/failure-modes.md",          # N95 (dup), N132
+            ".ai-memory/meta/failure-modes.md",          # N95 (dup)
         ]
         selected = select_checks(paths, "")
         self.assertLessEqual(len(selected), MAX_CHECKS)
@@ -178,6 +174,39 @@ class TestPathPatternIntegrity(unittest.TestCase):
             self.assertTrue(len(n_ids) > 0)
             self.assertIsInstance(sub_file, str)
             self.assertTrue(sub_file.endswith(".md"))
+
+class TestSubFileTargetsExist(unittest.TestCase):
+    """每个映射目标必须真实存在 — 防"测试绿但输出路径全废"回归.
+
+    2026-07-26 Wave 2 归档 + _workflow.md 拆分后, 映射表仍写 _workflow.md,
+    脚本照常 exit 0 但输出指向不存在的文件; 原测试只断言 N## 列表, 没断言路径.
+    """
+
+    def test_path_pattern_sub_files_exist(self):
+        for _pattern, _n_ids, sub_file in PATH_PATTERNS:
+            target = resolve_sub_file(sub_file)
+            self.assertTrue(target.is_file(), f"PATH_PATTERNS 目标不存在: {sub_file}")
+
+    def test_content_pattern_sub_files_exist(self):
+        for _pattern, _n_ids, sub_file in CONTENT_PATTERNS:
+            target = resolve_sub_file(sub_file)
+            self.assertTrue(target.is_file(), f"CONTENT_PATTERNS 目标不存在: {sub_file}")
+
+    def test_default_core_sub_files_exist(self):
+        for n_id, sub_file in DEFAULT_CORE_CHECKS:
+            target = resolve_sub_file(sub_file)
+            self.assertTrue(target.is_file(), f"DEFAULT_CORE_CHECKS {n_id} 目标不存在: {sub_file}")
+
+    def test_every_n_id_present_in_target_file(self):
+        """映射声明的 N## 必须真的出现在目标 sub-file 正文里."""
+        entries = list(PATH_PATTERNS) + list(CONTENT_PATTERNS)
+        for _pattern, n_ids, sub_file in entries:
+            text = resolve_sub_file(sub_file).read_text(encoding="utf-8")
+            for n_id in n_ids:
+                self.assertIn(
+                    n_id, text,
+                    f"{n_id} 不在 {sub_file} 中 (映射表与正文脱节)",
+                )
 
 
 if __name__ == "__main__":

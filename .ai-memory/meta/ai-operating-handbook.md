@@ -13,14 +13,14 @@
 
 > **同名 L1 双义问题**: "L1 硬加载" (加载机制层, 本 Part 1 主题) vs "L1 教训级别" (教训分级层, 正文见 `dev-skills/docs/lessons-rules.md`; GAF 侧 N## 出清见 `rules/project_rules.md §4.12`)
 
-| 简写 | 含义 1 (加载机制层 — 本 Part 1) | 含义 2 (教训分级层 — §沉淀纪律 真二分制) |
+| 简写 | 含义 1 (加载机制层 — 本 Part 1) | 含义 2 (教训分级层 — 见 `dev-skills/docs/lessons-rules.md`) |
 |:---:|------|------|
 | **L0** | (无) | 一次性事件, 无可复用 Y/N 价值, 仅写 lessons/ (1 层) |
-| **L1** | 启动硬加载 (< 1s), gaf_init.sh grep failure-modes ≥ 5 N## | 可复用经验, 按规模分 L1-小/中/大 三档 (影响面不同, 落层数不同) |
+| **L1** | 启动硬加载 (< 1s), gaf_init.sh grep failure-modes ≥ 5 N## | 可复用经验, 按写入门槛/升级标准落层 (见 `dev-skills/docs/lessons-rules.md` §3/§5) |
 | **L2** | 任务路由加载 (< 5s), AI 必 Read 本文件 | (无) |
 | **L3** | 任务按需加载 (< 10s), sync_ai_memory.py --query | (无) |
 
-**判定规则**: 出现 "L1 硬加载" / "L2 hard-load" / "L3 按需" → 加载机制层; 出现 "L1 教训" / "L1-小/中/大" → 教训分级层
+**判定规则**: 出现 "L1 硬加载" / "L2 hard-load" / "L3 按需" → 加载机制层; 出现 "L1 教训" / "教训分级" → 教训分级层
 
 ### L1 — 启动硬加载 (< 1s)
 

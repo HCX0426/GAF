@@ -119,7 +119,7 @@ L3-4 终止条件（满足任一）:
 - ❌ 评估发现 [A] 类但不开 spec 直接修 → ✅ 必须开 spec（用户要求"所有要修的弄个 spec 再开始"）
 - ❌ 用户要求只在当前对话生效 → ✅ 立即沉淀到对应文档（rules/handbook/lessons）
 - ❌ 评估一轮就停 → ✅ 循环到 L3-4 终止条件满足
-- ❌ 沉淀时只写 lessons 不更新 rules → ✅ L1 教训走 4 层分发（§6.2 真二分制）
+- ❌ 沉淀时只写 lessons 不更新 rules → ✅ 按 `dev-skills/docs/lessons-rules.md` §3/§5 的写入门槛与升级标准落层
 
 ## 验证
 

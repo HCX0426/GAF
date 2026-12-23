@@ -18,6 +18,9 @@ topic: doc-governance
 > **来源**: gaf-restructure-foundation Stage 3d 评估（2026-07-07）
 > **级别**: L1 可复用经验（架构反模式：文档同步漂移）
 > **分发**: lessons + arch-mistakes + yn-matrices（3 层）
+> **时效**: 正文提到的 `project_rules.md §6.2` 分级矩阵与 `.trae/skills/gaf-lesson-router/`
+> 均已于 2026-12-23 废止；当前权威口径见 `dev-skills/docs/lessons-rules.md` §3–§6。
+> 本条只作历史证据保留（结论「引用关系需双向校验」仍有效）。
 
 ## 症状
 

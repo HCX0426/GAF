@@ -5,6 +5,10 @@
 > **适用**: 任务失败后的快速排查参考  
 > **关联文档**: [task-reference.md](./task-reference.md), [roi-template-mapping.md](./roi-template-mapping.md)
 
+> **注意**: 本文出现的 `worker/debug/_diag_*.py` 是本机调试脚本，该目录被 `.gitignore`
+> 忽略、不随仓库分发。命令中的 `conda run -n gaf` 也按本机环境替换。脚本不存在时，
+> 按对应小节描述的"截取 → 识别 → 比对"步骤用现成组件临时拼一段即可。
+
 ---
 
 ## 1. 快速排查流程

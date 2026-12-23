@@ -225,6 +225,28 @@ def _run_check_in_process(
 _BASELINE_MAX_ROWS = 200
 
 
+def _baseline_row_is_new(
+    rows: list[str], batch_pass: int, batch_total: int, notes: str
+) -> bool:
+    """True when this run adds information over the last recorded run.
+
+    A repeated "all pass" with the same pass/total count is noise; a change in
+    outcome (new failure set, different counts) is always worth a row.
+    """
+    if not rows:
+        return True
+    if not notes.startswith("all pass"):
+        return True
+    last = rows[-1]
+    cells = [c.strip() for c in last.strip().strip("|").split("|")]
+    if len(cells) < 5:
+        return True
+    last_pass, last_total, last_notes = cells[1], cells[2], cells[4]
+    if last_notes != "all pass":
+        return True
+    return not (last_pass == str(batch_pass) and last_total == str(batch_total))
+
+
 def _append_performance_baseline(
     repo_root: Path,
     batch_pass: int,
@@ -299,6 +321,15 @@ def _append_performance_baseline(
             break
         rows.append(ln)
         consumed += len(ln)
+
+    # Noise filter: a successful run with an identical pass/total signature as the
+    # last recorded success adds no trend information, but it does leave the
+    # working tree modified after every commit (the baseline file is tracked, so
+    # each commit produced a stray "M docs/reference/performance-baseline.md").
+    # Only append when the outcome differs from the last row; failed runs always
+    # append so regressions stay visible.
+    if not _baseline_row_is_new(rows, batch_pass, batch_total, notes_escaped):
+        return
 
     # Retention: keep the most recent _BASELINE_MAX_ROWS rows. The table used to
     # grow without bound (1100+ rows, 71 KB) and this file became the largest

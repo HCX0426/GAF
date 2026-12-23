@@ -88,8 +88,8 @@ last_updated: 2026-07-18
 1. ~~决策树 changelog~~ (已移除 2026-12-22: sync_skills.py 随 .skills/ 迁移删除, 此步不再需要)
 2. **更新映射表**: 本文件 §3 加旧引用 → 新路径 (如有路径变更)
 3. **更新 docs-index**: 重跑 `python scripts/bootstrap/sync_docs_index.py`
-4. **分发 (按规模分级)**: L1-小 (2 层) / L1-中 (3 层) / L1-大 (5 层), 见 `project_rules.md §6.2`
-5. **反思 + 沉淀**: 按 `dev-skills/LESSONS.md` 分级反思 (中=5 项 / 大=24 项+L1 分发)
+4. **分发**: 规则正文见 `dev-skills/docs/lessons-rules.md` (§3 写入门槛 / §5 升级标准 / §6 防膨胀); GAF 落点见 `project_rules.md §3.8`
+5. **反思 + 沉淀**: 按 `dev-skills/docs/lessons-rules.md` §2 触发判定 + §4 追加方式; 反思清单由 `scripts/select_reflection_checks.py` 按 diff 自动选 3-6 项
 
 ---
 

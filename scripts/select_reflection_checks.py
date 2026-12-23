@@ -39,35 +39,35 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # Path patterns: (regex, [N## ...], yn-matrices sub-file)
 # git diff --name-only 输出用正斜杠, 正则按 POSIX 路径匹配
 PATH_PATTERNS: List[Tuple[str, List[str], str]] = [
-    (r"^backend/.*/models\.py$", ["N112", "N128"], "_cross-layer-sync.md"),
-    (r"^backend/.*/serializers\.py$", ["N112", "N128"], "_cross-layer-sync.md"),
-    (r"^scripts/sync_.*\.py$", ["N116", "N117"], "_misc.md"),
+    (r"^backend/.*/models\.py$", ["N112"], "_cross-layer-sync.md"),
+    (r"^backend/.*/serializers\.py$", ["N112"], "_cross-layer-sync.md"),
+    (r"^scripts/sync_.*\.py$", ["N116"], "_misc.md"),
     # sync_ai_memory.py lives under scripts/bootstrap/ after the reorg; the
     # generic `^scripts/sync_.*\.py$` pattern above does not match it, so we
-    # add an explicit pattern to keep N116/N117 coverage.
-    (r"^scripts/bootstrap/sync_ai_memory\.py$", ["N116", "N117"], "_misc.md"),
-    (r"^scripts/lessons/promote_lessons\.py$", ["N95"], "_workflow.md"),
+    # add an explicit pattern to keep N116 coverage.
+    (r"^scripts/bootstrap/sync_ai_memory\.py$", ["N116"], "_misc.md"),
+    (r"^scripts/lessons/promote_lessons\.py$", ["N95"], "_workflow-commit.md"),
     (r"^frontend/src/types/models\.ts$", ["N112"], "_cross-layer-sync.md"),
-    (r"^docs/specs/active/.*\.md$", ["N160"], "_workflow.md"),
-(r"^rules/.*\.md$", ["N166", "N167"], "_refactor-dimensions.md"),
-(r"^skills/.*SKILL\.md$", ["N117", "N124", "N166", "N167"], "_refactor-dimensions.md"),
+    (r"^docs/specs/active/.*\.md$", ["N166"], "_workflow-spec.md"),
+    (r"^rules/.*\.md$", ["N167"], "_refactor-dimensions.md"),
+    (r"^skills/.*SKILL\.md$", ["N117", "N124"], "_workflow-commit.md"),
     (r"^docs/standards/.*\.md$", ["N167"], "_refactor-dimensions.md"),
-    (r"^\.ai-memory/meta/failure-modes\.md$", ["N95", "N132"], "_workflow.md"),
+    (r"^\.ai-memory/meta/failure-modes\.md$", ["N95"], "_workflow-commit.md"),
 ]
 
 # Content patterns: (regex, [N## ...], sub-file) — search diff body
 CONTENT_PATTERNS: List[Tuple[str, List[str], str]] = [
     (r"\bpytest\b|\bmypy\b|\bruff\b", ["N111"], "_ai-autonomy.md"),
-    (r"\bgit add\b|\bgit commit\b", ["N150", "N153"], "_workflow.md"),
-    (r"pre-commit|pre_commit", ["N91", "N150"], "_workflow.md"),
-    (r"evidence/", ["N97"], "_workflow.md"),
+    (r"\bgit add\b|\bgit commit\b", ["N150", "N153"], "_workflow-commit.md"),
+    (r"pre-commit|pre_commit", ["N91", "N150"], "_workflow-commit.md"),
+    (r"evidence/", ["N97"], "_workflow-commit.md"),
 ]
 
 # Default 3 core checks (fallback when no path/content matches)
 # v9.3 瘦身 (2026-07-16): 从 6 项减到 3 项, 降低中小修改反思负担
 # 保留最核心的 3 项: evidence commit / AI 自决 / 诚实标记
 DEFAULT_CORE_CHECKS: List[Tuple[str, str]] = [
-    ("N97", "_workflow.md"),           # evidence commit (飞轮读侧断裂)
+    ("N97", "_workflow-commit.md"),    # evidence commit (飞轮读侧断裂)
     ("N109", "_ai-autonomy.md"),       # AI self-decision (计划内任务不停不问)
     ("N128", "_honest-status.md"),     # honest status 3-step verification
 ]
@@ -75,6 +75,22 @@ DEFAULT_CORE_CHECKS: List[Tuple[str, str]] = [
 MAX_CHECKS = 6
 MIN_CHECKS = 3
 DIFF_CONTENT_LIMIT = 50000  # 50KB cap to avoid huge diff parsing
+
+# 2026-07-26 Wave 2 把 6 个低执行率 sub-file 移入 archived-yn-matrices/,
+# 2026-07-26 又把 _workflow.md 拆成 _workflow-commit/-spec/-reflection 三个。
+# 映射表必须区分 active / archived 两层, 否则输出路径指向不存在的文件
+# (此前 8 处仍写 _workflow.md, 脚本照常 exit 0, 属于"绿但全废")。
+_YN_BASE = REPO_ROOT / ".ai-memory" / "meta" / "yn-matrices"
+_ARCHIVED = "_workflow-spec.md", "_ai-autonomy.md", "_cross-layer-sync.md", \
+            "_honest-status.md", "_misc.md", "_workflow-reflection.md"
+
+
+def resolve_sub_file(sub_file: str) -> Path:
+    """Map a sub-file name to its real path (active first, then archived)."""
+    candidate = _YN_BASE / sub_file
+    if candidate.is_file():
+        return candidate
+    return _YN_BASE / "archived-yn-matrices" / sub_file
 
 
 def run_git_diff_names(ref: str) -> List[str]:
@@ -166,7 +182,7 @@ def main(argv=None) -> int:
             return 0
         print("# 使用默认 3 项核心兜底:")
         for n_id, sub_file in DEFAULT_CORE_CHECKS:
-            print(f"- [ ] {n_id}: Read .ai-memory/meta/yn-matrices/{sub_file}")
+            print(f"- [ ] {n_id}: Read {resolve_sub_file(sub_file).relative_to(REPO_ROOT).as_posix()}")
         return 0
 
     selected = select_checks(paths, diff_content)
@@ -181,7 +197,7 @@ def main(argv=None) -> int:
     print(f"# 扫描 {len(paths)} 个文件改动, 选中 {len(selected)} 项 Y/N:")
     print()
     for n_id, sub_file in selected:
-        print(f"- [ ] {n_id}: Read .ai-memory/meta/yn-matrices/{sub_file}")
+        print(f"- [ ] {n_id}: Read {resolve_sub_file(sub_file).relative_to(REPO_ROOT).as_posix()}")
     print()
     print("# AI 按上述清单 Read sub-file → 跑 Y/N 检查 → 填反思矩阵")
     return 0

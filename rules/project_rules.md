@@ -107,7 +107,7 @@
 
 ### 3.8 沉淀纪律（指针）
 沉淀判定/查重/升级/上限/`reviewed-through` 正文见 `dev-skills/docs/lessons-rules.md`。
-GAF 落点: 流程 → `rules/` + handbook；反模式 → failure-modes + lessons + yn-matrices（仅 L1-大）；
+GAF 落点: 流程 → `rules/` + handbook；反模式 → failure-modes 表格 + `lessons/N##`（需要可复算的 Y/N 检查表时才追加 `yn-matrices/_<topic>.md`）；
 架构原则 → §2.0.x；命令用法 → handbook Part 2。
 
 ## 4. 变更操作规范
