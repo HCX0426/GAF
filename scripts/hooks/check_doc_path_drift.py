@@ -88,13 +88,63 @@ SKIP_DIRS = frozenset(
 CACHE_FILE_NAME = ".doc-path-drift-cache.json"
 
 
+#: Cache/state files auto-written by governance hooks. They store previous scan
+#: output — including the very path strings this checker forbids — so scanning
+#: them is self-referential: every hit is re-detected on the next run and the
+#: violation count explodes (measured 2026-12-24: 4,194,614 violations, 3.5 min).
+#: Excluded from BOTH the mtime manifest and the scan itself, from one source,
+#: so the two filters can never drift apart again.
+CACHE_FILE_BASENAMES = frozenset({
+    CACHE_FILE_NAME,  # .doc-path-drift-cache.json (self)
+    ".sync-cache.json",  # sync_ai_memory cache (TD-332/TD-344)
+    ".docs-index-cache.json",  # sync_docs_index cache (TD-332/TD-344/TD-347)
+    ".path-consistency-cache.json",  # check_path_consistency cache (TD-348)
+    "sync-state.json",  # sync_ai_memory runtime state (.gitignored, auto-written every run)
+})
+
+#: Files auto-written by governance-batch itself (not user edits).
+#: Excluding prevents an N+1 cache miss: batch end → auto-write → next batch miss.
+#: performance-baseline.md is a timestamp log; its content doesn't affect hook results.
+AUTO_WRITTEN_PATHS = frozenset({
+    "docs/reference/performance-baseline.md",  # _append_performance_baseline in gaf_governance_batch.py
+})
+
+#: Directories whose entire contents are appended by audit scripts after each run
+#: (claimed-rule activations, skip reasons, bypass patterns). Same self-reference
+#: hazard as the cache files above: a record quotes the path it was triggered by,
+#: so scanning it re-detects its own output forever.
+#: Mirrors check_claimed_rules.RULE_DIRS_EXCLUDE ("审计脚本产物, 不是规则输入").
+AUTO_WRITTEN_DIR_PREFIXES = (".ai-memory/ops/",)
+
+
+def _is_auto_written(rel: str) -> bool:
+    """True if ``rel`` is a governance cache/state file rather than user content."""
+    if rel in AUTO_WRITTEN_PATHS or rel.rsplit("/", 1)[-1] in CACHE_FILE_BASENAMES:
+        return True
+    return rel.startswith(AUTO_WRITTEN_DIR_PREFIXES)
+
+
 def _cache_path(root: Path) -> Path:
     """Return path to .ai-memory/.doc-path-drift-cache.json."""
     return root / ".ai-memory" / CACHE_FILE_NAME
 
 
-def _build_mtime_manifest(repo_root: Path) -> dict[str, int]:
-    """Build {relative_path: st_mtime_ns} for all scanned files.
+def _file_signature(path: Path) -> str:
+    """Return a change signature for ``path``: "<mtime_ns>:<size>".
+
+    mtime alone is not enough. On Windows the clock granularity is coarse
+    enough that two writes in the same tick share ``st_mtime_ns`` (measured
+    2026-12-24: delta 0 ns between write_text calls), so a genuine edit that
+    also kept the file size unchanged would look like "no change" and the
+    cache would serve a stale verdict. Size is free (same stat call) and
+    catches the common case; mtime catches the rest.
+    """
+    st = path.stat()
+    return f"{st.st_mtime_ns}:{st.st_size}"
+
+
+def _build_mtime_manifest(repo_root: Path) -> dict[str, str]:
+    """Build {relative_path: signature} for all scanned files.
 
     Walks the repo with the same SKIP_DIRS / SCAN_EXTENSIONS filter as the
     main scan, recording mtime for each candidate. If this manifest is
@@ -108,16 +158,7 @@ def _build_mtime_manifest(repo_root: Path) -> dict[str, int]:
     """
     import os
 
-    manifest: dict[str, int] = {}
-    # All cache/state files under .ai-memory/ that are auto-written by governance hooks.
-    # Excluding them prevents cache-write → mtime-change → cache-miss loops.
-    CACHE_FILE_BASENAMES = frozenset({
-        CACHE_FILE_NAME,  # .doc-path-drift-cache.json (self)
-        ".sync-cache.json",  # sync_ai_memory cache (TD-332/TD-344)
-        ".docs-index-cache.json",  # sync_docs_index cache (TD-332/TD-344/TD-347)
-        ".path-consistency-cache.json",  # check_path_consistency cache (TD-348)
-        "sync-state.json",  # sync_ai_memory runtime state (.gitignored, auto-written every run)
-    })
+    manifest: dict[str, str] = {}
     # Include this checker script itself: logical changes (SKIP_DIRS,
     # whitelist, severity map) must invalidate the cache, otherwise a stale
     # cached violation list persists after the rule set changes (e.g. a
@@ -126,30 +167,21 @@ def _build_mtime_manifest(repo_root: Path) -> dict[str, int]:
     self_path = Path(__file__).resolve()
     try:
         self_rel = str(self_path.relative_to(repo_root)).replace("\\", "/")
-        manifest[self_rel] = self_path.stat().st_mtime_ns
+        manifest[self_rel] = _file_signature(self_path)
     except (OSError, ValueError):
         pass
-    # Files auto-written by governance-batch itself (not user edits).
-    # Excluding prevents N+1 cache miss: batch end → auto-write → next batch cache miss.
-    # performance-baseline.md is a timestamp log; its content doesn't affect hook results.
-    AUTO_WRITTEN_PATHS = frozenset({
-        "docs/reference/performance-baseline.md",  # _append_performance_baseline in gaf_governance_batch.py
-    })
     for dirpath, dirs, files in os.walk(repo_root):
         # Prune SKIP_DIRS in-place (same as walk_repo)
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and d != ".git"]
         for fname in files:
             if not fname.endswith(SCAN_EXTENSIONS):
                 continue
-            # 排除所有 cache 文件 (TD-348, 类似 TD-347 的 performance-baseline.md 排除)
-            if fname in CACHE_FILE_BASENAMES:
-                continue
             full = Path(dirpath) / fname
             try:
                 rel = str(full.relative_to(repo_root)).replace("\\", "/")
-                if rel in AUTO_WRITTEN_PATHS:
+                if _is_auto_written(rel):
                     continue
-                manifest[rel] = full.stat().st_mtime_ns
+                manifest[rel] = _file_signature(full)
             except OSError:
                 continue
     return manifest
@@ -255,9 +287,10 @@ FORBIDDEN_PATTERNS: list[tuple[str, str, str]] = [
     (r"docs/governance/", "P0", "docs/governance/ 已删除 (P0 重构), 迁移到 docs/business/ops/"),
     # docs/specs/dependency-graph.md 是自动生成, 但路径仍是合法的, 不在禁止列表
     # P1 旧路径 — evidence/<date>-<task>/ 直接在 evidence/ 根目录
-    # 负向先行断言排除合法子目录 (active/archived/templates/README.md)
+    # 负向先行断言排除合法子目录 (active/archived/templates/) 与说明文件 README.md
+    # (大小写不敏感: 实际文件是 readme.md)
     (
-        r"\.ai-memory/evidence/(?!active/|archived/|templates/|README\.md)[^/]+/",
+        r"\.ai-memory/evidence/(?!active/|archived/|templates/|(?i:readme\.md))[^/]+/",
         "P1",
         "evidence/<date>-<task>/ 必须在 evidence/active/ 或 evidence/archived/ 下 (P1 重构)",
     ),
@@ -331,8 +364,7 @@ WHITELIST_FRAGMENTS = [
     "scripts/tests/test_doc_health_d7_index.py",  # s40 split
     "scripts/tests/test_doc_health_d8_yaml.py",  # s40 split
     "scripts/tests/test_doc_health_integration.py",  # s40 split
-    "scripts/tests/test_check_doc_path_drift.py",  # 本 hook 的测试文件
-    "scripts/tests/test_path_hooks_cache.py",  # TD-348 mtime cache 测试, 含旧路径样例
+    "scripts/tests/test_path_hooks_cache.py",  # TD-348 mtime cache + 本 hook 的测试文件, 含旧路径样例
     "scripts/e2e/fixtures/",  # e2e fixture, 含旧路径作为测试数据
     # Hook 自身 (定义 FORBIDDEN_PATTERNS 字符串, 不能不写旧路径):
     "scripts/hooks/check_doc_path_drift.py",
@@ -368,8 +400,8 @@ def scan_file(path: Path) -> list[tuple[int, str, str, str]]:
         return hits
 
     for idx, line in enumerate(text.splitlines(), start=1):
-        # 跳过纯注释行 (避免误报注释里的旧路径说明)
-        # 但仍检查代码字符串, 因为路径引用主要在字符串中
+        # 注释行同样检查: 注释里写旧路径仍是过期引用, 用户照着注释去找会扑空。
+        # 确实需要保留旧路径的历史文档走 WHITELIST_FRAGMENTS, 不靠跳行来豁免。
         for regex, phase, msg in FORBIDDEN_REGEXES:
             for match in regex.finditer(line):
                 hits.append((idx, match.group(0), phase, msg))
@@ -377,7 +409,12 @@ def scan_file(path: Path) -> list[tuple[int, str, str, str]]:
 
 
 def walk_repo(repo_root: Path) -> list[Path]:
-    """Yield candidate files under repo_root matching SCAN_EXTENSIONS."""
+    """Yield candidate files under repo_root matching SCAN_EXTENSIONS.
+
+    Governance cache/state files are skipped here, not just in the mtime
+    manifest: they contain old path strings by construction, so scanning them
+    re-detects every hit forever and inflates the violation count.
+    """
     import os
 
     candidates: list[Path] = []
@@ -387,7 +424,14 @@ def walk_repo(repo_root: Path) -> list[Path]:
         for fname in files:
             if not fname.endswith(SCAN_EXTENSIONS):
                 continue
-            candidates.append(Path(dirpath) / fname)
+            full = Path(dirpath) / fname
+            try:
+                rel = str(full.relative_to(repo_root)).replace("\\", "/")
+            except ValueError:
+                continue
+            if _is_auto_written(rel):
+                continue
+            candidates.append(full)
     return candidates
 
 

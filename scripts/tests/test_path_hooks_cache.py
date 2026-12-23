@@ -24,7 +24,6 @@ Run with: `conda run -n gaf python -m pytest scripts/tests/test_path_hooks_cache
 """
 from __future__ import annotations
 
-import json
 import sys
 import tempfile
 import unittest
@@ -313,6 +312,77 @@ class DocPathDriftCacheViolationPersistedTests(unittest.TestCase):
             # Second run: cache hit, should return same exit code 1
             rc2 = _run_doc_path_drift(tmp)
             self.assertEqual(rc2, 1)
+        finally:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class DocPathDriftAutoWrittenNotScannedTests(unittest.TestCase):
+    """审计脚本产物不进入扫描范围 (2026-12-24 修复).
+
+    .ai-memory/ops/ 下的 claimed-activation.md 等文件由 audit 脚本自动追记,
+    记录里引用的正是被禁止的旧路径 → 扫它们等于让 hook 检测自己的输出,
+    每跑一次就多一批命中 (实测 4,194,614 处 / 3.5 分钟)。
+    """
+
+    OPS_FILE_WITH_FORBIDDEN_PATH = "触发路径: docs/general/old.md\n"
+
+    def test_ops_audit_records_not_scanned(self):
+        """`.ai-memory/ops/` 下的自动记录不产生违规 (也不进入 manifest)."""
+        tmp = _make_temp_repo(
+            {".ai-memory/ops/claimed-activation.md": self.OPS_FILE_WITH_FORBIDDEN_PATH}
+        )
+        try:
+            self.assertEqual(_run_doc_path_drift(tmp), 0)
+            manifest = check_doc_path_drift._build_mtime_manifest(tmp)
+            self.assertNotIn(".ai-memory/ops/claimed-activation.md", manifest)
+        finally:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_is_auto_written_covers_ops_dir_and_cache_files(self):
+        """`_is_auto_written` 同时覆盖缓存文件名与 ops 目录前缀."""
+        for rel in (
+            ".ai-memory/ops/why-skipped.md",
+            ".ai-memory/ops/bypass-patterns.md",
+            ".ai-memory/.sync-cache.json",
+            "docs/reference/performance-baseline.md",
+        ):
+            self.assertTrue(check_doc_path_drift._is_auto_written(rel), rel)
+        # 正常用户内容不能被误判为自动产物
+        for rel in (
+            ".ai-memory/evidence/active/2026-12-24-task/evidence.md",
+            "backend/workers/models.py",
+            ".ai-memory/ops.md",
+        ):
+            self.assertFalse(check_doc_path_drift._is_auto_written(rel), rel)
+
+    def test_walk_repo_and_manifest_agree_on_exclusions(self):
+        """扫描范围与 mtime manifest 用同一套排除口径 (两处漂移正是本 bug 的根因)."""
+        tmp = _make_temp_repo({
+            ".ai-memory/ops/claimed-activation.md": self.OPS_FILE_WITH_FORBIDDEN_PATH,
+            ".ai-memory/.sync-cache.json": '{"old": "docs/general/x.md"}',
+            "backend/keep.py": SAMPLE_PY,
+        })
+        try:
+            walked = {
+                str(p.relative_to(tmp)).replace("\\", "/")
+                for p in check_doc_path_drift.walk_repo(tmp)
+            }
+            manifest = set(check_doc_path_drift._build_mtime_manifest(tmp))
+            self.assertIn("backend/keep.py", walked)
+            self.assertNotIn(".ai-memory/ops/claimed-activation.md", walked)
+            self.assertNotIn(".ai-memory/.sync-cache.json", walked)
+            self.assertEqual(walked, manifest)
+        finally:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_evidence_readme_case_insensitive(self):
+        """evidence 根的说明文件是 readme.md (小写), 不应被当成旧目录结构报错."""
+        tmp = _make_temp_repo({"doc.md": "见 .ai-memory/evidence/readme.md\n"})
+        try:
+            self.assertEqual(_run_doc_path_drift(tmp), 0)
         finally:
             import shutil
             shutil.rmtree(tmp, ignore_errors=True)

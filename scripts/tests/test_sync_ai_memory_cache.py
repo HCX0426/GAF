@@ -505,7 +505,7 @@ class DocsCacheExcludesPerformanceBaselineTests(unittest.TestCase):
             )
             today_str = _dt.date.today().isoformat()
             hit_before, _, _ = sync_docs_index._check_docs_cache_valid(
-                tmp, tmp / "docs", today_str
+                tmp, tmp / "docs", today_str, stale_days=36500
             )
             self.assertTrue(hit_before, "cache should hit before modify")
 
@@ -518,7 +518,7 @@ class DocsCacheExcludesPerformanceBaselineTests(unittest.TestCase):
 
             # Cache should STILL hit (performance-baseline.md excluded from manifest)
             hit_after, _, _ = sync_docs_index._check_docs_cache_valid(
-                tmp, tmp / "docs", today_str
+                tmp, tmp / "docs", today_str, stale_days=36500
             )
             self.assertTrue(
                 hit_after,

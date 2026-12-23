@@ -70,8 +70,20 @@ def _cache_path(root: Path) -> Path:
     return root / ".ai-memory" / CACHE_FILE_NAME
 
 
-def _build_mtime_manifest(repo_root: Path) -> dict[str, int]:
-    """Build {relative_path: st_mtime_ns} for all scanned files.
+def _file_signature(path: Path) -> str:
+    """Return "<mtime_ns>:<size>" — a signature that survives coarse clocks.
+
+    mtime alone misses real edits: two writes in the same clock tick share
+    ``st_mtime_ns`` on Windows (measured delta 0 ns). Same helper exists in
+    check_doc_path_drift.py and ai_memory_sync/mtime_cache.py — change all
+    three together, they must agree on cache-key semantics.
+    """
+    st = path.stat()
+    return f"{st.st_mtime_ns}:{st.st_size}"
+
+
+def _build_mtime_manifest(repo_root: Path) -> dict[str, str]:
+    """Build {relative_path: signature} for all scanned files.
 
     Walks the repo with the same SKIP_DIRS / SCAN_EXTENSIONS filter as the
     main scan, plus .gitignore (severity depends on gitignore patterns).
@@ -85,13 +97,13 @@ def _build_mtime_manifest(repo_root: Path) -> dict[str, int]:
     """
     import os
 
-    manifest: dict[str, int] = {}
+    manifest: dict[str, str] = {}
     # Include .gitignore in manifest (severity depends on patterns).
     # TD-348: use repo_root/.gitignore, not module-level GITIGNORE_PATH.
     gitignore = repo_root / ".gitignore"
     if gitignore.is_file():
         try:
-            manifest[".gitignore"] = gitignore.stat().st_mtime_ns
+            manifest[".gitignore"] = _file_signature(gitignore)
         except OSError:
             pass
     # Include this checker script itself: logical changes (SKIP_DIRS,
@@ -102,7 +114,7 @@ def _build_mtime_manifest(repo_root: Path) -> dict[str, int]:
     self_path = Path(__file__).resolve()
     try:
         self_rel = str(self_path.relative_to(repo_root)).replace("\\", "/")
-        manifest[self_rel] = self_path.stat().st_mtime_ns
+        manifest[self_rel] = _file_signature(self_path)
     except (OSError, ValueError):
         pass
     # Files auto-written by governance-batch itself (not user edits).
@@ -122,7 +134,7 @@ def _build_mtime_manifest(repo_root: Path) -> dict[str, int]:
                 rel = str(full.relative_to(repo_root)).replace("\\", "/")
                 if rel in AUTO_WRITTEN_PATHS:
                     continue
-                manifest[rel] = full.stat().st_mtime_ns
+                manifest[rel] = _file_signature(full)
             except OSError:
                 continue
     return manifest

@@ -31,8 +31,18 @@ def _cache_path(root: Path) -> Path:
     return root / ".ai-memory" / CACHE_FILE_NAME
 
 
-def _build_mtime_manifest(root: Path) -> Dict[str, int]:
-    """Build {relative_path: st_mtime_ns} for all .md files relevant to sync.
+def _file_signature(path: Path) -> str:
+    """Return "<mtime_ns>:<size>" — a signature that survives coarse clocks.
+
+    Two writes within the same clock tick share ``st_mtime_ns`` on Windows
+    (measured: delta 0 ns), so mtime alone can miss a real edit.
+    """
+    st = path.stat()
+    return f"{st.st_mtime_ns}:{st.st_size}"
+
+
+def _build_mtime_manifest(root: Path) -> Dict[str, str]:
+    """Build {relative_path: signature} for all .md files relevant to sync.
 
     Scans:
     - .ai-memory/**/*.md (main scan target of _iter_markdown_files)
@@ -41,21 +51,21 @@ def _build_mtime_manifest(root: Path) -> Dict[str, int]:
     If this manifest is unchanged since the last successful sync, the
     handle_file() results and counter-sync outputs are guaranteed identical.
     """
-    manifest: Dict[str, int] = {}
+    manifest: Dict[str, str] = {}
     ai_memory = root / ".ai-memory"
     if ai_memory.exists():
         for path in ai_memory.rglob("*.md"):
             if path.is_file():
                 try:
                     rel = str(path.relative_to(root)).replace("\\", "/")
-                    manifest[rel] = path.stat().st_mtime_ns
+                    manifest[rel] = _file_signature(path)
                 except OSError:
                     continue
     for dep_rel in CACHE_EXTERNAL_DEPS:
         dep_path = root / dep_rel
         if dep_path.is_file():
             try:
-                manifest[dep_rel] = dep_path.stat().st_mtime_ns
+                manifest[dep_rel] = _file_signature(dep_path)
             except OSError:
                 pass
     return manifest

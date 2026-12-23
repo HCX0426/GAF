@@ -18,7 +18,7 @@ DEFAULT_INPUT_METHOD = 'auto'
 # PseudoBackground, DXGI, minitouch, MaaTouch) rely on global state
 # (foreground window / cursor / fixed port) and will collide when
 # multiple sessions run concurrently. See Spec A
-# (.trae/specs/2026-07-16-multi-game-mode-switch.md, 已随 trae-specs 合并迁移, 见 docs/specs/legacy-trae/) and
+# (Spec A "multi-game mode switch", 原文已随 trae-specs 迁移, 现行路径 docs/specs/legacy-trae/) and
 # TD-121~125 (docs/archive/active-tech-debt.md).
 #
 # Case convention (Spec A Phase 2 fix): all method identifiers are stored
