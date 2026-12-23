@@ -97,9 +97,9 @@ python scripts/hooks/check_git_status_after_hook.py --warn-only
 ### 1.4 提交与提升
 
 ```bash
-# gaf-commit.sh: --no-verify 拦截 + audit log (M0.J)
+# gaf-commit.sh: session 校验 + commit 日志 (M0.J)
+# 注: --no-verify 已禁用（2026-12-23 起），脚本会直接拒绝并 exit 1
 bash scripts/gaf-commit.sh -m "fix: ..."
-GAF_BYPASS_REASON="emergency fix" bash scripts/gaf-commit.sh --no-verify -m "..."
 
 # promote_lessons.py: 高频 lessons 自动提议提升 (M0.M)
 python scripts/lessons/promote_lessons.py --dry-run
@@ -262,7 +262,7 @@ Remove-Item _temp.py
 
 **环境变量** (PowerShell 用 `$env:VAR` 而非 `VAR=`):
 ```powershell
-$env:GAF_BYPASS_REASON = "emergency"; bash gaf-commit.sh --no-verify -m "..."
+$env:GAF_PYTHON = "D:\path\to\envs\gaf\python.exe"; bash gaf-commit.sh -m "..."
 ```
 
 **conda run** 不支持多行 `-c`:
@@ -321,7 +321,7 @@ AI 接到新任务? (load cli-cheatsheet.md)
 
 - **N93**: AI 倾向把命令甩给用户 → 必须自跑 (gaf_init.sh 全面自包含)
 - **N92**: PowerShell 中文乱码 → `_encoding_safe.py` + `PYTHONIOENCODING=utf-8`
-- **N105**: `--no-verify` 透传 bug → 用 `git commit --no-verify` 直绕
+- **N105**: `--no-verify` 已全面禁用（无 bypass 通道）；hook 失败必须根因修复后重试
 
 ## 10. 维护期修复 (M1.A 待办)
 

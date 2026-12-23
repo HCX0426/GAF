@@ -187,11 +187,11 @@ last_manual_edit: 2026-07-19
 
 | # | 编号 | 描述 | 触发场景 | 修复 |
 |---|------|------|----------|------|
-| 1 | **N47** | `gaf-commit.sh` `--no-verify` 透传 bug | 用 `gaf-commit.sh --no-verify` 期望跳过 hook | 改用 `git commit --no-verify` |
+| 1 | **N47** | `gaf-commit.sh` `--no-verify` 透传 bug | 用 `gaf-commit.sh --no-verify` 期望跳过 hook | 已作废：`--no-verify` 2026-12-23 起全面禁用, `gaf-commit.sh` 检测即 exit 1 |
 | 2 | **N50** | evidence 5 步应付化 | 提交时 evidence 走过场 | 已简化为 3 步 |
-| 3 | **N52** | skip rate 10% 误伤开发期 | 早期 commit 多 | 已改滚动 30 + 30% |
+| 3 | **N52** | skip rate 10% 误伤开发期 | 早期 commit 多 | 已作废：skip-rate 钩子随 `--no-verify` 禁用一并删除 |
 | 4 | **N58** | Windows NTFS inode 不支持 | session binding 失败 | 用 `(size, mtime, ctime)` 替代 |
-| 5 | **N82** | 同事签字 + 每日限额冲突 AI 全权 | bypass 流程不工作 | 已改为 `GAF_BYPASS_REASON` 自签 |
+| 5 | **N82** | 同事签字 + 每日限额冲突 AI 全权 | bypass 流程不工作 | 已作废：自签 bypass 已取消, 无绕过通道 |
 | 6 | **N86** | DRF 3.15 + SimpleJWT 5.3 token 滚动 | token 过期 | 已在 `accounts/views.py` 加刷新 |
 | 7 | **N91** | Channels 4 vs 3 异步 API | consumer async 报错 | 已在 `protocol/consumers.py` 用新 API |
 | 8 | **N92** | PowerShell 5 中文乱码 | stdout 输出中文 | `_encoding_safe.py` + `PYTHONIOENCODING=utf-8` |

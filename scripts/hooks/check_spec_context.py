@@ -319,8 +319,7 @@ def main(argv=None) -> int:
         print("     - within_baseline: true/false (小<5/中<15/大<60/沉淀<5)", file=sys.stderr)
         print("     - root_cause_if_over: 超基线时必填根因 (within_baseline=false 时)", file=sys.stderr)
         print("", file=sys.stderr)
-        print("   绕过 (仅紧急情况):", file=sys.stderr)
-        print("   git commit --no-verify  # 跳过 hook (不推荐)", file=sys.stderr)
+        print("   无绕过通道: 禁止 --no-verify, 必须补齐后重试。", file=sys.stderr)
         if args.no_fail:
             print("⚠️ --no-fail 模式: 仅警告, 不阻塞 commit", file=sys.stderr)
             return 0
@@ -344,8 +343,7 @@ def main(argv=None) -> int:
     print("      - N173 用时字段 (start_ts / end_ts / duration_min / within_baseline / root_cause_if_over)", file=sys.stderr)
     print("   3. 豁免: 小修改 (无 B2 evidence) / 纯文档修改", file=sys.stderr)
     print("", file=sys.stderr)
-    print("   绕过 (仅紧急情况):", file=sys.stderr)
-    print("   git commit --no-verify  # 跳过 hook (不推荐)", file=sys.stderr)
+    print("   无绕过通道: 禁止 --no-verify, 必须补齐后重试。", file=sys.stderr)
 
     if args.no_fail:
         print("⚠️ --no-fail 模式: 仅警告, 不阻塞 commit", file=sys.stderr)

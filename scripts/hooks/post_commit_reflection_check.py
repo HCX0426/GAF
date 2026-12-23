@@ -4,7 +4,7 @@ Runs as a `post-commit` hook. For commits whose diff is 50+ lines, checks
 whether reflection evidence exists in `.ai-memory/evidence/<date>-<task>/`
 and whether that evidence contains the A/B/C classification required by
 `project_rules.md` §4.6 (指针 → `dev-skills/docs/code-standards.md`「任务反思分级清单」,
-循环迭代反思) and the gaf-reflect-and-evolve skill.
+循环迭代反思) and dev-skills/docs/code-standards.md「任务反思分级清单」.
 
 Git limitation: post-commit hooks run AFTER the commit is created, so they
 cannot block it. This script therefore only prints WARNINGS to stderr and

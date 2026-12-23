@@ -124,5 +124,5 @@
   <!-- Row 5: Governance -->
   <rect x="64" y="560" width="592" height="44" class="f"/>
   <text x="360" y="579" text-anchor="middle" class="tb">AI 治理体系 · 开发层</text>
-  <text x="360" y="596" text-anchor="middle" class="ts">gaf_init → gaf-orchestrator → .ai-memory → hooks（约束开发流程，不参与运行时数据流）</text>
+  <text x="360" y="596" text-anchor="middle" class="ts">gaf_init → dev-skills/AGENTS.md → .ai-memory → hooks（约束开发流程，不参与运行时数据流）</text>
 </svg>

@@ -13,8 +13,8 @@ pre-commit 门禁, 终结"规则靠 AI 自觉"的状态 (借鉴 TEST_SFCAPI stat
 
 阻断策略
 --------
-- error 级命中 → exit 1 (阻断 commit); 逃生门 = 既有 ``--no-verify`` +
-  ``GAF_BYPASS_REASON`` 审计 (gaf-commit.sh), 禁止默认使用.
+- error 级命中 → exit 1 (阻断 commit). 无逃生门: 禁止 ``--no-verify``,
+  必须根因修复后重试 (dev-skills/docs/code-standards.md「Git 提交操作纪律」).
 - warn 级命中 → 仅打印 (exit 0).
 
 增量 vs 全量
@@ -28,7 +28,7 @@ Usage
     # pre-commit 调用 (pass_filenames: true, 只收 staged py)
     python scripts/hooks/check_code_rules.py <file1> <file2> ...
 
-    # 手动: 扫描全部 staged py (backend|agent)
+    # 手动: 扫描全部 staged py (backend/)
     python scripts/hooks/check_code_rules.py
 
     # 全量审计 (忽略 diff, 扫整个文件)
@@ -66,8 +66,8 @@ from pathlib import Path  # noqa: E402
 
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[2]
 
-# Hook 只收 backend|agent 的 .py (见 .pre-commit-config.yaml files 过滤)
-CODE_DIRS = ("backend", "agent")
+# Hook 只收 backend/ 的 .py (见 .pre-commit-config.yaml files 过滤)
+CODE_DIRS = ("backend",)
 
 
 @dataclass(frozen=True)
@@ -430,7 +430,7 @@ _GIT_DIFF_PATTERNS = (".py",)
 
 
 def _staged_py_files(root: Path) -> list[Path]:
-    """git diff --cached --name-only --diff-filter=ACM, 过滤 backend|agent py."""
+    """git diff --cached --name-only --diff-filter=ACM, 过滤 backend/ py."""
     diff = subprocess.run(
         ["git", "-C", str(root), "diff", "--cached", "--name-only", "--diff-filter=ACM"],
         capture_output=True,

@@ -46,7 +46,8 @@ _SUBPROCESS_TIMEOUT = 10
 
 # Files that, when patched, trigger D3 mandatory sedimentation per spec-42 §3.3.3.
 # Patching any of these requires the caller (AI in main session) to sync the
-# corresponding rules/handbook sections per dev-skills/AGENTS.md §5.2 (边执行边沉淀). Paths are
+# corresponding rules/handbook sections per dev-skills/docs/lessons-rules.md §2
+# (会话内触发). Paths are
 # relative to repo root, forward slashes (matches report.json `file` field style).
 RULES_FILES = {
     "rules/project_rules.md",
@@ -119,8 +120,9 @@ class PatchPlanner:
         """Return list of rules files that were patched (need D3 sedimentation).
 
         D3 trigger condition (spec-42 §3.3.3): any patched file in RULES_FILES
-        → must sync sedimentation per dev-skills/AGENTS.md §5.2 边执行边沉淀. The caller (AI in
-        main session) must then sync the corresponding rules/handbook sections.
+        → must sync sedimentation per dev-skills/docs/lessons-rules.md §2 (会话内触发).
+        The caller (AI in main session) must then sync the corresponding
+        rules/handbook sections.
 
         Args:
             patched_files: List of file paths (relative to repo root, forward

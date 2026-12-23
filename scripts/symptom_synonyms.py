@@ -63,7 +63,7 @@ SYNONYMS: Dict[str, List[str]] = {
 
     # 🆕 v8.4 M0.N 收尾: commit / hook 透传 + auto-maintained 文件回滚
     "workflow:commit": ["commit", "提交", "git commit"],
-    "workflow:commit:bypass": ["--no-verify", "bypass", "绕过 hook", "GAF_BYPASS_REASON"],
+    "workflow:commit:bypass": ["--no-verify", "bypass", "绕过 hook", "禁止 no-verify"],
     "workflow:commit:bypass-rollback": [
         "gaf-commit 透传 bug", "hook 误回滚", "MM 状态",
         "files were modified by this hook", "n105",

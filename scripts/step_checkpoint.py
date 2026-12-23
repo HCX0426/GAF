@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SESSION_DIR = REPO_ROOT / ".ai-memory" / "session"
 
-# Step order per task_type (from gaf-orchestrator decision tree)
+# Step order per task_type (通用任务执行流程: 计划 → 上下文 → 教训 → 实现 → 验证)
 STEP_ORDER: Dict[str, List[str]] = {
     "new_feature": [
         "step_1", "step_2_read_context", "step_3_load_kb",
@@ -163,7 +163,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"  上次完成: {cp['last_step']} ({cp['timestamp']})")
             print(f"  下一步: {ns}")
             print(f"  task_type: {cp['task_type']}")
-            print(f"  → Read gaf-orchestrator/SKILL.md {cp['task_type']} 分支 {ns}")
+            print(f"  → 继续 {cp['task_type']} 分支下一步 {ns} (见 dev-skills/AGENTS.md §1 第 5 条)")
         else:
             print(f"# 任务已完成最后一步: {cp['last_step']}")
             print(f"  → 若需结束, 跑: python scripts/step_checkpoint.py done {args.task_id}")

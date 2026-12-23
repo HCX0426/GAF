@@ -223,21 +223,20 @@ def scan_problems(
 def format_remediation(problems: list[ProblemEntry]) -> str:
     """Produce a human-readable remediation hint for a list of problems.
 
-    The hint covers the three most common resolutions:
+    The hint covers the two legitimate resolutions:
 
     1. Stage the hook's changes: `git add <file>`
     2. Discard the hook's changes: `git checkout -- <file>`
-    3. Bypass hooks entirely: `git commit --no-verify` (and accept
-       that the hook's writes are lost).
+
+    There is no bypass: `--no-verify` is forbidden.
     """
     lines: list[str] = []
     lines.append("N105 修复: 下列文件在 index (staged) 和 working tree 状态不一致。")
     lines.append("  这是因为某个 pre-commit hook 修改了已 staged 的文件。")
     lines.append("")
-    lines.append("  决策 (3 选 1):")
+    lines.append("  决策 (2 选 1):")
     lines.append("    1. 接受 hook 改动:  git add <file>")
     lines.append("    2. 丢弃 hook 改动:  git checkout -- <file>")
-    lines.append("    3. 完全绕过 hook:   git commit --no-verify -m '...'")
     lines.append("")
     lines.append("  受影响文件:")
     for p in problems:

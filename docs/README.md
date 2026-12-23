@@ -6,7 +6,7 @@ key_decisions:
   - 文档归属强制二选一，跨业务+架构的文档放 architecture/cross-cutting/
   - spec 目录单一化：docs/specs/{active,archived}/
   - 旧路径零兼容：原 general/ + superpowers/ + governance/ 三目录已删除（P0 重构后）
-last_updated: 2026-09-01
+last_updated: 2026-12-23
 ---
 
 # GAF docs/ 知识库
@@ -99,4 +99,7 @@ last_updated: YYYY-MM-DD
 - 修改任何 docs/ 文件 → 更新其 `last_updated` + 重跑 `sync_docs_index.py`
 - 新建 docs/ 文件 → 加 frontmatter + 重跑 `sync_docs_index.py`
 - pre-commit hook: docs/ 改动 → 强制 `doc_last_updated` 字段同步更新（R8 规则）
+- 门禁分两段：commit 阶段（`pre-commit`）只报不拦——`check_session_active` / `check_3step_evidence` /
+  `check_claimed_rules` / `check_doc_path_drift` 为 warn，失败不阻塞提交；真正拦截在 pre-push 的
+  `gaf-governance-batch-push`（重型校验失败即拒绝推送）。
 - gaf_init.sh L1: 警告过期文档 (> 90 天)

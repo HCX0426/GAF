@@ -106,8 +106,7 @@ def main(argv=None) -> int:
     print("   3. python scripts/check_big_change.py --staged --acknowledge  # 写 evidence 文件", file=sys.stderr)
     print("   4. (evidence TTL 30 min, 过期需重跑)", file=sys.stderr)
     print("", file=sys.stderr)
-    print("   绕过 (仅紧急情况, 会记录到 bypass log):", file=sys.stderr)
-    print("   git commit --no-verify  # 跳过 hook (N110 治标, 不推荐)", file=sys.stderr)
+    print("   无绕过通道: 禁止 --no-verify, 必须补齐 evidence 后重试。", file=sys.stderr)
 
     if args.no_fail:
         print("⚠️ --no-fail 模式: 仅警告, 不阻塞 commit", file=sys.stderr)
