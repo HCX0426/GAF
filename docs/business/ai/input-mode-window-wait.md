@@ -226,6 +226,8 @@ def execute_pipeline(self, pipeline_json, debug_mode=False, debug_dir="",
 
 **Symptom**: `.skills/skills/gaf-orchestrator/SKILL.md:130-131` 引用 `scripts/debug/check_execution.py` 和 `scripts/debug/trace_logs.py`，实际 `scripts/debug/` 目录不存在。
 
+> **2026-12-22 状态更新**: `.skills/` 已整体删除，`gaf-orchestrator` 技能不再存在（通用技能集迁到 `dev-skills/` 子模块，无同名技能），本 TD 记录随之作废。
+
 **Fix Direction**: 
 - 选项 A: 创建这两个脚本（实现排查功能）
 - 选项 B: 更新 SKILL.md 引用为实际存在的工具（如 `worker/src/utils/screenshot_diagnostic.py`）

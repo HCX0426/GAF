@@ -294,18 +294,20 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 
 **配置**: `.pre-commit-config.yaml`
 **hook 类型分层** (M2.D + TD-377 折叠):
-- `pre-commit` stage: 2 GAF hooks (gaf-governance-batch + gaf-git-status-check)
+- `pre-commit` stage: 3 hooks (gaf-governance-batch + dev-skills-precommit-gate + gaf-git-status-check)
 - `manual` stage: 5 hooks (eslint/prettier/ruff/mypy + gaf-audit-scripts) — CI 跑, 本地不阻塞
 - `pre-push` stage: 2 hooks (gaf-skip-rate 30% bypass 红线 + gaf-governance-batch-push 6 重型校验兜底)
 - `post-commit` stage: 2 hooks (gaf-post-commit-batch 含 M2 claimed-rules + gaf-lesson-diff-trigger M3)
 
-**gaf-governance-batch** (TD-377 折叠为单进程, 按需 import): pre-commit 热路径跑 **17 checks** (旧 §9.4 "10 checks" 清单已随 TD-377 过时; 6 个重型纯校验模块移出到 pre-push 兜底). Batch 内已折叠 **M1 code-rules** (check_code_rules, R001-R005) 与 **M2 复盘闭环** (check_unclosed_review). 全量 24 checks 在 pre-push 阶段执行.
+**gaf-governance-batch** (TD-377 折叠为单进程, 按需 import): pre-commit 热路径跑 **18 checks** (旧 §9.4 "10 checks" 清单已随 TD-377 过时; 6 个重型纯校验模块移出到 pre-push 兜底; 原 `sync_skills` 检查已于 2026-12-22 随 `.skills/` 迁移删除, 实测 18/24). Batch 内已折叠 **M1 code-rules** (check_code_rules, R001-R005) 与 **M2 复盘闭环** (check_unclosed_review). 全量 24 checks 在 pre-push 阶段执行.
+
+**dev-skills-precommit-gate** (2026-12-22 迁移新增): 调 `dev-skills/scripts/precommit-gate.py --manifest precommit-manifest.json`, 按清单跑 A 组 (暂存 *.py 的 ruff/mypy) 与 B 组 (产物重建). **当前 A 组未启用** (`precommit-manifest.json` 未配 `ruff`/`mypy` 键, 原因见清单 `_note`), **无 `build` 键** → 两步都跳过, hook 恒通过. 它**不校验**子模块挂载/指针, 别把它当挂载门禁.
 
 **post-commit stage** (advisory, 不阻塞):
 - `gaf-post-commit-batch` 内含 M2 `check_claimed_rules` (声称-激活率回执) + reflection/P4 checklist
 - `gaf-lesson-diff-trigger` (M3 diff→lesson 触发式检索)
 
-**commit 时间**: ~2-5s (TD-377 后 17-check 热路径; ~22s 描述已过时)
+**commit 时间**: ~2-5s (TD-377 后 18-check 热路径; ~22s 描述已过时)
 
 ### 9.5 gaf_init.sh 工作流入口
 
@@ -313,7 +315,7 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 **触发**: AI 任务开工前 (硬约束入口)
 **两种模式**:
 - `bash scripts/gaf_init.sh` (默认 --fast): L1 硬加载 + session active, < 1s
-- `bash scripts/gaf_init.sh --full`: + pre-commit install + sync_ai_memory + sync_skills + docs-index + doc_health_check, ~10s
+- `bash scripts/gaf_init.sh --full`: + pre-commit install + sync_ai_memory + dev-skills 挂载校验 + docs-index + doc_health_check, ~10s
 
 **fast mode 步骤** (v9.0):
 1. UTF-8 强制 (N92 CJK garble fix) — `PYTHONIOENCODING=utf-8` + `PYTHONUTF8=1`
@@ -330,34 +332,44 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 **full mode 额外步骤** (在 fast 之前跑):
 - pre-commit 自动安装 + hook 自动安装
 - sync_ai_memory 自动跑
-- sync_skills --check (5 skills + 1 rule 分发校验)
+- dev-skills 挂载校验 (`dev-skills/AGENTS.md` 存在性, 缺失提示 `git submodule update --init dev-skills`; 原 `sync_skills --check` 分发校验已随 `.skills/` 迁移删除)
 - sync_session_context 自动生成 .ai-memory/ref/session-context.md
 - build_memory_index (C1 hybrid search, chromadb)
 - sync_docs_index --check (90 天 stale 警告)
 - doc_health_check (7 维度扫描, < 2s)
 - L2 file existence check
 
-### 9.6 AI 任务工作流 (gaf-orchestrator 决策树)
+### 9.6 AI 任务工作流 (dev-skills 通用集 + GAF 专属技能)
+
+> 2026-12-22 起通用技能集迁出到 `dev-skills/` 子模块, 原 `gaf-orchestrator` 决策树
+> （路由到 gaf-task-execution / gaf-reflect-and-evolve / gaf-knowledge-base）已随之删除。
+> 下面按现结构描述。
 
 ```
 1. bash scripts/gaf_init.sh (硬约束入口)
-2. gaf-orchestrator 决策树 step_1: 判定 task_type (new_feature/bug_fix/documentation/refactor/unknown)
+2. 入口规则: dev-skills/AGENTS.md (L0) + 本文件 AGENTS.md (GAF 专属规则)
 3. L2 硬加载 (v9.5): ai-operating-handbook.md + tech-stack.md (本文件)
-4. 路由到对应 skill (gaf-task-execution / gaf-reflect-and-evolve / gaf-knowledge-base)
-5. L3 按需加载: sync_ai_memory.py --query <symptom> + version-compat.md + docs-index.md
-6. 执行: 写代码 + 3 步 evidence + lessons (如新坑)
-7. commit: 按 §3.4 spec 粒度自决 commit (普通 git commit, 不用 gaf-commit.sh wrapper)
-8. 反思: §3.2 反思清单 (小/中/大分级)
+4. 通用开发任务: 按需读 dev-skills/skills/<skill>/SKILL.md
+   (code-review / commit-conventions / documentation / git-workflow /
+    quality-gates / systematic-debugging / test-driven-development /
+    verification-before-completion / writing-plans ...)
+5. 流水线任务诊断: skills/pipeline-task-diagnosis/SKILL.md (GAF 专属)
+6. L3 按需加载: sync_ai_memory.py --query <symptom> + version-compat.md + docs-index.md
+7. 执行: 写代码 + 3 步 evidence + lessons (如新坑)
+8. commit: 按 §3.4 spec 粒度自决 commit (普通 git commit, 不用 gaf-commit.sh wrapper)
+9. 反思: §3.2 反思清单 (小/中/大分级)
 ```
 
 ### 9.7 关键路径速查 (AI 不用 Glob 找)
 
 | 用途 | 路径 |
 |------|------|
-| AI 入口 (决策树) | `.skills/skills/gaf-orchestrator/SKILL.md` |
+| AI 入口 (L0 通用规则) | `dev-skills/AGENTS.md` |
 | AI 操作手册 (L2 硬加载) | `.ai-memory/meta/ai-operating-handbook.md` |
 | 失败模式索引 (L1 硬加载) | `.ai-memory/meta/failure-modes.md` |
-| 项目规则 | `.skills/rules/project_rules.md` |
+| 项目规则 | `rules/project_rules.md` (硬约束: `rules/env-hardrules.md`) |
+| GAF 专属技能 | `skills/` |
+| 通用技能 | `dev-skills/skills/` |
 | Y/N 矩阵索引 | `.ai-memory/meta/yn-matrices.md` |
 | 项目状态 | `docs/project-status.md` |
 | 活跃 TD | `docs/archive/active-tech-debt.md` |

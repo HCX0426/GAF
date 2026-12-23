@@ -11,7 +11,7 @@ last_updated: 2026-08-28
 > 迁移映射 (G 项 → spec-41 维度):
 > - G1 (docs/ 索引校验) → d7_index_consistency + d5_frontmatter
 > - G2 (AI 记忆同步校验) → sync_ai_memory.py (gaf_init.sh 自动跑)
-> - G3 (Skills 副本一致性) → sync_skills.py (pre-commit 自动跑)
+> - G3 (Skills 挂载一致性) → dev-skills 挂载校验 + dev-skills-precommit-gate (gaf_init / pre-commit 自动跑)
 > - G4 (lessons/ front-matter 完整性) → d5_frontmatter
 > - G5 (failure-modes.md 索引完整性) → d7_index_consistency + d3_count_drift
 > - G6 (规则/文档引用 skill 存在性) → d4_path_drift
@@ -388,16 +388,20 @@ conda run -n gaf python scripts/bootstrap/sync_ai_memory.py --stats
 - ✅ 0 conflict, 0 read-only
 - ⚠️ 记录 warnings 数（预存 evidence 模板问题可接受）
 
-### G3. Skills 副本一致性
+### G3. Skills 挂载一致性
 
-> **✅ 已迁自动 (spec-41)**: sync_skills.py (pre-commit 自动跑)
+> **✅ 已迁自动 (spec-41, 2026-12-22 迁移)**: 原 `sync_skills.py` 双根副本校验已删除，
+> 通用技能集现为 `dev-skills/` 子模块：挂载由 gaf_init 校验，内容门禁为 `dev-skills/scripts/gate.py --manifest gate-manifest.json`（pre-commit 的 `dev-skills-precommit-gate` 当前 A/B 两组均未启用，不做内容校验）
 
 ```powershell
 cd D:\code\GAF
-conda run -n gaf python scripts/bootstrap/sync_skills.py --check
+# 1) 子模块是否挂载
+Test-Path dev-skills/AGENTS.md
+# 2) 子模块门禁是否通过
+uv run --no-sync python dev-skills/scripts/gate.py --manifest gate-manifest.json
 ```
-- ✅ 4 skills + 1 rule 副本一致
-- ❌ 副本不一致
+- ✅ `dev-skills/AGENTS.md` 存在，且门禁输出「✓ 门禁全过」
+- ❌ 未挂载 → `git submodule update --init dev-skills`；门禁失败 → 按输出修 `dev-skills/` 内文件
 
 ### G4. lessons/ front-matter 完整性
 
@@ -423,11 +427,11 @@ conda run -n gaf python scripts/bootstrap/sync_skills.py --check
 ```powershell
 cd D:\code\GAF
 # Extract all Skill(name='...') references from rules/docs
-rg "Skill\(name=['\"](\w+)['\"]\)" .skills/rules/ docs/ --type md
+rg "Skill\(name=['\"](\w+)['\"]\)" dev-skills/skills/ rules/ docs/ --type md
 # For each skill name found, verify it exists
-# Test-Path .skills/skills/<name>/SKILL.md
+# Test-Path dev-skills/skills/<name>/SKILL.md
 ```
-- ✅ All referenced skills exist in `.skills/skills/`
+- ✅ All referenced skills exist in `dev-skills/skills/` (项目专属技能在 `skills/`)
 - ❌ Any referenced skill missing = AI will fail when calling it
 - ✅ TD-101 已闭环: frontend-design/web-design-guidelines 引用已从 project_rules.md 移除，§4.7 改为引用 `docs/standards/frontend-conventions.md`（单一权威源）
 
@@ -440,7 +444,7 @@ rg "Skill\(name=['\"](\w+)['\"]\)" .skills/rules/ docs/ --type md
 ```powershell
 cd D:\code\GAF
 # Extract backtick-quoted paths from rules/docs
-rg '`(docs/|\.ai-memory/|scripts/)[^`]+`' .skills/rules/ docs/ --type md
+rg '`(docs/|\.ai-memory/|scripts/)[^`]+`' dev-skills/ rules/ docs/ --type md
 # For each path found, Test-Path to verify existence
 ```
 - ✅ All referenced paths exist
@@ -791,7 +795,7 @@ rg 'enum|枚举' docs/business/ | Select-String -Pattern 'status|State'
 
 ```powershell
 cd D:\code\GAF
-rg '^<<<<<<<|^=======$|^>>>>>>>' docs/ .ai-memory/ .skills/ --type md
+rg '^<<<<<<<|^=======$|^>>>>>>>' docs/ .ai-memory/ dev-skills/ rules/ --type md
 ```
 
 - ✅ 0 matches

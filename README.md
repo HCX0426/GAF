@@ -88,7 +88,7 @@ AI 开始工作前必跑的硬约束入口（v9.0），用于 L1 硬加载 failu
 ```powershell
 # Windows PowerShell 7.x (推荐, 原生支持)
 pwsh scripts/gaf_init.ps1 --fast   # < 1s, 仅 L1 + session
-pwsh scripts/gaf_init.ps1 --full   # < 5s, 含 pre-commit / sync_ai_memory / sync_skills / L2 校验
+pwsh scripts/gaf_init.ps1 --full   # < 5s, 含 pre-commit / sync_ai_memory / dev-skills 挂载校验 / L2 校验
 
 # Linux/macOS 或 Windows git bash
 bash scripts/gaf_init.sh --fast

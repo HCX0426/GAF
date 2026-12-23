@@ -1,7 +1,7 @@
 # GAF — 项目开发规则（消费项目根）
 
 > 本文件是 GAF 项目入口。通用开发技能集规则由 `dev-skills/AGENTS.md` 提供
-> （agent 自动发现，无需 junction / opencode.json 注入）。
+> （agent 自动发现，无需 junction 或任何 agent 配置文件注入）。
 > 本文件只放 GAF 专属规则与指针；通用机制（契约漂移、质量门禁、教训沉淀、调试方法论）
 > 在 `dev-skills/` 内，不在本项目重复实现。
 

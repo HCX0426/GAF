@@ -14,7 +14,7 @@ related_files:
 - scripts/gaf-commit.sh
 - scripts/bootstrap/sync_ai_memory.py
 - scripts/bootstrap/sync_docs_index.py
-- scripts/bootstrap/sync_skills.py
+- dev-skills/scripts/gate.py
 - scripts/check_big_change.py
 - scripts/lessons/promote_lessons.py
 - backend/manage.py
@@ -66,9 +66,10 @@ python scripts/bootstrap/sync_ai_memory.py --index               # 索引
 python scripts/bootstrap/sync_docs_index.py
 python scripts/bootstrap/sync_docs_index.py --check              # pre-commit 模式
 
-# sync_skills.py: 5 skills + 1 rule 双根同步
-python scripts/bootstrap/sync_skills.py
-python scripts/bootstrap/sync_skills.py --check
+# 技能分发: 原 sync_skills.py 已于 2026-12-22 删除
+#   通用技能由 dev-skills/ 子模块提供, 挂载校验走门禁:
+python dev-skills/scripts/gate.py --manifest gate-manifest.json
+#   项目专属技能在 skills/, 项目规则在 rules/ (均为仓库根, 不再分发副本)
 ```
 
 ### 1.3 校验工具
@@ -305,7 +306,7 @@ WebSocket 断?
 
 ```
 AI 接到新任务? (load cli-cheatsheet.md)
-├─ 跑 sync? → §1.2 (sync_ai_memory / sync_docs / sync_skills)
+├─ 跑 sync? → §1.2 (sync_ai_memory / sync_docs / 门禁 gate.py)
 ├─ 验证状态? → §1.3 (check_*)
 ├─ 提交? → §1.4 (gaf-commit.sh)
 ├─ 后端开发? → §2 (manage.py + daphne)

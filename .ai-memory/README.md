@@ -168,6 +168,8 @@ created_by: AI|user
 └── platforms/                ← 平台特定 5 份（M1.A）
 ```
 
+> **2026-12-22 技能迁移说明**: 通用技能集已迁到 `dev-skills/` 子模块（L0 入口 `dev-skills/AGENTS.md`，技能在 `dev-skills/skills/`），GAF 专属技能在 `skills/`；`.skills/`、`.trae/`、`sync_skills.py`、`gaf-orchestrator` 均已删除。`lessons/` 内正文与 `related_files` 中的 `.skills/`、`.trae/skills/`、`.trae/rules/`、`sync_skills.py`、`gaf-orchestrator` 一律按历史记录读，**不代表当前路径**；需要现行路径时查本文 §3 与本仓库根 `AGENTS.md`。历史 lesson 不重写。
+
 > **spec-36 (2026-07-19) 清理说明**: 原 ops/ 5 个陈旧文件中 3 个删除 (completed-features/bug-tracker/deletion-queue 已被 docs/ 取代), monthly-health-checks/ 迁到 `docs/health/`; 仅保留 bypass-patterns.md + why-skipped.md 作为脚本输出目标。原 "运营记录 (bug/feature/bypass)" 职责已由 docs/{completed-features.md, tech-debt/} 取代。
 
 **N132 文档职责分离** (2026-06-22, spec-36 2026-07-19 更新):
@@ -197,7 +199,7 @@ python scripts/bootstrap/sync_ai_memory.py --query 弹窗
 python scripts/hooks/check_lessons_updated.py
 python scripts/hooks/check_spec_consistency.py
 python scripts/hooks/check_3step_evidence.py
-python scripts/bootstrap/sync_skills.py --check
+python dev-skills/scripts/gate.py --manifest gate-manifest.json
 ```
 
 ---

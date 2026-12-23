@@ -108,9 +108,9 @@ GAF/
 ├── resources/                  # 默认资源包 (BrownDust-II/default)
 ├── deploy/                     # 部署配置 (nginx/systemd)
 ├── .ai-memory/                 # AI 记忆库 (lessons/summaries/meta/knowledge)
-├── .skills/                    # AI 技能+规则唯一权威源 (skills/ + rules/, 多 IDE junction)
-├── .trae/                      # Trae 入口 (skills/rules junction → .skills/)
-└── .opencode/                  # opencode 入口 (skills/rules junction → .skills/)
+├── dev-skills/                  # 通用开发技能集子模块 (L0 入口 AGENTS.md + 通用规则/技能/门禁脚本)
+├── rules/                       # GAF 项目专属规则 (project_rules.md / env-hardrules.md)
+└── skills/                      # GAF 项目专属技能 (pipeline-task-diagnosis)
 ```
 
 ---

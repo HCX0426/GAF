@@ -263,13 +263,16 @@ refactor? (load version-compat.md)
 **同步范围**: 仅自身
 **改后必做**: 跑 `python scripts/bootstrap/sync_docs_index.py` 重新生成索引
 
-#### 10.1.2 [双根版本] — 2 份必须哈希一致
+#### 10.1.2 [子模块版本] — 通用技能集版本 (原「双根版本」)
 
-**定义**: GAF 内部 + 工作区根的副本 (sync_skills.py 管)
-**示例**: `GAF/.skills/rules/project_rules.md` ↔ `.skills/rules/project_rules.md`
-**同步范围**: 2 份必须一致
-**改后必做**: `python scripts/bootstrap/sync_skills.py` 同步
-**检查**: `gaf-decision-tree-sync` hook 校验哈希
+> 2026-12-22 起原「双根副本」概念作废: `.skills/` 与 `sync_skills.py` 已删除,
+> 通用技能集迁到 `dev-skills/` 子模块, 不再有「两份哈希必须一致」的副本。
+
+**定义**: `dev-skills/` 子模块的 commit 指针 (`.gitmodules` + gitlink)
+**示例**: `dev-skills` 子模块指向 `通用开发技能库` 的某个 commit
+**同步范围**: 仓库 gitlink 1 处; 各 agent 技能目录由 magpie skill router 接管, 不再分发副本
+**改后必做**: `git submodule status dev-skills` 确认指针同步, 再跑门禁 `python dev-skills/scripts/gate.py --manifest gate-manifest.json`
+**检查**: `bash scripts/gaf_init.sh` 启动时检查 `dev-skills/AGENTS.md` 是否存在 (缺失仅 ⚠️ 警告, 不阻断); `gate.py` 与 pre-commit 的 `dev-skills-precommit-gate` 均**不含**子模块指针校验
 
 #### 10.1.3 [衍生版本] — 多个文件引用同一源
 
@@ -304,15 +307,15 @@ refactor? (load version-compat.md)
 
 #### 10.2.1 改版本号前
 
-- [ ] 我要改的是哪类版本? (顶层/双根/衍生/约束/兼容/标记)
+- [ ] 我要改的是哪类版本? (顶层/子模块/衍生/约束/兼容/标记)
 - [ ] 同步范围有哪几个文件?
-- [ ] 有没有跨工作区引用 (`.skills/` 父级目录)?
+- [ ] 有没有跨工作区引用 (dev-skills 子模块指针 / magpie 技能目录)?
 - [ ] 改完跑哪些 sync 工具?
 
 #### 10.2.2 改版本号后
 
 - [ ] 所有同步范围文件已改
-- [ ] `python scripts/bootstrap/sync_skills.py` (双根类)
+- [ ] `git submodule status dev-skills` + `python dev-skills/scripts/gate.py --manifest gate-manifest.json` (子模块类)
 - [ ] `python scripts/bootstrap/sync_ai_memory.py` (衍生类)
 - [ ] `python scripts/bootstrap/sync_docs_index.py` (顶层类)
 - [ ] `pip check` / `npm audit` (约束类)
@@ -327,8 +330,9 @@ grep -r "版本.*[0-9]\+\.[0-9]\+" .ai-memory/ docs/
 # 2. Phase R## 状态一致性
 grep -r "Phase R[0-9]\+ ✅\|Phase R[0-9]\+ ❌" docs/archive/pending-roadmap.md
 
-# 3. 双根副本哈希
-python scripts/bootstrap/sync_skills.py --check
+# 3. dev-skills 子模块状态 + 门禁
+git submodule status dev-skills
+python dev-skills/scripts/gate.py --manifest gate-manifest.json
 ```
 
 ### 10.3 已记录漂移案例 (5 项)
@@ -336,7 +340,7 @@ python scripts/bootstrap/sync_skills.py --check
 | # | 漂移类型 | 现象 | 根因 | 修复 | 教训 |
 |:-:|:--------|------|------|------|------|
 | 1 | 路径 | `sync-state.json` 在仓库根 (N106) | inline 拼路径, 缺模块级常量 | 用 `SYNC_STATE = AI_MEMORY / "sync-state.json"` | N107 hook 防漂移 |
-| 2 | 双根 | `project_rules.md` 哈希不一致 (v8.4) | gaf-sync 改了一边没改另一边 | `python scripts/bootstrap/sync_skills.py` | 改前必跑 sync |
+| 2 | 子模块 (原双根) | `project_rules.md` 哈希不一致 (v8.4, 当时 `.skills/` 双根副本) | gaf-sync 改了一边没改另一边 | 当时跑 `sync_skills.py`; 2026-12-22 起副本机制已删除, 改为 dev-skills 子模块 | 改前必跑 sync / 现改跑门禁 |
 | 3 | 衍生 | `pending-roadmap.md` Phase R23 ✅ vs completed-features.md 还没标 | 多文件手动改漏 | 写脚本自动同步 | N95 4 层分发 |
 | 4 | 标记 | `✅可用` vs `🔧代码存在(不可用)` 混用 | 状态不诚实 (N101) | 浏览器验证后才标 ✅ | 必须实测 |
 | 5 | 约束 | Django 4.2 → 5.0 升级, DRF 不兼容 | 没跑 `pip check` | 锁回 4.2.7, 等 DRF 升级 | 升级前必跑依赖检查 |
@@ -345,7 +349,7 @@ python scripts/bootstrap/sync_skills.py --check
 
 #### 10.4.1 发现漂移 (5 步)
 
-1. **跑 sync 工具**: `sync_ai_memory` / `sync_skills` / `sync_docs_index`
+1. **跑 sync 工具**: `sync_ai_memory` / `sync_docs_index` / 门禁 `dev-skills/scripts/gate.py`
 2. **看 warning**: sync 工具会列出漂移文件
 3. **读 git log**: `git log --oneline -- <file>` 看上次改谁
 4. **对照 spec**: spec vs code 双向 (N95)
@@ -380,7 +384,7 @@ python scripts/bootstrap/sync_skills.py --check
 ### 10.6 禁止事项 (硬规则)
 
 ❌ **NEVER** 改版本号不跑 sync 工具 (违反 §10.2.2)
-❌ **NEVER** 双根副本不一致提交 (gaf-decision-tree-sync hook 阻断)
+❌ **NEVER** dev-skills 子模块指针未同步/未初始化就提交 (提交前 `git submodule status dev-skills` 自查; `dev-skills-precommit-gate` 当前 A/B 两组都跳过, **不会**替你拦; 原「双根副本」规则已于 2026-12-22 随 `.skills/` 删除作废)
 ❌ **NEVER** 状态标记不诚实 (N101 修复: 跑通 ≠ 可用, 必须浏览器验证)
 ❌ **NEVER** 跨文件漂移不写 N## 教训 (N95 4 层分发)
 ❌ **NEVER** 升 Python/Node 库不跑 `pip check` / `npm audit` (违反 §10.2.2)
