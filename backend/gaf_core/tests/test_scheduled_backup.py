@@ -14,11 +14,30 @@ from pathlib import Path
 from django.test import TestCase, override_settings
 
 from gaf_core.tasks import BACKUP_RETENTION_COUNT, scheduled_backup
+from gaf_test_utils import force_rmtree
 
 
-@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix='gaf_media_test_'))
+# MEDIA_ROOT points at a per-class temp dir created in setUpClass. The
+# decorator cannot own it: whatever path is baked into it at import time is
+# never removed afterwards (that leaked 58 gaf_media_test_* dirs). Keeping
+# override_settings on the class and only swapping the value at setUpClass
+# keeps MEDIA_ROOT overridden for the whole class, tests included.
+@override_settings(MEDIA_ROOT=None)
 class ScheduledBackupTest(TestCase):
     """scheduled_backup — full snapshot to MEDIA_ROOT/backups/ + retention sweep."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._media_root = Path(tempfile.mkdtemp(prefix='gaf_media_test_'))
+        cls._settings_override = override_settings(MEDIA_ROOT=str(cls._media_root))
+        cls._settings_override.enable()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._settings_override.disable()
+        super().tearDownClass()
+        force_rmtree(cls._media_root)
 
     def _snapshots(self) -> list[Path]:
         backups_dir = Path(self.settings.MEDIA_ROOT) / 'backups'
@@ -53,3 +72,12 @@ class ScheduledBackupTest(TestCase):
         # No prior backups directory — task must create it and succeed.
         result = scheduled_backup()
         self.assertTrue(result['snapshot'].endswith('.zip'))
+
+    def test_media_root_is_isolated_temp_dir(self):
+        # Guards the setUpClass wiring: if the class-level override silently
+        # stops applying, the backup tests would write into the real
+        # backend/media/ instead. Cheap check, fails loudly in that case.
+        media_root = Path(self.settings.MEDIA_ROOT)
+        self.assertTrue(media_root.name.startswith('gaf_media_test_'), media_root)
+        self.assertEqual(media_root.parent, Path(tempfile.gettempdir()), media_root)
+        self.assertTrue(media_root.exists(), media_root)

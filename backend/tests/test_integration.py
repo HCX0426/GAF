@@ -14,6 +14,7 @@ from workers.models import Worker
 
 from accounts.models import User
 from debug.models import DebugLogArchive, LLMAnalysisResult
+from gaf_test_utils import force_rmtree
 from monitors.models import MonitorEvent, MonitorRule
 from resources.models import ResourcePack
 from skills.models import SkillDefinition
@@ -332,7 +333,7 @@ class ResourcePackFlowIntegrationTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {_token}")
 
     def _create_temp_pack_dir(self, name='test-pack', version='1.0.0'):
-        """创建一个最小合法的资源包临时目录"""
+        """创建一个最小合法的资源包临时目录（调用方用 force_rmtree 清理）"""
         tmpdir = tempfile.mkdtemp(prefix='gaf_test_pack_')
         manifest = {
             'name': name,
@@ -349,22 +350,28 @@ class ResourcePackFlowIntegrationTests(TestCase):
 
     def test_resource_pack_create_and_activate(self):
         """创建ResourcePack并激活"""
+        # try/finally: mkdtemp does not clean up after itself, and the create
+        # API copies the pack into resources/ (handled by the conftest
+        # fixture) while the source dir would otherwise stay in %TEMP%.
         pack_dir = self._create_temp_pack_dir('集成测试资源包', '2.0.0')
-        create_resp = self.client.post('/api/v2/resources/resource-packs/', {
-            'name': '集成测试资源包',
-            'version': '2.0.0',
-            'directory_path': pack_dir,
-            'description': '集成测试用资源包',
-        }, format='json')
-        self.assertEqual(create_resp.status_code, status.HTTP_201_CREATED)
-        pack_pk = _unwrap(create_resp)['id']
-        pack = ResourcePack.objects.get(pk=pack_pk)
-        self.assertFalse(pack.is_active)
+        try:
+            create_resp = self.client.post('/api/v2/resources/resource-packs/', {
+                'name': '集成测试资源包',
+                'version': '2.0.0',
+                'directory_path': pack_dir,
+                'description': '集成测试用资源包',
+            }, format='json')
+            self.assertEqual(create_resp.status_code, status.HTTP_201_CREATED)
+            pack_pk = _unwrap(create_resp)['id']
+            pack = ResourcePack.objects.get(pk=pack_pk)
+            self.assertFalse(pack.is_active)
 
-        activate_resp = self.client.post(f'/api/v2/resources/resource-packs/{pack_pk}/activate/')
-        self.assertEqual(activate_resp.status_code, status.HTTP_200_OK)
-        pack.refresh_from_db()
-        self.assertTrue(pack.is_active)
+            activate_resp = self.client.post(f'/api/v2/resources/resource-packs/{pack_pk}/activate/')
+            self.assertEqual(activate_resp.status_code, status.HTTP_200_OK)
+            pack.refresh_from_db()
+            self.assertTrue(pack.is_active)
+        finally:
+            force_rmtree(pack_dir)
 
     def test_resource_pack_activate_exclusive(self):
         """激活新资源包时其他资源包自动取消激活"""

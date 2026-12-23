@@ -15,7 +15,6 @@ Run with: `python GAF/scripts/tests/test_check_git_status_after_hook.py`
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,6 +30,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 pytestmark = pytest.mark.unit
 
 import check_git_status_after_hook as check_module  # noqa: E402
+from _test_utils import force_rmtree  # noqa: E402
 
 
 def _make_temp_repo() -> Path:
@@ -38,7 +38,10 @@ def _make_temp_repo() -> Path:
 
     The temp dir is a real git repo so `git status --porcelain`
     inside it will return deterministic output. The caller is
-    responsible for cleanup.
+    responsible for cleanup, and must use ``force_rmtree`` (not
+    ``shutil.rmtree(..., ignore_errors=True)``): git writes
+    ``.git/objects/**`` read-only, so a plain rmtree fails on Windows
+    and the temp dir is left behind holding only ``.git/``.
     """
     tmp = Path(tempfile.mkdtemp(prefix="gaf_test_mm_"))
     # `git init` is required so the script can find `.git/`.
@@ -87,7 +90,7 @@ class CleanWorkingTreeTests(unittest.TestCase):
             stdout_text = (result.stdout or b"").decode("utf-8", errors="replace")
             self.assertIn("git-status clean", stdout_text)
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
 
 class MmStateDetectedTests(unittest.TestCase):
@@ -119,7 +122,7 @@ class MmStateDetectedTests(unittest.TestCase):
                 f"expected tracked.md in problems, got {problems!r}",
             )
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
     def test_am_state_detected(self):
         tmp = _make_temp_repo()
@@ -135,7 +138,7 @@ class MmStateDetectedTests(unittest.TestCase):
             statuses = [p.status for p in problems]
             self.assertIn("AM", statuses)
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
     def test_am_state_blocks_commit(self):
         # End-to-end: invoke the script and verify it exits non-zero
@@ -159,7 +162,7 @@ class MmStateDetectedTests(unittest.TestCase):
             stderr_text = (result.stderr or b"").decode("utf-8", errors="replace")
             self.assertIn("N105", stderr_text)
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
 
 class AutoOnlyFilterTests(unittest.TestCase):
@@ -196,7 +199,7 @@ class AutoOnlyFilterTests(unittest.TestCase):
             self.assertNotIn("scripts/bootstrap/sync_ai_memory.py", auto_paths)
             self.assertEqual(len(auto_problems), 1)
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
 
 class HookMaintainedPathsTests(unittest.TestCase):
@@ -239,7 +242,7 @@ class HookMaintainedPathsTests(unittest.TestCase):
                 f"HOOK_MAINTAINED_PATHS whitelist failed; got {problems!r}",
             )
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
     def test_hook_maintained_path_skipped_in_auto_only_mode(self):
         """--auto-only mode must also skip HOOK_MAINTAINED_PATHS."""
@@ -262,7 +265,7 @@ class HookMaintainedPathsTests(unittest.TestCase):
                 f"got {problems!r}",
             )
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
     def test_non_hook_maintained_mm_still_detected(self):
         """Whitelist must NOT mask MM bugs on other files."""
@@ -294,7 +297,7 @@ class HookMaintainedPathsTests(unittest.TestCase):
                 f"Non-whitelisted MM must still be detected; got {problems!r}",
             )
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
 
 class ParsePorcelainLineTests(unittest.TestCase):
@@ -327,7 +330,7 @@ class FindGitRootTests(unittest.TestCase):
             found = check_module._find_git_root(nested)
             self.assertEqual(found.resolve(), tmp.resolve())
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
     def test_find_git_root_no_repo(self):
         # Use a temp dir with no .git/ — _find_git_root must return None.
@@ -336,7 +339,7 @@ class FindGitRootTests(unittest.TestCase):
             found = check_module._find_git_root(tmp)
             self.assertIsNone(found)
         finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+            force_rmtree(tmp)
 
 
 if __name__ == "__main__":
