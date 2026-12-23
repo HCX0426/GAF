@@ -1,6 +1,6 @@
 """doc_sync_rules.py — TD-325 (spec-87) 代码-文档因果绑定规则表.
 
-数据驱动的规则表，定义 8 类代码变更场景需同步的文档。
+数据驱动的规则表，定义 7 类代码变更场景需同步的文档。
 新增规则只需在 ``RULES`` 列表加一行 ``DocSyncRule`` 即可，
 无需修改 ``check_doc_code_sync.py`` 主逻辑。
 
@@ -10,8 +10,6 @@
    文件路径 + ``content_keywords`` 扫描 diff 内容 → 检查 ``required_docs`` 同步状态
 2. **状态信号规则** (R3/R4/R6): 基于 git status letter (A/R/D) 触发,
    不扫内容、不检查文档同步，仅打印提示
-3. **文档自同步规则** (R8): docs/**/*.md modified → 强制 doc_last_updated 字段同步更新
-   (spec §9.3 扩展点 1, P2 阶段新增)
 
 Severity 分级
 -------------

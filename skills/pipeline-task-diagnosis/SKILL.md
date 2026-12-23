@@ -327,7 +327,7 @@ def template_fallback_match(screen, roi, primary_template, mapping_doc):
 > - **写入**: 只写 `tasks/` ✅ ([import_utils.py](file:///d:/code/GAF/backend/resources/import_utils.py))
 > - **计数**: 只数 `tasks/` ✅ ([serializers.py](file:///d:/code/GAF/backend/resources/serializers.py))
 > 
-> **详细规范**: 见 [docs/specs/archived/2026-08/2026-08-09-pipeline-task-diagnosis-spec.md](file:///d:/code/GAF/docs/specs/archived/2026-08/2026-08-09-pipeline-task-diagnosis-spec.md)
+> **详细规范**: 见 `docs/specs/archived/2026-08/2026-08-09-pipeline-task-diagnosis-spec.md`
 
 ### 当前目录结构（已归一化）
 
@@ -344,19 +344,19 @@ resources/<game>/
 
 1. **任务定义读取**: 只从 `tasks/*.json` 读取
 2. **写入路径**: 统一写入 `tasks/`
-3. **必需文档**: `docs/task-reference.md` 和 `docs/roi-template-mapping.md`
+3. **必需文档**: `task-reference.md` 和 `roi-template-mapping.md`（均在 `resources/<游戏>/docs/` 下，见文末「快速参考路径」）
 
 ### 必需文档
 
-1. **`docs/task-reference.md`（界面导航图）**
+1. **`task-reference.md`（界面导航图）**
    - 作用：记录每个任务的入口界面、出口界面、界面跳转路径
    - 重要性：没有它，AI 无法判断"任务是否成功执行"
    
-2. **`docs/roi-template-mapping.md`（ROI-模板组映射）**
+2. **`roi-template-mapping.md`（ROI-模板组映射）**
    - 作用：记录相同 ROI 的模板组关系，用于模板降级匹配
    - 重要性：模板匹配失败时，可快速找到同 ROI 的替代模板
 
-3. **`docs/bd2-troubleshooting.md`（故障排查指南）**
+3. **`bd2-troubleshooting.md`（故障排查指南）**
    - 作用：快速排查流程、高频故障场景、各任务常见问题
    - 重要性：遇到具体任务失败时的首选排查文档
 

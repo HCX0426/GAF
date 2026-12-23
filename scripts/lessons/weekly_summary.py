@@ -1,4 +1,4 @@
-"""weekly_summary.py — M2.E 每周汇总: 扫 .trash/.e2e-failures.log + meta/why-skipped.md → 提议转 lessons/失败模式
+"""weekly_summary.py — M2.E 每周汇总: 扫 .trash/.e2e-failures.log + ops/why-skipped.md → 提议转 lessons/失败模式
 
 按 spec/tasks.md §3.5.3 实施: 每周跑一次汇总本周失败场景, 统计高频 + 提议提升到 lessons/ 或 failure-modes.
 
@@ -30,7 +30,7 @@ from typing import Dict, List, Tuple
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[2]
 AI_MEMORY = REPO_ROOT_DEFAULT / ".ai-memory"
 E2E_FAILURES_LOG = REPO_ROOT_DEFAULT / ".trash" / ".e2e-failures.log"
-WHY_SKIPPED = AI_MEMORY / "meta" / "why-skipped.md"
+WHY_SKIPPED = AI_MEMORY / "ops" / "why-skipped.md"
 LESSONS_DIR = AI_MEMORY / "lessons"
 
 # Block marker: a run record begins with ``# e2e run @ <timestamp>``.
@@ -133,7 +133,7 @@ trigger: "python scripts/e2e/run_all.py {name}" exits non-zero
 solution: |
   AI MUST investigate recurring failure:
   1. Re-run the failing scenario with --strict and capture the traceback
-  2. Read meta/why-skipped.md for the latest triage hint
+  2. Read ops/why-skipped.md for the latest triage hint
   3. Apply the fix per the N91 mapping table or spec/tasks.md §<relevant>
   4. Re-run the full suite to confirm green
 related_files:
@@ -148,7 +148,7 @@ created_by: weekly_summary.py
 
 ## 行动清单
 - [ ] 跑 `python scripts/e2e/run_all.py {name} --strict` 复现
-- [ ] 读 meta/why-skipped.md 最新 triage hint
+- [ ] 读 ops/why-skipped.md 最新 triage hint
 - [ ] 修复并 5 层分发 (N95)
 """,
             encoding="utf-8",

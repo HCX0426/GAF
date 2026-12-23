@@ -25,7 +25,7 @@ last_updated: 2026-12-22
 | [wontfix-tech-debt.md](wontfix-tech-debt.md) | ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED 条目（完整详情） | 34 |
 | **合计** | | **194** |
 
-> **注**: 计数于 2026-08-09 同步: TD-330/TD-335/TD-336 ✅ FIXED 迁移到 fixed.md, active 3→0, fixed 240→243, total 275; active.md 已归档。前一同步: TD-345 ✅ FIXED 迁移到 fixed.md, fixed 239→240, total 274→275; TD-319 完成后由 sync_tech_debt_counts.py 自动维护。
+> **注**: 上表四个数字由 `scripts/governance/sync_tech_debt_counts.py` 维护（`--check` 校验一致，不一致会报错）。计数口径：active/wontfix 数 `## TD-` 标题，fixed 数索引表行。不要手改数字，也不要在此记历史快照——快照会过期并与表格打架。
 
 > 原文件 `tech-debt-register.md` 已替换为重定向说明，实际内容迁移到本目录。
 

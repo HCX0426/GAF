@@ -2,13 +2,13 @@ name: GAF CI
 
 on:
   push:
-    branches: [main, develop]
-    # 通用门禁蓝图 §4.2：纯文档改动不触发 CI；README.md 故意不忽略
+    branches: [main]
+    # 纯文档改动不触发 CI；README.md 故意不忽略
     # （门面文件改动仍要跑，防入口链接/说明失真）。
     paths-ignore:
       - "docs/**"
   pull_request:
-    branches: [main, develop]
+    branches: [main]
     paths-ignore:
       - "docs/**"
   # TD-327 spec-92: weekly e2e regression (每周一 03:00 UTC = 周一 11:00 北京时间)
@@ -48,7 +48,7 @@ jobs:
         run: |
           uv run --no-sync ruff check backend/
 
-  # 通用门禁蓝图 §4.2: CI 直接调用 dev-skills/scripts/gate.py。
+  # CI 直接调用 dev-skills/scripts/gate.py，命令不在此复制。
   # `--ci` 与 fast 层等价（syntax-check 等）；只有判定为大重构时才需要另跑
   # `--full`（pytest 全量，已由下面 test-backend / test-agent / test-scripts
   # 三个 job 覆盖，不在此重复）。

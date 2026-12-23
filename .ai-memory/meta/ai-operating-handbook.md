@@ -11,16 +11,16 @@
 
 ### 命名消歧
 
-> **同名 L1 双义问题**: "L1 硬加载" (加载机制层, 本 Part 1 主题) vs "L1 教训级别" (教训分级层, 见 `project_rules.md §6`)
+> **同名 L1 双义问题**: "L1 硬加载" (加载机制层, 本 Part 1 主题) vs "L1 教训级别" (教训分级层, 正文见 `dev-skills/docs/lessons-rules.md`; GAF 侧 N## 出清见 `rules/project_rules.md §4.12`)
 
 | 简写 | 含义 1 (加载机制层 — 本 Part 1) | 含义 2 (教训分级层 — §沉淀纪律 真二分制) |
 |:---:|------|------|
 | **L0** | (无) | 一次性事件, 无可复用 Y/N 价值, 仅写 lessons/ (1 层) |
-| **L1** | 启动硬加载 (< 1s), gaf_init.sh grep failure-modes ≥ 5 N## | 可复用经验, 按规模 L1-小(2层)/中(3层)/大(5层), 见 §6.2 |
+| **L1** | 启动硬加载 (< 1s), gaf_init.sh grep failure-modes ≥ 5 N## | 可复用经验, 按规模分 L1-小/中/大 三档 (影响面不同, 落层数不同) |
 | **L2** | 任务路由加载 (< 5s), AI 必 Read 本文件 | (无) |
 | **L3** | 任务按需加载 (< 10s), sync_ai_memory.py --query | (无) |
 
-**判定规则**: 出现 "L1 硬加载" / "L2 hard-load" / "L3 按需" → 加载机制层; 出现 "L1 教训" / "L0/L1 真二分制" / "L1-小/中/大" → 教训分级层
+**判定规则**: 出现 "L1 硬加载" / "L2 hard-load" / "L3 按需" → 加载机制层; 出现 "L1 教训" / "L1-小/中/大" → 教训分级层
 
 ### L1 — 启动硬加载 (< 1s)
 
@@ -68,9 +68,9 @@
 | 症状/关键词 | 知识点位置 |
 |------------|----------|
 | schema 重构/字段重命名/坐标偏移/chain schema 残留/跨层数据流不一致 | `.ai-memory/meta/env-hardrules-contextual.md` §Schema 归一化硬约束 (N191) |
-| conda 环境/Python 失败 | `rules/env-hardrules.md` §Python (N188 已 Retired, 约束 L0 常驻) |
+| conda 环境/Python 失败 | `rules/env-hardrules.md` §Python 环境 (L0 常驻硬约束) |
 | PowerShell heredoc/git commit 失败/&& 短路/-F 临时文件 | `rules/env-hardrules.md` §Shell + `_archive/lessons-retired/N190-*.md` |
-| InMemoryChannelLayer/WS 消息丢失/execution stuck | `.ai-memory/meta/failure-modes.md` (A3 教训, lesson 已不存在勿引用) |
+| InMemoryChannelLayer/WS 消息丢失/execution stuck | 先读 `backend/config/settings/{dev,test}.py` 的 channel layer 配置 + `backend/tasks/redis_utils.py` 注释 (lesson 已归档, 无权威教训条目, 不要按编号引用) |
 | pre-commit hook 失败 | `meta/yn-matrices/_workflow-commit.md` §7 (N91/N150) |
 | 文档过时/drift/文档与代码不一致 | `meta/yn-matrices/archived-yn-matrices/_honest-status.md` (N128/N129/N130) |
 | venv gaf-agent/opencv headless/部署依赖 drift | `.ai-memory/meta/failure-modes.md` §Retired N187 |

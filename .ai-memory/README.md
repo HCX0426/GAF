@@ -36,18 +36,23 @@ last_manual_edit: 2026-07-26
 
 ## 0.1 `ref/` 子目录手写参考文档加载顺序表 (spec-38 Phase 4 新增, P2 重构 2026-07-26)
 
-`.ai-memory/ref/` 保留 7 个手写参考文档 (高频 AI 启动加载, P2 重构从根目录迁入), 4 个 auto-generated KB 在 `meta/auto-kb/`:
+`.ai-memory/ref/` 现在只剩 3 个文件（1 个入口 + 2 个 auto-generated）；GAF 技术栈/数据流那 4 份手写参考已移到 `docs/reference/`，本表按实际位置列。4 个 auto-generated KB 在 `meta/auto-kb/`。
 
 | 文件 | 用途 | 加载时机 |
 |------|------|---------|
 | [README.md](../README.md) | AI Memory 入口 + 3 种 maintainer 模式 | 新会话首次访问 .ai-memory/ 时 |
+| [ref/session-context.md](ref/session-context.md) | 会话上下文 (auto-generated) | L2 自动 |
+| [ref/spec-index.md](ref/spec-index.md) | spec 索引 (auto-generated) | L3 按需 (查 spec_id) |
+| [ref/doc-health-report-schema.md](ref/doc-health-report-schema.md) | doc-health 报告 schema | L3 按需 (doc-health 治理) |
+
+`docs/reference/` 下的 4 份手写参考（`ref/` 不含它们，别按旧路径找）：
+
+| 文件 | 用途 | 加载时机 |
+|------|------|---------|
 | [tech-stack.md](../docs/reference/tech-stack.md) | GAF 技术栈完整版 (v8.4) | L2 硬加载 (v9.5 升级) |
 | [version-compat.md](../docs/reference/version-compat.md) | GAF 跨文件版本兼容 + 跨文件版本同步 (spec-38 Phase 6 合并) | L3 按需 (版本升级/依赖变更/TS 严格选项时) |
 | [data-flow.md](../docs/reference/data-flow.md) | GAF 数据流 (v8.4 必读) | L2/L3 按需 (跨层数据流问题) |
 | [cli-cheatsheet.md](../docs/reference/cli-cheatsheet.md) | GAF CLI 速查 (v8.4) | L3 按需 (命令速查) |
-| [ref/session-context.md](ref/session-context.md) | 会话上下文 (auto-generated) | L2 自动 |
-| [ref/spec-index.md](ref/spec-index.md) | spec 索引 (auto-generated) | L3 按需 (查 spec_id) |
-| [ref/doc-health-report-schema.md](ref/doc-health-report-schema.md) | doc-health 报告 schema | L3 按需 (doc-health 治理) |
 
 **4 个 auto-generated KB** (从根目录迁到 `meta/auto-kb/` 子目录, 2026-07-19):
 - [meta/auto-kb/agent-protocol.md](meta/auto-kb/agent-protocol.md) — 16 种消息类型 + 5 字段帧 + TaskState 6 状态机
@@ -135,15 +140,10 @@ created_by: AI|user
 ```
 .ai-memory/
 ├── README.md                 ← 本文件
-├── ref/                      ← P2 重构 (2026-07-26): 7 个手写参考文档从根目录迁入
-│   ├── tech-stack.md         ← L2 硬加载 (v9.5 升级)
-│   ├── version-compat.md     ← L3 (v9.2 降级; v9.4 合并 version-sync.md)
-│   ├── data-flow.md          ← L3
-│   ├── cli-cheatsheet.md     ← L3
+├── ref/                      ← 3 个: 会话级自动生成产物 (手写参考已迁 docs/reference/)
 │   ├── session-context.md    ← L2 自动 (auto-generated)
 │   ├── spec-index.md         ← L3 (auto-generated, sync_spec_index.py 输出)
 │   └── doc-health-report-schema.md  ← L3 (doc-health 报告 schema)
-├── loading-strategy.md       ← [已删除 v9.3, 合并入 meta/ai-operating-handbook.md]
 ├── evidence/
 │   ├── active/               ← P1 重构: 活跃 evidence (30 天内)
 │   ├── archived/             ← P1 重构: 归档 evidence (>30 天)
@@ -158,8 +158,7 @@ created_by: AI|user
 │   ├── yn-matrices.md        ← N132 新增: Y/N 检查矩阵集中 (按 topic 分类, 从 SKILL.md 移出)
 │   ├── docs-index.md         ← docs/ 索引 (auto-generated)
 │   ├── spec-evolution.md     ← 季度 review 提示
-│   ├── auto-kb/              ← spec-38 Phase 4: 4 个 auto-generated KB (agent-protocol/api-endpoints/error-codes/pipeline-nodes)
-│   └── version-sync.md       ← [已删除 v9.4, 合并入 docs/reference/version-compat.md §10-§14]
+│   └── auto-kb/              ← spec-38 Phase 4: 4 个 auto-generated KB (agent-protocol/api-endpoints/error-codes/pipeline-nodes)
 ├── ops/                      ← 审计脚本输出目标 (spec-36 清理后 + M2 回执 2026-08-15)
 │   ├── bypass-patterns.md    ← [已冻结 2026-12-23: --no-verify 全面禁用, bypass_weekly_review.py 已删; 内容仅存档, 不再更新]
 │   ├── why-skipped.md        ← e2e 失败原因 (scripts/lessons/weekly_summary.py 输出)

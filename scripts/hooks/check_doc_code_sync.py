@@ -341,23 +341,6 @@ def main(argv: list[str] | None = None) -> int:
     for status, filepath in staged:
         rules = match_rules(filepath, status)
         for rule in rules:
-            # R8 特殊处理: docs/**/*.md modified → 验证 doc_last_updated 字段同步更新 (spec §9.3 扩展点 3)
-            if rule.id == "R8":
-                # status_filter="M" 已由 match_rules 过滤, 这里只处理 modified
-                # 扫描 staged diff 是否包含 +doc_last_updated: 行
-                doc_last_updated_synced = _scan_diff_content(
-                    filepath, ("doc_last_updated:",), repo_root
-                )
-                if doc_last_updated_synced:
-                    # 用户更新了 doc_last_updated 字段, PASS
-                    continue
-                # 未更新 → 触发 hard fail (或降级 warn)
-                if skip_active:
-                    skipped_hard.append((rule, filepath))
-                else:
-                    hard_fails.append((rule, filepath))
-                continue
-
             # 状态信号规则 (content_keywords 为空): 直接按 severity 输出
             if not rule.content_keywords:
                 # R4 归档白名单: docs/specs/archived/ + docs/plans/archived/ + .ai-memory/evidence/archived/ 下的文件

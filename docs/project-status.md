@@ -1,7 +1,7 @@
 ---
 summary: GAF 项目状态统一追踪 — 活跃待办/已完成功能/技术债务 (唯一入口)
 applies_to: [backend, frontend, agent, project]
-last_updated: 2026-09-05
+last_updated: 2026-12-24
 ---
 
 # GAF 项目状态仪表板 (Project Status Dashboard)
@@ -19,7 +19,7 @@ last_updated: 2026-09-05
 |:---|:---:|:---|
 | 🔧 **活跃待办** | 3 | TD-424 / TD-426 / TD-427 → [active-tech-debt.md](archive/active-tech-debt.md) |
 | ✅ **已完成项目** | 114 | [查看详情](#已完成项目) |
-| ✅ **已修复技术债务** | 147+（截至 TD-414） | [查看详情](#技术债务) |
+| ✅ **已修复技术债务** | 157 | 数字口径以 [archive/tech-debt-README.md](archive/tech-debt-README.md) 为准（`sync_tech_debt_counts.py` 维护） |
 | ❌ **WONTFIX/INVALIDATED** | 34 | [查看详情](#技术债务) |
 | 📋 **活跃 Spec / Plan** | 1 | `docs/specs/active/2026-08-31-ai-tab-agent-learning-spec.md`（Phase 2/3 待实施） |
 | 🗂️ **归档 Spec** | 57 | `docs/specs/archived/` |

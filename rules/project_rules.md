@@ -118,6 +118,8 @@ GAF 落点: 流程 → `rules/` + handbook；反模式 → failure-modes + lesso
 - browser-use 测试必须点击全部交互元素，每类至少一次；结果表格记录 ✅/❌ + JS 错误数
 
 ### 4.5 同步检查（强制）
+> **路径约定**: 下文与 §4.8/§4.9/§4.10 提到的 `active.md` / `fixed.md` / `wontfix.md` / `completed-features` / `pending-roadmap` 是简写，实体全在 `docs/archive/`（如 `docs/archive/active-tech-debt.md`）。`docs/` 根下没有这些文件，别按简写去根目录找。
+
 - 修改完成后必跑同步更新检查（引用路径/计数/状态标记/TD 状态迁移）
 - 同步三层次: 立即同步（引用/计数/状态/TD 迁移出 active.md）→ 同 spec 内（跨文件引用/索引）→ 跨 spec 待办（登记 active-tech-debt）
 - TD 修复 commit 时必把段落从 active.md 剪切到 fixed.md/wontfix.md；禁止原地标 ✅ 不迁出
