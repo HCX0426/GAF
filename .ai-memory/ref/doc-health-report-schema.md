@@ -66,7 +66,7 @@ last_manual_edit: 2026-07-19
 
 ## AI 消费协议
 
-1. AI 会话启动 (gaf-orchestrator L1 hard-load) 时 Read 本文件
+1. AI 会话启动 (L1 hard-load, 见本仓库根 `AGENTS.md`) 时 Read 本文件
 2. 若 total > 0, 在会话首条消息附"⚠️ doc health: N issues (P0:X/P1:Y/P2:Z)"
 3. 若 P0 > 0, 强制提示用户"启动后建议先跑 L3-1 扫描处理 P0 issues"
 4. L3-1 扫描时按 P0 → P1 → P2 优先级处理, 处理后标 consumed=true

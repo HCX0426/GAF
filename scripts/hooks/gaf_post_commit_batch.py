@@ -6,7 +6,7 @@ pre-commit with ``language: python`` adds ~1s venv activation overhead per
 hook. With 2 post-commit hooks registered, that's ~2s of pure framework
 overhead on every ``git commit`` (observed: 2.37s total, 0.45s actual work).
 
-This batch script collapses 2 post-commit checks into a single hook
+This batch script collapses 4 post-commit checks into a single hook
 invocation, reducing post-commit time from ~2.37s to ~1.2s.
 
 Both checks are non-blocking (post-commit hooks run AFTER the commit is
@@ -18,6 +18,9 @@ What it runs
     1. post_commit_reflection_check.py  (N134 evidence + A/B/C classification)
     2. select_reflection_checks.py --diff HEAD~1  (P4 auto-select Y/N items)
     3. check_claimed_rules.py (M2 声称-激活率回执: commit message N## vs diff 证据)
+    4. lessons.match_lessons_by_diff.py --base HEAD~1 --head HEAD
+       (M3 diff→lesson 检索; 2026-12-23 由独立 hook `gaf-lesson-diff-trigger`
+        并入, 使 post-commit 钩子从 2 个减到 1 个)
 
 Exit codes
 ----------
@@ -48,6 +51,12 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("hooks.post_commit_reflection_check", "main", [], "N134 reflection"),
     ("select_reflection_checks", "main", ["--diff", "HEAD~1"], "P4 checklist"),
     ("hooks.check_claimed_rules", "main", [], "M2 claimed-rules"),
+    (
+        "lessons.match_lessons_by_diff",
+        "main",
+        ["--base", "HEAD~1", "--head", "HEAD"],
+        "M3 lesson diff",
+    ),
 ]
 
 
@@ -105,7 +114,7 @@ def main() -> int:
     root = Path(__file__).resolve().parents[2]
     _ensure_scripts_on_path(root)
 
-    print("[post-commit-batch] Running 3 checks in-process (v2 import-based, N171 optimized)")
+    print("[post-commit-batch] Running 4 checks in-process (v2 import-based, N171 optimized)")
     print()
 
     total_start = time.monotonic()

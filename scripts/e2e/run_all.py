@@ -136,7 +136,7 @@ def scenario_cold_start(repo: Path) -> tuple[bool, str]:
 
 @register("new_feature")
 def scenario_new_feature(repo: Path) -> tuple[bool, str]:
-    """new_feature: orchestrator → gaf-task-execution → mock agent → evidence."""
+    """new_feature: 计划 → mock agent → evidence."""
     task = _load_mock_task(repo)
     if task.get("type") != "new_feature":
         return False, f"new_feature fixture type mismatch: {task.get('type')}"
@@ -151,7 +151,7 @@ def scenario_new_feature(repo: Path) -> tuple[bool, str]:
 
 @register("bug_fix")
 def scenario_bug_fix(repo: Path) -> tuple[bool, str]:
-    """bug_fix: orchestrator → gaf-reflect-and-evolve → lesson drafted → 5-layer distribution.
+    """bug_fix: 教训沉淀 → lesson drafted → 5-layer distribution.
 
     Verifies the bug_fix lesson chain still works end-to-end: at least one N##
     lesson exists in lessons/, and some N## is referenced in both failure-modes
@@ -181,7 +181,7 @@ def scenario_bug_fix(repo: Path) -> tuple[bool, str]:
 
 @register("documentation")
 def scenario_documentation(repo: Path) -> tuple[bool, str]:
-    """documentation: orchestrator → gaf-knowledge-base → docs/ + .ai-memory/ parity check."""
+    """documentation: 知识库 → docs/ + .ai-memory/ parity check."""
     docs_index = repo / ".ai-memory" / "meta" / "docs-index.md"
     if not docs_index.exists():
         return False, "documentation: docs-index.md still missing after sync"
@@ -201,11 +201,10 @@ def scenario_documentation(repo: Path) -> tuple[bool, str]:
 
 @register("refactor")
 def scenario_refactor(repo: Path) -> tuple[bool, str]:
-    """refactor: orchestrator → gaf-task-execution + gaf-reflect-and-evolve.
+    """refactor: 任务执行 + 反思分级。
 
-    Verifies that the decision-tree SKILL.md contains both
-    ``gaf-task-execution`` and ``gaf-reflect-and-evolve`` references in
-    the refactor task_type row, and that ``project_rules.md §4.6`` (a pointer
+    Verifies that ``dev-skills/AGENTS.md`` routes 教训沉淀/夜间 review to
+    ``docs/lessons-rules.md``, and that ``project_rules.md §4.6`` (a pointer
     to ``dev-skills/docs/code-standards.md`` task-reflection tiers)
     carries the cycle-reflection rules.
     """
@@ -215,10 +214,9 @@ def scenario_refactor(repo: Path) -> tuple[bool, str]:
     rules = (repo / "rules" / "project_rules.md").read_text(
         encoding="utf-8", errors="replace"
     )
-    if "gaf-task-execution" not in skill and "gaf-reflect-and-evolve" not in skill:
-        # 2026-12-22 迁移：gaf-* 已移除，改为检查新框架教训沉淀规则存在
-        if "教训沉淀" not in skill:
-            return False, "refactor: new-framework lesson-sink rule missing"
+    # 2026-12-22 迁移：gaf-* 技能已移除，改为检查通用层仍把教训沉淀指向 lessons-rules.md
+    if "lessons-rules.md" not in skill:
+        return False, "refactor: dev-skills/AGENTS.md 缺 lessons-rules.md 指针"
     if "4.6" not in rules and "循环迭代反思" not in rules:
         return False, "refactor: project_rules §4.6 循环迭代反思 missing"
     return True, "refactor OK (skill row + rules §4.6 pointer present)"
@@ -386,7 +384,7 @@ def _write_why_skipped(repo: Path, failures: list[tuple[str, str]]) -> None:
         f.write("| scenario | detail | 修复路径 | 优先 |\n")
         f.write("|----------|--------|----------|:----:|\n")
         for name, detail in new_failures:
-            hint = triage.get(name, "查 gaf-reflect-and-evolve/SKILL.md 通用排错流程")
+            hint = triage.get(name, "查 dev-skills/skills/systematic-debugging 通用排错流程")
             prio = "P0" if name in {"cold_start", "new_feature"} else (
                 "P1" if name in {"bug_fix", "refactor", "cross_repo", "collaboration", "ai_qa_chat"} else "P2"
             )

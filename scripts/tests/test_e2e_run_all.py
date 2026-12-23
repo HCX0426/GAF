@@ -206,13 +206,14 @@ class N91HookMappingTests(unittest.TestCase):
             REPO / ".ai-memory" / "meta" / "yn-matrices" / "_workflow-commit.md"
         ).read_text(encoding="utf-8", errors="replace")
         # v9.0 N171 consolidation: 14 fine-grained governance hooks →
-        # 5 batch hooks (gaf-governance-batch + gaf-git-status-check +
-        # gaf-post-commit-batch + gaf-skip-rate + gaf-audit-scripts),
-        # plus 4 manual-stage lint hooks retained.
+        # batch hooks. 2026-12-23 精简 (12 → 6): gaf-audit-scripts 摘除,
+        # gaf-lesson-diff-trigger 并入 gaf-post-commit-batch, gaf-skip-rate
+        # 随 `.gaf_audit.log` 停写一并废弃, prettier/ruff/mypy 摘除
+        # (ruff 由 CI ci.yml 直接跑), 只剩 eslint 一个 manual hook.
         hooks = (
             "gaf-governance-batch", "gaf-git-status-check",
-            "gaf-post-commit-batch", "gaf-skip-rate", "gaf-audit-scripts",
-            "eslint", "prettier", "ruff", "mypy",
+            "dev-skills-precommit-gate",
+            "gaf-post-commit-batch", "gaf-governance-batch-push", "eslint",
         )
         # The N150 §7 matrices reference the N91 hook-ID mapping table
         # (which is archived), so verify the hook names against the live

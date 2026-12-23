@@ -88,7 +88,7 @@ last_manual_edit: 2026-07-23
 | N212 | Playwright E2E 脚本三坑 (2026-08-28 full_routes 首跑 + I-06 复核) — urljoin 吞路径段 / context.request 不共享前端 localStorage JWT / antd5 Modal 关闭后保留隐藏 DOM | 脚本三查: URL f-string 直拼禁 urljoin; 页面外请求(probe/fetch)手动带 Authorization(sessionStorage access_token); DOM 判定用 `:visible` 而非 count; 详见 lesson N212 | `lessons/misc_2026-08-28_n212-playwright-e2e-script-pitfalls.md` | 0 | 2026-08-28 |
 | N213 | DRF 装饰器顺序 (2026-08-28 新增模板匹配端点致全站 500) — @permission_classes 写在 @api_view 之上 → import 期 TypeError | 新 DRF FBV 装饰器顺序: extend_schema → api_view → permission_classes (policy 在 api_view 之下); 后端 500 + 日志指 urls import 链先查装饰器顺序; 详见 lesson N213 | `lessons/misc_2026-08-28_n213-drf-decorator-order.md` | 0 | 2026-08-28 |
 | N214 | E2E 环境造数四坑 (2026-08-28 全量测试 + 匹配端点 + 模拟器补测) — 测试自造 429(throttle) / cv2 纯色模板病态 / 雷电 ldconsole+adb 双视角重复注册 / 遗留假设备阻塞预检 | 造数前四查: throttle 额度是否被测试总量打爆(先查设置); 匹配测试图带纹理; 设备多数据源先归一再去重; 数据库遗留假记录定期清理; 详见 lesson N214 | `lessons/testing_2026-08-28_n214-e2e-env-data-hazards.md` | 0 | 2026-08-28 |
-| N215 | 对话起始未加载 gaf-orchestrator (2026-08-28 整轮 E2E/文档/沉淀对话无入口判定; 用户追问暴露) — 自执行入口步骤被跳过, 连带收尾(沉淀/反思)纪律一起丢 | 每次对话第一条任务消息先 `Skill(name='gaf-orchestrator')` 判定 task_type → 按分支加载 skill+KB 再动手; 恢复会话(summary 续接)同样必做; 收尾该 commit 后跑 gaf-lesson-router collect; 详见 lesson N215 | `lessons/workflow_2026-08-28_n215-load-orchestrator-at-conversation-start.md` | 0 | 2026-08-28 |
+| N215 | 对话起始未判定 task_type (2026-08-28 整轮 E2E/文档/沉淀对话无入口判定; 用户追问暴露) — 自执行入口步骤被跳过, 连带收尾(沉淀/反思)纪律一起丢 | 每次对话第一条任务消息先判定 task_type → 按分支加载 skill+KB 再动手; 恢复会话(summary 续接)同样必做; 收尾按 `dev-skills/docs/lessons-rules.md` §2 触发条件沉淀; 详见 lesson N215 | `lessons/workflow_2026-08-28_n215-load-orchestrator-at-conversation-start.md` | 0 | 2026-08-28 |
 | N216 | Agent 假离线 (2026-08-28 状态灯显示未启动但 agent 心跳新鲜) — 僵尸 consumer 的 _heartbeat_checker 永不取消, 每 10s set_agent_offline 覆盖新连接写入的 idle, 形成 idle↔offline 抖动 | 诊断口诀: status 与 last_heartbeat 矛盾 + 日志"心跳超时 15xxx s"(秒数递增) = 僵尸连接, 重启后端进程树 (`gaf_daemon.py restart`) 即清; 治本: Agent 加 active_channel 字段做最新连接仲裁; 详见 lesson N216 | `lessons/agent-protocol_2026-08-28_n216-zombie-consumer-false-offline.md` | 0 | 2026-08-28 |
 | N217 | 登录"记住我"失效 (2026-08-29 用户反馈"不是可以记住账号吗，为啥每次都要登录") — 跨功能迭代基础流程回归盲区 + antd Form.Item 间接子元素坑 | 跨功能迭代时把用户高频基础流程(登录/注册/鉴权恢复)纳入每轮回归清单; antd Form.Item 直接子元素必须是受控组件(含 name + valuePropName 的 Checkbox/Input), 否则 value/onChange 不注入该组件, UI 显示与表单值脱节; 详见 lesson N217 | `lessons/workflow_2026-08-29_n217-login-remember-me-regression.md` | 1 | 2026-08-29 |
 | N218 | 工作台"运行任务"恒显全表数 (2026-08-29 用户反馈"一个任务都没跑却显示 90 多个") — DRF ViewSet 缺 filter_backends 静默忽略 query 参数 | DRF ViewSet 统计/过滤端点必配 filter_backends + filterset_fields(仅 model 真实字段), 否则 query 参数被静默忽略无报错; 统计类卡片必须核对 API 带/不带参数实际行为 + 对呈现数字做合理性断言; 详见 lesson N218 | `lessons/backend_2026-08-29_n218-dashboard-running-tasks-filter-backends.md` | 1 | 2026-08-29 |
@@ -111,7 +111,7 @@ last_manual_edit: 2026-07-23
 | N## | 主题 | 硬约束沉淀位置 | 闭环原因 |
 |:---:|------|--------------|---------|
 | N96 | 跳过 L2 软指导 | `ai-operating-handbook.md` Part 1 L2 段 | M0.M 闭环 (L2 已硬加载) |
-| N97 | evidence 不进仓库 | `project_rules.md §3.4` + `gaf-reflect-and-evolve/SKILL.md §2 ⑤` | M0.M 闭环 (evidence commit 已成习惯) |
+| N97 | evidence 不进仓库 | `project_rules.md §3.4` + `dev-skills/docs/lessons-rules.md` §2 | M0.M 闭环 (evidence commit 已成习惯) |
 | N100 | Set-Content 损坏 f-string | `ai-operating-handbook.md` Part 2 命令使用段 | M0.M 闭环 (已用 Write 工具) |
 | N101 | 状态标记不诚实 | `project_rules.md §0` + `ai-operating-handbook.md` Part 2 诚实标记段 | M0.M 闭环 (已沉淀到红线) |
 | N108 | commit 规则过严 | `project_rules.md §3.4` (AI 可自执行 git add + git commit) | M0.M 闭环 (commit 自决已沉淀到 §3.4) |
@@ -132,7 +132,7 @@ last_manual_edit: 2026-07-23
 | N197 | URL 拼接归一化缺失 — agent/前端/脚本硬编码 `/api/v2` (2026-08-01 用户反馈"只改动一个地方的版本就可以变所有app") | `env-hardrules-contextual.md` §URL 拼接归一化硬约束 (N197, 已退役) | N181 条件 C 退役 (L0 硬约束完全覆盖; TD-371 2026-08-20 退役) |
 | N198 | 调度协调机制架构缺位 — Worker/Beat 未启动、进程重复、Pending 无恢复 (2026-08-02 用户反馈系统卡住排查) | `env-hardrules-contextual.md` §调度协调硬约束 (N198, 已退役) | N181 条件 C 退役 (L0 硬约束完全覆盖; TD-371 2026-08-20 退役) |
 | N199 | 双环境 (conda gaf + venv gaf-agent) 归一化缺失 (2026-08-02 归一化) | `env-hardrules-contextual.md` §环境归一化 (N199, 已退役) | N181 条件 C 退役 (L0 硬约束完全覆盖; TD-371 2026-08-20 退役) |
-| N179 | 反思形式化 — "无 A 类" 就过 (spec-59-A 新增) | `project_rules.md §4.6` + `gaf-reflect-and-evolve/SKILL.md §2` (反思分级检查清单) | N181 条件 A 退役 (trigger=1, >30 天未触发; 治理瘦身 gate-2 2026-08-26, 检查清单已沉淀, 退役) |
+| N179 | 反思形式化 — "无 A 类" 就过 (spec-59-A 新增) | `project_rules.md §4.6` + `dev-skills/docs/code-standards.md`「任务反思分级清单」 | N181 条件 A 退役 (trigger=1, >30 天未触发; 治理瘦身 gate-2 2026-08-26, 检查清单已沉淀, 退役) |
 | N180 | 元评估死循环 — 只列弱项不开 spec (spec-59-A 新增) | `project_rules.md §4.11` (元评估闭环 4 项必填: 弱项/根因/建议/闭环) | N181 条件 A 退役 (trigger=1, >30 天未触发; 治理瘦身 gate-2 2026-08-26, 闭环机制已沉淀, 退役) |
 | N186 | agent 独立进程单例锁缺失 (TD-339; 2026-07-23 BD2 测试暴露) | `lessons/N186-agent-standalone-process-no-pid-lock.md` + `project_rules.md §1` (agent 单例锁指针) | N181 条件 A+C 退役 (trigger=1, >30 天未触发; 治理瘦身 gate-2 2026-08-26, 技术约束存于 lesson + §1 指针, 退役) |
 | N187 | venv 部署脚本依赖漂移 (TD-337; 2026-07-23 BD2 测试暴露) | `lessons/N187-venv-deploy-dep-drift.md` + handbook 症状表已标 "§Retired N187" | N181 条件 A+C 退役 (trigger=2, >30 天未触发; 治理瘦身 gate-2 2026-08-26, 技术约束存于 lesson, 退役) |
@@ -174,14 +174,14 @@ last_manual_edit: 2026-07-23
 | N<编号> | <一句话失败名> | <1 行硬约束> | `lessons/<topic>_<date>-n<编号>-<slug>.md` |
 ```
 
-**配套动作** (L1-大 5 层分发, 见 `gaf-lesson-router/SKILL.md §3`):
+**配套动作** (L1-大 5 层分发; 通用写入门槛与追加方式见 `dev-skills/docs/lessons-rules.md` §3–§4):
 1. 创建 lesson 文件: `.ai-memory/lessons/<topic>_<date>-n<编号>-<slug>.md` (topic 见 `lessons/README.md`)
 2. 在 `yn-matrices/_<topic>.md` 追加 `### ⑲ N<编号> ...` Y/N 矩阵段
 3. 在 `yn-matrices.md` 索引表对应 topic 行的"包含 N##"列追加 `N<编号>`
 4. (如适用) 在 `summaries/architecture-mistakes.md` 追加同根因家族摘要
 5. (如适用) 在 `project_rules.md` 对应章节追加硬约束 1-3 行 + 索引引用
 
-**预 commit 验证**（`gaf-lessons-updated` hook, spec-13 Phase 2 升级支持表格格式）:
+**预 commit 验证**（`gaf-governance-batch` 的 lessons front-matter 检查, spec-13 Phase 2 升级支持表格格式）:
 - 缺 `硬约束` / `Lesson` 链接 → 拒绝
 - 编号冲突 (N## 重复) → 拒绝
 - 不在 `lessons/` 里找到对应文件 → 拒绝

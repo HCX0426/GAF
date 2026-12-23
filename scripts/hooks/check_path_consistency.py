@@ -252,7 +252,6 @@ KNOWN_SCRIPTS: dict[str, str] = {
     "extract_lessons.py": "scripts/lessons/",
     "append_lesson_block.py": "scripts/lessons/",
     "weekly_summary.py": "scripts/lessons/",
-    "bypass_weekly_review.py": "scripts/lessons/",
     "generate_architecture_mistakes_summary.py": "scripts/lessons/",
     # scripts/hooks/
     "check_3step_evidence.py": "scripts/hooks/",
@@ -261,7 +260,6 @@ KNOWN_SCRIPTS: dict[str, str] = {
     "check_git_status_after_hook.py": "scripts/hooks/",
     "check_yn_matrices_index.py": "scripts/hooks/",
     "check_path_consistency.py": "scripts/hooks/",
-    "check_skip_rate.py": "scripts/hooks/",
     # scripts/ (root)
     "select_reflection_checks.py": "scripts/",
     "check_big_change.py": "scripts/",

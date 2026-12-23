@@ -75,7 +75,7 @@ conda run -n gaf python manage.py run_startup_checks
 | ④ 归档 evidence | `evidence/archived/YYYY-MM/` | 原始证据保留备查 |
 | ⑤ 90 天后删除 | — | 自动清理 |
 
-## 触发点 (gaf-orchestrator SKILL.md §4.2)
+## 触发点 (根 `AGENTS.md` SKILL.md §4.2)
 
 - **触发点 1** (会话启动): AI 启动时扫 `evidence/active/` 同 topic 出现次数 ≥ 2 → `pending_promotion`
 - **触发点 3** (闭环步骤 5): AI 写完新 evidence 后扫,同 topic ≥ 2 → 触发 §4.1 步骤 ③ 主动沉淀

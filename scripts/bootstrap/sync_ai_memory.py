@@ -649,9 +649,8 @@ def _acquire_state_lock(timeout: float = 5.0):
 def update_sync_state(root: Path, summary: Dict[str, int]) -> None:
     """Append a sync-state.json entry recording what just happened.
 
-    This is the "evidence" of the sync run. `bypass_weekly_review.py`
-    and other meta tools read this file to compute skip rates, lesson
-    counts, and other metrics (see Appendix A §A.5).
+    This is the "evidence" of the sync run; meta tools read this file to
+    compute lesson counts and other metrics (see Appendix A §A.5).
 
     v8.4 M1.G: takes a cross-platform file lock (`.ai-memory/.sync.lock`)
     for the duration of the read-modify-write cycle so two concurrent

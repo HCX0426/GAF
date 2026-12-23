@@ -5,7 +5,7 @@ alwaysApply: true
 # GAF 环境硬约束（L0 系统级 — AI 必须每次对话遵守）
 
 > **单一权威源**：仅承载每次对话任何操作都适用的真全局约束（N188/N190/N207/N208 + N192/N204 常驻提醒）。
-> **注入预算 (TD-369/v9.2)**：本文件 ≈ 3.2KB + project_rules.md ≈ 13KB（当前实测值，非阻塞阈值；通用机制已外移，此处只留 GAF 专属判据）。
+> **注入预算 (TD-369/v9.2)**：本文件与 project_rules.md 均常驻 L0，保持精简（无硬阈值；通用机制已外移，此处只留 GAF 专属判据）。
 > **情境硬约束**（N191/N193/N196 等）正文在 `.ai-memory/meta/env-hardrules-contextual.md`，命中触发条件时按需 Read（见文末索引），不常驻 L0。
 
 ## Python 环境 (N188)
@@ -34,8 +34,7 @@ alwaysApply: true
 > 通用提交纪律（改了什么+为什么、不带本机路径、凭据检查）见 `dev-skills/AGENTS.md` §4；
 > message 格式与 `git add`/`git status`/`--no-verify` 细节见 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」。
 
-1. 用自然语言描述改动；仅在 diff 真有证据时才可写 N##（该 commit 确实改了对应规则文件且含 diff_keywords）
-2. 行为/合规类已由 BEHAVIORAL_N 豁免，但纪律上仍避免写编号
+1. GAF 判据：自然语言描述改动；仅在 diff 真有证据时才可写 N##（该 commit 确实改了对应规则文件且含 diff_keywords）
 
 ## L0 常驻提醒
 

@@ -54,7 +54,7 @@ related_files:
 | 层级 | 触发 | 验证 | Y/N |
 |------|------|------|:---:|
 | L1 启动 | `bash GAF/scripts/gaf_init.sh` | failure-modes.md `^\| N[0-9]+` entries ≥ 5 (表格格式) | |
-| L2 路由 | gaf-orchestrator 决策树 step_1 后 | `meta/ai-operating-handbook.md` 1 文件 Read (v9.3 合并自 loading-strategy + ai-behavior-redlines; v9.4 version-sync 合并入 version-compat; tech-stack/docs-index/version-compat 降 L3) | |
+| L2 路由 | 会话首条任务消息后 (见根 `AGENTS.md`) | `meta/ai-operating-handbook.md` 1 文件 Read (v9.3 合并自 loading-strategy + ai-behavior-redlines; v9.4 version-sync 合并入 version-compat; tech-stack/docs-index/version-compat 降 L3) | |
 | L3 按需 | skill 内部 grep | `sync_ai_memory.py --query <keyword>` 跑过 + 返回条数 | |
 
 **AI 必做**:
@@ -305,19 +305,19 @@ related_files:
 ### ㊷ N215 对话起始未加载 orchestrator Y/N 矩阵 (2026-09-01 补登, workflow)
 
 > **触发条件** (任意一条即触发):
-> - 对话第一条任务消息未先 `Skill(name='gaf-orchestrator')` 判定 task_type
+> - 对话第一条任务消息未先判定 task_type
 > - 恢复会话 (summary 续接) 跳过入口判定, 连带收尾 (沉淀/反思) 纪律一起丢
 
 **Y/N 检查表**:
 | # | 检查项 | Y/N | 验证 |
 |:-:|--------|:---:|------|
-| 1 | 每次对话第一条任务消息先判定 task_type 再动手? | | 对话首轮含 orchestrator 判定 |
+| 1 | 每次对话第一条任务消息先判定 task_type 再动手? | | 对话首轮含 task_type 判定 |
 | 2 | 恢复会话 (summary 续接) 同样重做入口判定? | | 续接首条消息判定 |
-| 3 | 收尾该 commit 后跑 gaf-lesson-router collect? | | 收尾含 collect |
+| 3 | 收尾该 commit 后按 `dev-skills/docs/lessons-rules.md` §2 检查是否有教训要沉淀? | | 收尾含沉淀检查 |
 
 **AI 必做 (N215 硬规则)**:
-- ✅ 每次对话先 `Skill(name='gaf-orchestrator')` 判定 task_type → 按分支加载 skill+KB 再动手
-- ✅ 恢复会话 (summary 续接) 同样必做; 收尾 commit 后跑 gaf-lesson-router collect
+- ✅ 每次对话先判定 task_type → 按分支加载 skill+KB 再动手
+- ✅ 恢复会话 (summary 续接) 同样必做; 收尾 commit 后按 `dev-skills/docs/lessons-rules.md` §2 沉淀
 - ❌ **NEVER 跳过入口判定直接执行任务** (连带收尾纪律一起丢)
 
 **实测基线 (N215 闭环)**:

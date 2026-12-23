@@ -1,7 +1,7 @@
 # GAF 情境硬约束（按需加载载体 — 由 env-hardrules.md L0 迁出）
 
 > 本文件承载 \env-hardrules.md\ (L0) 迁出的**情境触发**硬约束，不常驻系统提示。
-> 由 \gaf-orchestrator\ 在 task_type ∈ {fix, new_feature, refactor, documentation} 或触发关键词命中时 \Read\ 对应段。
+> 在 task_type ∈ {fix, new_feature, refactor, documentation} 或触发关键词命中时 Read 对应段 (task_type 判定见根 `AGENTS.md`)。
 > 各段触发条件与映射见 \env-hardrules.md\ 文末「情境硬约束索引」。本文件即 failure-modes / handbook 中 N191-N204 详细检查清单的权威载体。
 
 
@@ -73,7 +73,7 @@ rg "\"mode\":\s*\"chain\"|execution_mode.*chain" resources docs
 
 - 完整检查清单见本文件 §Schema 归一化硬约束 (N191) (failure-modes 历史引用的 `lessons/N191-...md` 未单独创建, 本载体为其权威源)
 - L1 索引: `meta/failure-modes.md` N191 行
-- 触发本约束的任务: 在 `gaf-orchestrator` 决策树 step_1 标记 `task_type=refactor` + 涉及 schema 修改时, 主动加载本段
+- 触发本约束的任务: 在根 `AGENTS.md` 判定 `task_type=refactor` + 涉及 schema 修改时, 主动加载本段
 
 ## 双调试视角硬约束 (N192)
 
@@ -134,7 +134,7 @@ rg "\"mode\":\s*\"chain\"|execution_mode.*chain" resources docs
 ### 详细检查清单位置
 
 - L1 索引: `meta/failure-modes.md` N192 行
-- 触发本约束的任务: 在 `gaf-orchestrator` 决策树 step_1 标记 `task_type=fix/add/refactor` 时, 主动加载本段
+- 触发本约束的任务: 在根 `AGENTS.md` 判定 `task_type=fix/add/refactor` 时, 主动加载本段
 - 与 N191 关系: N191 关注 schema 数据流「契约对齐」, N192 关注「报错可调试」, 二者互补不替代
 
 ## 任务归属硬约束 (N193)
@@ -181,7 +181,7 @@ rg "\"mode\":\s*\"chain\"|execution_mode.*chain" resources docs
 ### 详细检查清单位置
 
 - L1 索引: `meta/failure-modes.md` N193 行
-- 触发本约束的任务: 在 `gaf-orchestrator` 决策树 step_1 标记 `task_type=fix/add/refactor` 时, 主动加载本段
+- 触发本约束的任务: 在根 `AGENTS.md` 判定 `task_type=fix/add/refactor` 时, 主动加载本段
 - 与 N192 关系: N192 关注「报错可调试」, N193 关注「任务归属」, 二者互补不替代
 
 ## 测试数据硬约束 (N196)
@@ -209,7 +209,7 @@ rg "\"mode\":\s*\"chain\"|execution_mode.*chain" resources docs
 > **状态**: 活跃 — **L0 强制常驻提醒**（每次对话注入，见 env-hardrules.md §L0 强制常驻提醒）+ 详细清单按需 Read
 
 > 触发场景: **对话中出现任务失败关键词或检测到 pipeline 节点执行异常时**。
-> 根因: `pipeline-task-diagnosis` 技能只在 gaf-orchestrator bug_fix 分支条件引用, 规则层无 L0 硬约束强制 AI 在任务失败时自动加载诊断。导致 AI 可以合法跳过诊断直接改代码, 或只重启服务不定位根因。
+> 根因: `pipeline-task-diagnosis` 技能只在 bug_fix 分支条件引用, 规则层无 L0 硬约束强制 AI 在任务失败时自动加载诊断。导致 AI 可以合法跳过诊断直接改代码, 或只重启服务不定位根因。
 
 ### 核心约束
 

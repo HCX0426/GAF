@@ -2,7 +2,7 @@
 
 > **口径 (TD-369)**: 只留 GAF 专属判据 + 指针。通用机制（原则/计划/验证/提交/教训/反思）
 > 的正文在 `dev-skills/`，本文件不重复写。
-> **注入预算**: 本文件 ≈ 13KB + env-hardrules.md ≈ 3.2KB（当前实测值，非阻塞阈值；通用机制已外移，此处只留 GAF 专属判据）。
+> **注入预算**: 本文件 + env-hardrules.md 均为常驻 L0，保持精简（无硬阈值；通用机制已外移，此处只留 GAF 专属判据）。
 
 ## AI 元规则文件导航
 **5 层**: rules=GAF 专属判据+指针 / handbook=L2 / failure-modes=N## 索引 / yn-matrices=Y/N / lessons=历史。
@@ -76,12 +76,11 @@
 
 ### 3.2 允许（AI 可自执行）
 - `git add` + `git commit`（按 §3.4 粒度）；只读命令；`git stash` / `stash pop` / `checkout -b`
-- `--no-verify` 仅限透传 bug 场景；禁止绕过其他 pre-commit 失败
 
 ### 3.3 pre-commit 失败处理（强制）
-- 必须根因修复后重试；预存错误当场处理（修复或登记 active-tech-debt）
-- 修 bug 时检查同类问题其他文件 + 上下游链路归一化评估
-- GAF Python hooks 必须 `language: python`；manual-stage lint hooks 用 `language: system`
+- 预存错误当场处理（修复或登记 active-tech-debt）；修 bug 时检查同类问题其他文件 + 上下游链路归一化评估
+- GAF Python hooks 必须 `language: python`（managed venv；`language: system` 会让 `python` 落到 Windows Store stub，exit 9009）；`language: system` 只用于调外部 CLI 的 lint hook（eslint 等）
+- **静态检查当前未进门禁**：`precommit-manifest.json` 的 `"checks": []`，`dev-skills-precommit-gate` 空转放行；ruff/mypy 已从 `.pre-commit-config.yaml` 摘除。commit 前需手动跑 `uv run --no-sync ruff check backend/` + `uv run --no-sync mypy backend/`（CI `lint-backend` / `typecheck` 跑同样命令兜底）
 
 ### 3.4 提交纪律（GAF 粒度）
 - 按 spec 粒度提交：同一 spec 全部阶段完成后 1 次 commit；各阶段只 add 不 commit；**spec 完成即 commit（自决不问用户），commit 后停下等用户再开下一 spec**——"完成即提交 vs 完成后停下"唯一定义

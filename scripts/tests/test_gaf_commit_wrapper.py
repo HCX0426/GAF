@@ -2,8 +2,8 @@
 
 Covers 4 cases (Appendix G §G.7):
 1. test_no_session_rejected            — no .trash/.gaf_session_active → exit 1
-2. test_no_verify_rejected_without_reason — --no-verify without GAF_BYPASS_REASON → exit 1
-3. test_no_verify_with_reason_allowed   — --no-verify + GAF_BYPASS_REASON → exit 0 + audit log
+2. test_no_verify_rejected_without_reason — --no-verify → exit 1（无 bypass 通道）
+3. test_no_verify_with_reason_still_rejected — --no-verify + GAF_BYPASS_REASON → 仍 exit 1
 4. test_binding_validation_failed      — session binding verification fails → exit 1
 
 Uses subprocess to invoke the bash script in a tmp git repo.
@@ -194,7 +194,7 @@ class TestGafCommitWrapper(unittest.TestCase):
     # ---- 2. --no-verify without reason → exit 1 ------------------------
 
     def test_no_verify_rejected_without_reason(self) -> None:
-        """--no-verify without GAF_BYPASS_REASON should be rejected with exit 1."""
+        """--no-verify 一律拒绝（无 bypass 通道），exit 1 并点名 --no-verify。"""
         _create_valid_session(self.repo)
         env = _build_env(self.repo)
 
@@ -208,14 +208,14 @@ class TestGafCommitWrapper(unittest.TestCase):
         )
         combined = (stdout + stderr).lower()
         self.assertTrue(
-            "bypass" in combined or "reason" in combined,
-            f"output should mention bypass/reason: {(stdout + stderr)!r}",
+            "no-verify" in combined,
+            f"output should name --no-verify as refused: {(stdout + stderr)!r}",
         )
 
-    # ---- 3. --no-verify with reason → exit 0 + audit log ---------------
+    # ---- 3. --no-verify + reason → still rejected (no bypass path) ------
 
-    def test_no_verify_with_reason_allowed(self) -> None:
-        """--no-verify + GAF_BYPASS_REASON should pass and write to audit log."""
+    def test_no_verify_with_reason_still_rejected(self) -> None:
+        """--no-verify 没有 bypass 通道：带 GAF_BYPASS_REASON 也一样拒绝。"""
         _create_valid_session(self.repo)
         env = _build_env(self.repo)
         env["GAF_BYPASS_REASON"] = "test: deliberate bypass"
@@ -228,24 +228,18 @@ class TestGafCommitWrapper(unittest.TestCase):
             [BASH_EXE, "scripts/gaf-commit.sh", "--no-verify", "-m", "test: bypass allowed"],
             cwd=self.repo, env=env,
         )
-        # N105 known bug: gaf-commit.sh --no-verify doesn't actually skip hooks,
-        # so the real commit may fail. We only assert that the script
-        # *accepted* the bypass (didn't reject with exit 1 from the reason check).
-        # Either it succeeded (0), or it succeeded the bypass check but failed the
-        # commit hook. In both cases, an audit entry must be present.
-        audit_log = self.repo / ".gaf_audit.log"
-        self.assertTrue(
-            audit_log.exists(),
-            f"audit log not created at {audit_log}",
+        self.assertEqual(
+            code, 1,
+            f"expected exit 1 (--no-verify refused), got {code}\nstdout: {stdout}\nstderr: {stderr}",
         )
-        audit_text = audit_log.read_text(encoding="utf-8", errors="replace")
+        combined = (stdout + stderr).lower()
         self.assertIn(
-            "BYPASS", audit_text,
-            f"audit log should contain BYPASS entry: {audit_text!r}",
+            "no-verify", combined,
+            f"output should name --no-verify as refused: {(stdout + stderr)!r}",
         )
-        self.assertIn(
-            "test: deliberate bypass", audit_text,
-            f"audit log should contain the reason: {audit_text!r}",
+        self.assertFalse(
+            (self.repo / ".gaf_audit.log").exists(),
+            "no audit log should be written — the bypass path no longer exists",
         )
 
     # ---- 4. binding validation failed → exit 1 -------------------------

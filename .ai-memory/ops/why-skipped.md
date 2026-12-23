@@ -45,7 +45,7 @@
 | scenario | detail | 修复路径 | 优先 |
 |----------|--------|----------|:----:|
 | `cold_start` | cold_start missing ['agent-protocol.md', 'api-endpoints.md', 'cli-cheatsheet.md', 'data-flow.md', 'error-codes.md', 'pipeline-nodes.md', 'tech-stack.md', 'version-compat.md'] | 查 N91 映射表 → gaf-session-check (python scripts/bootstrap/check_session_active.py --create) + 跑 gaf_init.sh | P0 |
-| `bug_fix` | bug_fix: N118 lesson file missing (expected *2026-06-17-n118*) | 查 N91 映射表 + gaf-reflect-and-evolve §3.2 → 写 lesson + arch + failure-modes 5 层分发 | P1 |
+| `bug_fix` | bug_fix: N118 lesson file missing (expected *2026-06-17-n118*) | 查 N91 映射表 + `dev-skills/docs/lessons-rules.md` §2 → 写 lesson + arch + failure-modes 5 层分发 | P1 |
 
 > 下一步: 跑 `python scripts/lessons/weekly_summary.py` 汇总本周失败 + 提议转 lessons/失败模式。
 
@@ -68,7 +68,7 @@
 | scenario | detail | 修复路径 | 优先 |
 |----------|--------|----------|:----:|
 | `cold_start` | cold_start missing ['agent-protocol.md', 'api-endpoints.md', 'cli-cheatsheet.md', 'data-flow.md', 'error-codes.md', 'pipeline-nodes.md', 'tech-stack.md', 'version-compat.md'] | 查 N91 映射表 → gaf-session-check (python scripts/bootstrap/check_session_active.py --create) + 跑 gaf_init.sh | P0 |
-| `bug_fix` | bug_fix: N118 lesson file missing (expected *2026-06-17-n118*) | 查 N91 映射表 + gaf-reflect-and-evolve §3.2 → 写 lesson + arch + failure-modes 5 层分发 | P1 |
+| `bug_fix` | bug_fix: N118 lesson file missing (expected *2026-06-17-n118*) | 查 N91 映射表 + `dev-skills/docs/lessons-rules.md` §2 → 写 lesson + arch + failure-modes 5 层分发 | P1 |
 
 > 下一步: 跑 `python scripts/lessons/weekly_summary.py` 汇总本周失败 + 提议转 lessons/失败模式。
 
@@ -91,7 +91,7 @@
 | scenario | detail | 修复路径 | 优先 |
 |----------|--------|----------|:----:|
 | `cold_start` | cold_start missing ['agent-protocol.md', 'api-endpoints.md', 'cli-cheatsheet.md', 'data-flow.md', 'error-codes.md', 'pipeline-nodes.md', 'tech-stack.md', 'version-compat.md'] | 查 N91 映射表 → gaf-session-check (python scripts/bootstrap/check_session_active.py --create) + 跑 gaf_init.sh | P0 |
-| `bug_fix` | bug_fix: N118 lesson file missing (expected *2026-06-17-n118*) | 查 N91 映射表 + gaf-reflect-and-evolve §3.2 → 写 lesson + arch + failure-modes 5 层分发 | P1 |
+| `bug_fix` | bug_fix: N118 lesson file missing (expected *2026-06-17-n118*) | 查 N91 映射表 + `dev-skills/docs/lessons-rules.md` §2 → 写 lesson + arch + failure-modes 5 层分发 | P1 |
 
 > 下一步: 跑 `python scripts/lessons/weekly_summary.py` 汇总本周失败 + 提议转 lessons/失败模式。
 
@@ -169,7 +169,7 @@
 
 | scenario | detail | 修复路径 | 优先 |
 |----------|--------|----------|:----:|
-| `bug_fix` | bug_fix: N118 reference missing in arch or failure-modes | 查 N91 映射表 + gaf-reflect-and-evolve §3.2 → 写 lesson + arch + failure-modes 5 层分发 | P1 |
+| `bug_fix` | bug_fix: N118 reference missing in arch or failure-modes | 查 N91 映射表 + `dev-skills/docs/lessons-rules.md` §2 → 写 lesson + arch + failure-modes 5 层分发 | P1 |
 | `cross_repo` | cross_repo: policy '跨工作区' missing in project_rules | 查 project_rules §3.6 N109 → 3 类需授权 (跨工作区/重写 history/不可逆删除) | P1 |
 
 > 下一步: 跑 `python scripts/lessons/weekly_summary.py` 汇总本周失败 + 提议转 lessons/失败模式。

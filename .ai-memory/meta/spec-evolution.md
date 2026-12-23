@@ -66,7 +66,7 @@ last_updated: 2026-07-18
 | `.ai-memory/sync-state.json` (仓库根) | `.ai-memory/sync-state.json` | N106 修复: 移到 .ai-memory/ 下 |
 | `.trae/specs/...` (related_files) | `docs/specs/legacy-trae/...` 或 `docs/specs/active/...` | hook 解析: 路径基于 GAF 根; spec-2026-07-26-trae-specs-plans-merge 迁移 .trae/specs/ → docs/specs/legacy-trae/ + 新 spec 流程用 docs/specs/active/ |
 | `git commit` (需用户授权) | `git commit` (AI 自执行, spec 粒度) | N108 放开 + §3.4 spec 粒度提交 |
-| `gaf-commit.sh --no-verify` | `git commit --no-verify` (仅 N105 透传场景) | N105 透传 bug, 绕开兜底脚本; §3.3 禁止滥用 |
+| `gaf-commit.sh --no-verify` | (已作废 2026-12-23) 无 bypass 通道 | N105 透传 bug 已随 `--no-verify` 全面禁用闭环; 门禁失败必须根因修复 |
 | `evidence/templates/{problem,solution,verification}.md` (today dir) | `evidence/{date}/_session_*.md` | hook 强校验 today dir 模板占位符 |
 | `specs/` (历史 spec) | `docs/specs/legacy-trae/` (历史) + `docs/specs/active/` (新) | TD-178 修正: 已迁至 .trae/specs/; spec-2026-07-26-trae-specs-plans-merge 再迁到 docs/specs/ |
 | `project_rules.md §6.4 N## 索引` | `failure-modes.md` §Active/Dormant/Retired | v9.1 归一化: 单一权威源在 failure-modes.md |

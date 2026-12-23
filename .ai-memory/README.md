@@ -113,7 +113,7 @@ created_by: AI|user
 ```
 
 **校验工具**：`python scripts/hooks/check_lessons_updated.py` (按 maintainer 模式差异化校验, N176 关联)
-**`gaf-lessons-updated` pre-commit hook** 会自动跑这个校验。
+**`gaf-governance-batch` 的 lessons front-matter 检查** 会自动跑这个校验。
 **迁移**: 现有 frontmatter 不强制立即迁移; 下次修改文件时按本节模式对齐即可 (TD-282, P3)。
 
 ---
@@ -161,7 +161,7 @@ created_by: AI|user
 │   ├── auto-kb/              ← spec-38 Phase 4: 4 个 auto-generated KB (agent-protocol/api-endpoints/error-codes/pipeline-nodes)
 │   └── version-sync.md       ← [已删除 v9.4, 合并入 docs/reference/version-compat.md §10-§14]
 ├── ops/                      ← 审计脚本输出目标 (spec-36 清理后 + M2 回执 2026-08-15)
-│   ├── bypass-patterns.md    ← 7 天 bypass 复盘 (scripts/lessons/bypass_weekly_review.py 输出)
+│   ├── bypass-patterns.md    ← [已冻结 2026-12-23: --no-verify 全面禁用, bypass_weekly_review.py 已删; 内容仅存档, 不再更新]
 │   ├── why-skipped.md        ← e2e 失败原因 (scripts/lessons/weekly_summary.py 输出)
 │   └── claimed-activation.md ← commit N## 声称-激活率回执 (hooks/check_claimed_rules.py 输出, M2 2026-08-15)
 ├── games/browndust-ii/       ← 游戏特定 4 份（M1.A）
@@ -231,5 +231,5 @@ python scripts/bootstrap/sync_ai_memory.py
 
 # 4. commit
 bash scripts/gaf-commit.sh -m "..."
-# 或紧急：GAF_BYPASS_REASON="<原因>" bash scripts/gaf-commit.sh --no-verify -m "..."
+# 无 bypass 通道：--no-verify 会被直接拒绝（exit 1），失败必须根因修复
 ```

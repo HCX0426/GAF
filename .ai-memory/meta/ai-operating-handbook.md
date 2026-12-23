@@ -35,9 +35,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 触发 | gaf-orchestrator 决策树 step_1 路由后 |
+| 触发 | 任务开始、判定 task_type 之后 |
 | 内容 | 本文件 `ai-operating-handbook.md` + `docs/reference/tech-stack.md` (2 文件, v9.5) |
-| 机制 | gaf-orchestrator §step_1 后加 "L2 hard-load hooks" 段, 强制 Read 2 文件 |
+| 机制 | 判定 task_type 后强制 Read 2 文件 (本文件 + tech-stack) |
 | 失败 | 任务路由前 AI 必须 read, 否则视为未加载 (反思矩阵 [L2] 必标 N, N96 触发) |
 
 ### L3 — 任务按需加载 (< 10s)
@@ -75,17 +75,16 @@
 | 文档过时/drift/文档与代码不一致 | `meta/yn-matrices/archived-yn-matrices/_honest-status.md` (N128/N129/N130) |
 | venv gaf-agent/opencv headless/部署依赖 drift | `.ai-memory/meta/failure-modes.md` §Retired N187 |
 
-**触发规则**: AI 看到症状主动加载; L0 段每次对话强制; L3 需 AI 主动 Read/`sync_ai_memory.py --query`; 中大修改必跑 `--query "<topic>"` (gaf-orchestrator step_4 硬约束)。
+**触发规则**: AI 看到症状主动加载; L0 段每次对话强制; L3 需 AI 主动 Read/`sync_ai_memory.py --query`; 中大修改必跑 `--query "<topic>"` (硬约束)。
 
 ### 加载顺序示意
 
 - AI 启动 → `gaf_init.sh` (强制) → L1 硬加载 failure-modes.md → session active (24h TTL)
-- AI 收到任务 → gaf-orchestrator 决策树 → L2 硬加载 2 文件 (本文件 + `docs/reference/tech-stack.md`, v9.5) → 路由 5 skill
-  - new_feature → gaf-task-execution (L3: version-compat 按需)
-  - bug_fix → gaf-reflect-and-evolve (L3: lessons/ --query + error-codes)
-  - documentation → gaf-knowledge-base (L3: docs-index + docs/)
-  - refactor → gaf-task-execution + gaf-reflect-and-evolve (L3: architecture-mistakes + lessons/)
-  - unknown → gaf-orchestrator 兜底
+- AI 收到任务 → 判定 task_type → L2 硬加载 2 文件 (本文件 + `docs/reference/tech-stack.md`, v9.5) → 按需读 `dev-skills/skills/` 对应技能
+  - 任务执行与反思分级 → `dev-skills/docs/code-standards.md`「任务反思分级清单」+ `dev-skills/AGENTS.md` §1 第 5 条
+  - bug_fix → `dev-skills/skills/systematic-debugging` (L3: lessons/ --query + error-codes)
+  - 测试 → `dev-skills/skills/test-driven-development`
+  - 文档 → L3: docs-index + docs/
 - AI 完成任务 → 写 3 步 evidence + lessons/ (M0.M: 同时跑 promote_lessons 提议提升)
 
 ### AI 自决加载原则
@@ -120,14 +119,14 @@
 - ❌ 禁止等待式提问 ("要我处理X吗"/"是否继续"/"下一步"/"继续?") → ✅ 立即处理+推进; spec 内自决推进下一阶段 (N109); 循环模式每个 spec ✅ 后主动接修下一个 TD/spec
 - ❌ 禁止架构 A/B/C 一律 AskUserQuestion / 优先级让用户拍板 → ✅ N167 七维度自决 (仅 4 类硬场景: FK/schema/业务语义/不可逆 找用户); 优先级按 P0>P1>P2>P3+依赖+改动量自决
 - ⚠️ spec 全部 ✅ 后停下报告 (hash+evidence+候选) 等指令; AskUserQuestion 仅用于: 规则未覆盖歧义/不可逆授权/七维度不自决/4 类硬场景
-- 完整清单见 `lessons/archived-early/circular_mode_no_continue_prompt.md` + `gaf-reflect-and-evolve/SKILL.md §7.3`
+- 完整清单见 `lessons/archived-early/circular_mode_no_continue_prompt.md`
 
 ### 沉淀纪律（N166/N172/N206 — 强制）
 
-- ❌ 禁止只当前对话生效 / 只写 lessons 不更新 rules / 小改动过度分发 (N170) / 假沉淀(说"应该沉淀"不调工具) → ✅ 当轮结束前按 L1-小(2层)/中(3层)/大(5层) 分发; "应该沉淀"=同回复内立即 Write/Edit
-- ✅ 判定标准(1问): "下次对话 AI 是否需遵守?" → 是必沉淀; 反问/追问(N206)非必然沉淀; 沉淀验证必列实际修改文件路径 (N172 evidence); 治理评估 N189 区分"必需治理"vs"形式化", 禁以文件数判定
+- ❌ 禁止只当前对话生效 / 只写 lessons 不更新 rules / 小改动过度分发 (N170) / 假沉淀(说"应该沉淀"不调工具) → ✅ 判定标准(1问): "下次对话 AI 是否需遵守?" → 是必沉淀; "应该沉淀"=同回复内立即 Write/Edit
+- ✅ 分层与升级标准、写入门槛、防膨胀口径见 `dev-skills/docs/lessons-rules.md`; 沉淀验证必列实际修改文件路径 (N172 evidence); 治理评估 N189 区分"必需治理"vs"形式化", 禁以文件数判定
 - ✅ commit message 不写规则编号 (N208): 写 N## 被 M2 当声称核验 diff 证据, 无证据触发 `REVIEW_TRIGGERED`; 仅 diff 真有证据才写; 沉淀效率 3 优化: frontmatter 必填+Glob 验证路径+Grep 定位并行 Edit
-- 完整清单见 `project_rules.md §3.8` + `lessons/` 同名条目
+- 完整清单见 `dev-skills/docs/lessons-rules.md` + `project_rules.md §3.8`
 
 ### 功能型模块审计检查清单（2026-09-01 沉淀）
 
@@ -160,7 +159,7 @@
 
 ### 并行 subagent 纪律（N172 — 强制）
 
-- ❌ 禁止串行处理 ≥2 独立 TD / 等用户提醒才用 → ✅ 主动 `Task` 并行; 分工: 评估类→`search`, 修复类→`general_purpose_task`; 主会话统一更新 active.md+commit; 触发 (`dispatching-parallel-agents`): 2+ 独立任务无共享状态 → 必用
+- ❌ 禁止串行处理 ≥2 独立 TD / 等用户提醒才用 → ✅ 主动 `Task` 并行; 分工: 评估类→`search`, 修复类→`general_purpose_task`; 主会话统一更新 active.md+commit; 触发: 2+ 独立任务无共享状态、无顺序依赖 → 必用（口径见 `dev-skills/AGENTS.md` §1 第 5 条）
 - 完整清单见 `lessons/` 同名条目
 
 ### 实测验证纪律（N166 L3-5 — 强制）
@@ -170,11 +169,11 @@
 
 ### 7 维度评估纪律（N167 — 强制；命名归一 = 修改清单）
 
-> **单一权威源**: `_refactor-dimensions.md` + `gaf-reflect-and-evolve/SKILL.md §7`; `project_rules.md §2.0.x` 仅指针。三层互补: 本节"修改清单"(7 维, 改前) + L3-1"扫描清单"(9 维) + reflect §2"反思清单"(24 项 Y/N, 改后)
+> **单一权威源**: `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」; 本节与 `_refactor-dimensions.md`、`project_rules.md §2.0.x` 均为指针。
 
 - ✅ 7 维度清单详见 `_refactor-dimensions.md`; 适用范围: 代码/规则/Skill 修改; 分级触发: 小豁免 / 中 3 维(1/2/7) / 大 7 维 + N151
 - ❌ 禁止"最小改动"自决 / 迁移成本误算入长期维护成本 / 单人项目新旧兼容打低分 → ✅ 维度 1 架构长远性首要判据; 维度 3 单人项目一律 5/5; 维度 7 看 3-5 年长期受益; 优先选维度 1+7 双 5/5 方案
-- 完整清单见 `_refactor-dimensions.md` + `gaf-reflect-and-evolve/SKILL.md §7`
+- 完整清单见 `_refactor-dimensions.md` + `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」
 
 ### 诚实标记 + 验证（N126/N128/N157）
 
@@ -206,10 +205,9 @@
 
 ### 反思纪律（N134/N162）
 
-> 反思分级触发标准见 `project_rules.md §4.6` + `gaf-reflect-and-evolve/SKILL.md §2`（行数判定）
+> 反思分级触发标准（按改动行数分档、各档要跑哪些项）见 `dev-skills/docs/code-standards.md`「任务反思分级清单」。
 
-- ❌ 禁止命令用错只当场改 / commit 后跳过反思 / 小改走全套 → ✅ 反思根因+替代+防错; 中>50 行必跑分级 (中 5 项/大 ①-㉔); 小<50 行只跑 ①4问+④状态 (2 项)
-- 完整清单见 `gaf-reflect-and-evolve/SKILL.md §2`
+- ❌ 禁止命令用错只当场改 / commit 后跳过反思 / 小改走全套 → ✅ 反思根因+替代+防错
 
 ### 上下文管理（N159/N160）
 
@@ -228,7 +226,7 @@
 
 ### AI patch 红线 (spec-42)
 
-- **触发/上限**: 对话开头自动 (gaf-orchestrator §0.5); 上限 10 issues/对话(P0+P1) / 单 dimension 批量 / 单次对话 1 commit
+- **触发/上限**: 对话开头自动; 上限 10 issues/对话(P0+P1) / 单 dimension 批量 / 单次对话 1 commit
 - **验证/失败**: C1 重跑 `python scripts/governance/doc_health_check.py --no-fail` patched issue.id 消失; C2 跑 `scripts/tests/test_doc_health_*.py`; 失败 1 次重试, 2 次 mark_failed+登记 TD, recurrence≥2 升级; commit `fix(doc-health): patch <dim> issues <id> (auto, spec-42)`; D2 recurrence≥3 写 lesson, D3 patch 规则文件同步沉淀 (§3.8)
 - ✅ **白名单**: `.ai-memory/{lessons,summaries,meta}/*.md` / `rules/project_rules.md` / `skills/*/SKILL.md` / `docs/{business,architecture,standards}/**` + `docs/archive/*tech-debt*.md` + `docs/analysis/**`
 - ❌ 禁止 patch 代码文件 (backend/agent/frontend) — 走 bug_fix 分支; ❌ 禁止 patch spec/plan 文件 (docs/specs/legacy-trae/, docs/plans/legacy-trae/) — 历史不修改
@@ -244,9 +242,9 @@
 
 把"AI 自觉遵守"升级为"机制强制/自动提示" (治理执行率靠机制不靠记忆):
 
-- **M1 代码铁律 AST 静态检测 (pre-commit 强制)**: `gaf-code-rules` hook 扫 staged 的 `backend|agent` .py **新增行** (增量门禁; `--all` 全量). error 级: R001 裸/空 except (N182/N183), R004 `cursor.execute` 拼接 SQL; warn 级: R002 测试 time.sleep, R003 硬编码 `/api/v2`, R005 schema 残留 (`max_wait`). 逃生门 = `git commit --no-verify` (记录 bypass log). 详见 `scripts/hooks/check_code_rules.py`
+- **M1 代码铁律 AST 静态检测 (pre-commit 强制)**: `code rules` 检查扫 staged 的 `backend/` .py **新增行** (增量门禁; `--all` 全量). error 级: R001 裸/空 except (N182/N183), R004 `cursor.execute` 拼接 SQL; warn 级: R002 测试 time.sleep, R003 硬编码 `/api/v2`, R005 schema 残留 (`max_wait`). **无逃生门**: 禁止 `--no-verify`, 命中必须根因修复. 详见 `scripts/hooks/check_code_rules.py`
 - **M2 声称-激活率回执 (post-commit 自动)**: `check_claimed_rules.py` 读 commit message 声称的 N##, 用 M3 的 diff_keywords 校验 diff 证据, 结果追记 `.ai-memory/ops/claimed-activation.md`. N201 增强: effective_rate 排除 unknowable (分母 0 → N/A); 累计有效记录 ≥ 3 且最近 3 条中 ≥ 2 条 < 50% → 🔴 警告 + REVIEW_TRIGGERED. 详见 `scripts/hooks/check_claimed_rules.py`
-- **M3 diff→lesson 触发式检索 (post-commit 自动)**: `gaf-lesson-diff-trigger` hook 按 diff (路径+新增行) 匹配 lessons `diff_keywords`, 输出相关教训 (score 排序); 新 lesson 必补 `diff_keywords`. 详见 `scripts/lessons/match_lessons_by_diff.py`
+- **M3 diff→lesson 触发式检索 (post-commit 自动)**: `gaf-post-commit-batch` (2026-12-23 由独立 hook `gaf-lesson-diff-trigger` 并入) 按 diff (路径+新增行) 匹配 lessons `diff_keywords`, 输出相关教训 (score 排序); 新 lesson 必补 `diff_keywords`. 详见 `scripts/lessons/match_lessons_by_diff.py`
 - ✅ 写代码必符合 M1 5 条铁律 (R001-R005); commit message 声称 N## 时确保有真实 diff 证据 (M2 会查); 高频 lesson 回填 `diff_keywords` 让 M3 检索生效
 
 ### M2 复盘触发处理 (N201 — 强制)
