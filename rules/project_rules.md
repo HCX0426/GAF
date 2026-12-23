@@ -16,7 +16,7 @@
 - 计划制定 → `dev-skills/docs/code-standards.md`「方案自决」
 - 验证分层（含超时、空转检测）→ `dev-skills/skills/quality-gates`
 - Git 提交纪律 → `dev-skills/AGENTS.md` §4
-- 教训沉淀与夜间 review → `dev-skills/docs/lessons-rules.md`、`dev-skills/docs/nightly-review.md`
+- 教训沉淀与夜间 review 清单 → `dev-skills/docs/lessons-rules.md`
 
 **三份核心文档**: docs/architecture/ 下 optimal-solution（为什么）/ features-overview（做什么）/ overview（怎么做）。
 
