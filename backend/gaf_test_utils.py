@@ -29,5 +29,6 @@ def _load():
 _module = _load()
 
 force_rmtree = _module.force_rmtree
+import_temp_dir = _module.import_temp_dir
 
-__all__ = ["force_rmtree"]
+__all__ = ["force_rmtree", "import_temp_dir"]

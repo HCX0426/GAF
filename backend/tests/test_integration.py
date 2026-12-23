@@ -14,7 +14,7 @@ from workers.models import Worker
 
 from accounts.models import User
 from debug.models import DebugLogArchive, LLMAnalysisResult
-from gaf_test_utils import force_rmtree
+from gaf_test_utils import force_rmtree, import_temp_dir
 from monitors.models import MonitorEvent, MonitorRule
 from resources.models import ResourcePack
 from skills.models import SkillDefinition
@@ -333,8 +333,12 @@ class ResourcePackFlowIntegrationTests(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {_token}")
 
     def _create_temp_pack_dir(self, name='test-pack', version='1.0.0'):
-        """创建一个最小合法的资源包临时目录（调用方用 force_rmtree 清理）"""
-        tmpdir = tempfile.mkdtemp(prefix='gaf_test_pack_')
+        """创建一个最小合法的资源包临时目录（调用方用 force_rmtree 清理）。
+
+        建在仓库 build/tmp 下而不是 %TEMP%：导入接口只接受项目根内的
+        目录（resources/views.py 的 S3 白名单），系统临时目录会被 400 拒掉。
+        """
+        tmpdir = import_temp_dir()
         manifest = {
             'name': name,
             'version': version,

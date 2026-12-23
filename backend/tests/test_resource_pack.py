@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from resources.validators import validate_resource_pack_structure
+from gaf_test_utils import force_rmtree, import_temp_dir
 
 pytestmark = pytest.mark.integration
 
@@ -100,23 +101,26 @@ class ResourcePackAPITest(TestCase):
 
     def test_resource_pack_create(self):
         """测试创建资源包"""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            # Create a valid resource pack structure (manifest.json + templates/).
-            manifest = {
-                'name': 'Test Pack',
-                'version': '1.0.0',
-                'target_app': 'test',
-                'author': 'test',
-                'gaf_version': '2.0.0',
-            }
-            with open(os.path.join(tmpdir, 'manifest.json'), 'w') as f:
-                json.dump(manifest, f)
-            os.makedirs(os.path.join(tmpdir, 'templates'))
+        # build/tmp, not %TEMP%: the import API only accepts directories under
+        # the project root (S3 allowlist in resources/views.py).
+        tmpdir = import_temp_dir()
+        self.addCleanup(force_rmtree, tmpdir)
+        # Create a valid resource pack structure (manifest.json + templates/).
+        manifest = {
+            'name': 'Test Pack',
+            'version': '1.0.0',
+            'target_app': 'test',
+            'author': 'test',
+            'gaf_version': '2.0.0',
+        }
+        with open(os.path.join(tmpdir, 'manifest.json'), 'w') as f:
+            json.dump(manifest, f)
+        os.makedirs(os.path.join(tmpdir, 'templates'))
 
-            response = self.client.post('/api/v2/resources/resource-packs/', {
-                'name': 'Test Pack',
-                'version': '1.0.0',
-                'directory_path': tmpdir,
-                'description': 'Test resource pack',
-            })
-            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        response = self.client.post('/api/v2/resources/resource-packs/', {
+            'name': 'Test Pack',
+            'version': '1.0.0',
+            'directory_path': tmpdir,
+            'description': 'Test resource pack',
+        })
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)

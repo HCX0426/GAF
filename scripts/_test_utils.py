@@ -18,8 +18,7 @@ turn a green test red -- but "it returned False" is now an observable signal
 instead of a silent one (covered by ``scripts/tests/test_test_utils.py``).
 
 Callers outside ``scripts/`` (``backend/`` has its own rootdir and does not
-import this package) load it by path; see the ``_force_rmtree`` shim in
-``backend/gaf_core/tests/test_scheduled_backup.py``.
+import this package) load it by path; see ``backend/gaf_test_utils.py``.
 """
 from __future__ import annotations
 
@@ -27,6 +26,7 @@ import os
 import shutil
 import stat
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -58,3 +58,18 @@ def force_rmtree(path) -> bool:
     else:
         shutil.rmtree(target, onerror=lambda f, p, e: _clear_readonly(f, p, e))
     return not target.exists()
+
+
+def import_temp_dir(prefix="gaf_test_pack_"):
+    """Create a fresh temp dir inside the repo tree; caller removes it.
+
+    The ResourcePack import API only accepts directories under the project
+    root (the S3 allowlist in ``resources/views.py``), so a dir under
+    ``%TEMP%`` is rejected with 400. ``build/`` is gitignored, so a scratch
+    dir there is inside the allowlist without polluting the working tree.
+
+    Remove the returned path with :func:`force_rmtree`.
+    """
+    base = Path(__file__).resolve().parent.parent / "build" / "tmp"
+    base.mkdir(parents=True, exist_ok=True)
+    return tempfile.mkdtemp(prefix=prefix, dir=str(base))
