@@ -25,6 +25,7 @@ import logging
 import os
 import re
 import signal
+import shutil
 import socket
 import subprocess
 import sys
@@ -81,10 +82,115 @@ def _venv_python() -> Path:
     return GAF_ROOT / ".venv" / "bin" / "python"
 
 
+# N188: same rule for the three external tools this daemon spawns. Each was a
+# hardcoded D:/code/environment/... path; on a machine laid out differently
+# (or with the tool only on PATH) the spawn failed with a bare WinError 2 that
+# showed up as an empty service log. Order is: PATH first (that is where a
+# normal install lives), then repo-local fallback, then a readable error that
+# says how to install it. Never fall back to a bare command name -- the child
+# would then resolve to whatever the caller's shell happens to have.
+def _which(exe: str) -> str | None:
+    """在 PATH 上探测可执行文件 (含 .exe/.cmd/.bat 等 PATHEXT 变体)."""
+    return shutil.which(exe)
+
+
+_TOOL_HINTS: dict[str, str] = {}
+
+
+def _resolve_tool(
+    exe: str,
+    repo_candidates: list[Path],
+    install_hint: str,
+) -> str:
+    """PATH 优先, 仓库相对位置兜底; 都没有返回空串, 提示留到启动时报.
+
+    不在这里 logger.error: 本函数在模块 import 阶段执行, 那时 setup_logging()
+    还没跑, 日志会落到 root handler 被吞掉。缺什么由 check_tools() 在启动入口
+    统一报, 保证用户看得到。
+    """
+    found = _which(exe)
+    if found:
+        return found
+    for candidate in repo_candidates:
+        if candidate.is_file():
+            return str(candidate)
+    _TOOL_HINTS[exe] = (
+        f"找不到 {exe}。已探测: PATH, "
+        f"{', '.join(str(c) for c in repo_candidates)}\n修复: {install_hint}"
+    )
+    return ""
+
+
+def missing_tools() -> list[str]:
+    """返回缺失的外部工具提示 (空列表表示都找到了)."""
+    return list(_TOOL_HINTS.values())
+
+
+def report_tool_gaps() -> list[str]:
+    """把缺失的外部工具报出来 (同时写日志和 stderr).
+
+    不抛异常: 缺 npm 不该连 redis/backend 一起停。调用方负责跳过受影响的服务,
+    这样用户看到的是 "frontend 没起来 + 怎么装", 而不是一个空日志。
+    """
+    problems = missing_tools()
+    for msg in problems:
+        logger.error(msg)
+        print(msg, file=sys.stderr)
+    return problems
+
+
+def drop_unavailable(services: dict) -> list[str]:
+    """剔除启动命令为空 (工具没找到) 的服务, 以及依赖它们的服务.
+
+    只剔除受影响的那条依赖链: 缺 npm 时 redis/backend/worker 照常起, 只有
+    frontend 被跳过; 缺 redis-server 时整条链跳过 (backend 等确实起不来).
+    返回被剔除的服务名, 由调用方报给用户。
+    """
+    unavailable = {
+        name for name, svc in services.items()
+        if svc["cmd"] and not svc["cmd"][0]
+    }
+    changed = True
+    while changed:
+        changed = False
+        for name, svc in services.items():
+            if name in unavailable:
+                continue
+            if any(dep in unavailable for dep in svc.get("depends_on", [])):
+                unavailable.add(name)
+                changed = True
+    for name in unavailable:
+        del services[name]
+    return sorted(unavailable)
+
+
 PYTHON_EXE = _venv_python()
-REDIS_SERVER_EXE = Path("D:/code/environment/redis/redis-server.exe")
-REDIS_CLI_EXE = Path("D:/code/environment/redis/redis-cli.exe")
-NPM_EXE = "D:/code/environment/node/nodejs/npm.cmd"
+_REDIS_REPO_DIR = GAF_ROOT / "tools" / "redis"
+REDIS_SERVER_EXE = _resolve_tool(
+    "redis-server",
+    [_REDIS_REPO_DIR / "redis-server.exe", _REDIS_REPO_DIR / "redis-server"],
+    "装 Redis 或把 redis-server 加进 PATH; Windows 也可放到 tools/redis/",
+)
+REDIS_CLI_EXE = _resolve_tool(
+    "redis-cli",
+    [_REDIS_REPO_DIR / "redis-cli.exe", _REDIS_REPO_DIR / "redis-cli"],
+    "装 Redis 或把 redis-cli 加进 PATH (随 redis-server 一起安装)",
+)
+# npm 在 Windows 上是 npm.cmd / npm.ps1 批处理包装, shutil.which 会按 PATHEXT
+# 解析出可被 CreateProcess 直接执行的 .CMD 版本; 兜底再试 frontend 本地装.
+NPM_EXE = _resolve_tool(
+    "npm",
+    [
+        FRONTEND_DIR / "node_modules" / ".bin" / "npm.cmd",
+        FRONTEND_DIR / "node_modules" / ".bin" / "npm",
+    ],
+    "装 Node.js (含 npm) 并加进 PATH; 或在 frontend/ 跑 npm install",
+)
+
+
+def _redis_server_dir() -> str:
+    """redis 服务的 cwd: redis 二进制所在目录 (它会把 dump.rdb 写在 cwd)."""
+    return str(Path(REDIS_SERVER_EXE).parent) if REDIS_SERVER_EXE else str(GAF_ROOT)
 
 # 默认端口
 DEFAULT_REDIS_PORT = 6379
@@ -304,8 +410,8 @@ def build_services(cfg: dict) -> dict:
 
     services = {
         "redis": {
-            "cmd": [str(REDIS_SERVER_EXE)],
-            "cwd": str(REDIS_SERVER_EXE.parent),
+            "cmd": [REDIS_SERVER_EXE],
+            "cwd": _redis_server_dir(),
             "port": redis_port,
             "verify": "redis_ping",
             "depends_on": [],
@@ -377,6 +483,18 @@ def build_services(cfg: dict) -> dict:
             "env": {},
         }
 
+    # N188: every entry point (__daemon__ / daemon / monitor / old_start) funnels
+    # through here, so the external-tool self-check lives here and not in the
+    # spawn site. Missing tools are reported and only the affected dependency
+    # chain is dropped -- a missing npm must not stop redis/backend/worker.
+    report_tool_gaps()
+    dropped = drop_unavailable(services)
+    if dropped:
+        logger.error(
+            "以下服务因外部工具缺失被跳过: %s (修好后 restart 即可)",
+            ", ".join(dropped),
+        )
+
     return services
 
 
@@ -419,9 +537,13 @@ def _port_listening(port: int, host: str = "127.0.0.1") -> bool:
 
 def _redis_ping(port: int) -> bool:
     """检查 Redis 是否响应 PING."""
+    if not REDIS_CLI_EXE:
+        # redis-cli 没找到 (build_services 已经把 redis 服务剔掉); 这里判不健康
+        # 而不是让 subprocess 抛 TypeError。
+        return False
     try:
         result = subprocess.run(
-            [str(REDIS_CLI_EXE), "-p", str(port), "ping"],
+            [REDIS_CLI_EXE, "-p", str(port), "ping"],
             capture_output=True, timeout=5,
             creationflags=_no_console_flags(),
         )

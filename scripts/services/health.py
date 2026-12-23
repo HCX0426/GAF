@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -55,7 +56,23 @@ _LATEST_MAX_CHARS = 300         # latest 报错文本截断长度
 # 重启抖动/已修复事件) 自然滚出, 不污染服务管理页计数. 可被 GAF_LOG_ERROR_WINDOW 覆盖.
 _ERROR_WINDOW_SECONDS = int(os.getenv("GAF_LOG_ERROR_WINDOW", "3600"))
 
-REDIS_CLI_EXE = Path("D:/code/environment/redis/redis-cli.exe")
+# N188: PATH 优先, 仓库相对位置兜底. 原来是写死的
+# D:/code/environment/redis/redis-cli.exe -- 换台机器就探不到, 而这里探不到
+# 的后果是 redis 永远被判不健康, 看门狗会反复重启它. 缺失时返回 None,
+# _redis_ping 直接判 False (调用方本来就把异常当不健康处理).
+def _resolve_redis_cli() -> str | None:
+    """定位 redis-cli: PATH -> tools/redis/ -> None."""
+    found = shutil.which("redis-cli")
+    if found:
+        return found
+    for name in ("redis-cli.exe", "redis-cli"):
+        candidate = GAF_ROOT / "tools" / "redis" / name
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+REDIS_CLI_EXE = _resolve_redis_cli()
 
 DEFAULT_REDIS_PORT = 6379
 DEFAULT_BACKEND_PORT = 8000
@@ -113,12 +130,16 @@ def _load_ports() -> dict:
 
 
 def _redis_ping(port: int) -> bool:
+    if not REDIS_CLI_EXE:
+        # 找不到 redis-cli 时判不健康, 但不要把 subprocess 炸成 TypeError;
+        # 具体缺什么由 _resolve_redis_cli 的注释和 daemon 侧的 check 负责报。
+        return False
     try:
         # detached daemon (无控制台) 下 spawn redis-cli 必须加 CREATE_NO_WINDOW,
         # 否则每个 PING 会弹出空白终端窗口一闪而过.
         flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
         result = subprocess.run(
-            [str(REDIS_CLI_EXE), "-p", str(port), "ping"],
+            [REDIS_CLI_EXE, "-p", str(port), "ping"],
             capture_output=True, timeout=5,
             creationflags=flags,
         )
