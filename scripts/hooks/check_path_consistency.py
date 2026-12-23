@@ -216,7 +216,19 @@ def _check_cache_valid(repo_root: Path) -> tuple[bool, int, int, int]:
 
 # File extensions we scan for inline path literals
 # spec-13 Phase 3 [A]-R4-4: include `.md` to catch script path drift in docs.
-SCAN_EXTENSIONS = (".py", ".ts", ".tsx", ".js", ".jsx", ".md")
+# 2026-12-23: include `.yml`/`.yaml` — `.pre-commit-config.yaml` 的 `entry:` 和
+# `.github/workflows/*.yml` 的 `run:` 是**真正驱动执行**的脚本引用，却是本检查
+# 唯一的盲区（此前只被 check_doc_path_drift 的禁止路径正则覆盖，不校验
+# KNOWN_SCRIPTS 子目录）。补扫实测：`--root .` 下新增 0 个 error（现有
+# `.pre-commit-config.yaml` / `ci.yml` 的 scripts/ 引用子目录全部正确）。
+#
+# `.ps1` / `.sh` 刻意**不**纳入：补扫实测新增 10 个 error，全部是
+# `gaf_init.ps1` / `gaf_services.ps1` / `setup-dev-env.ps1` 里的 conda / venv
+# **安装位置探测候选**（`D:\code\environment\conda\Miniconda3` 等）。这些绝对
+# 路径是「逐个 Test-Path 试」的候选表，不是「指向本仓某文件的字面量」，正是
+# KNOWN_EXTERNAL_PATH_RE 记录的那类合法例外；为它们再放宽正则会把真正该报的
+# 本机绝对路径一起放掉。取舍已记录，勿凭「后缀不全」再加回来。
+SCAN_EXTENSIONS = (".py", ".ts", ".tsx", ".js", ".jsx", ".md", ".yml", ".yaml")
 
 # Directories we never scan (3rd-party, build artefacts, generated docs)
 SKIP_DIRS = frozenset(
