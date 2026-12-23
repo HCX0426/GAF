@@ -492,7 +492,7 @@ Get-Process python | Where-Object { $_.CommandLine -match "celery" } | Select-Ob
 #### 10.2 启动 Celery Worker
 
 ```powershell
-D:\code\environment\conda\envs\gaf\python.exe -m celery -A config.celery_app worker --loglevel=info --pool=solo -Q celery -n worker1@%COMPUTERNAME%
+.venv\Scripts\python.exe -m celery -A config.celery_app worker --loglevel=info --pool=solo -Q celery -n worker1@%COMPUTERNAME%
 ```
 
 **注意**:
@@ -530,11 +530,11 @@ redis-cli -n 0 LLEN celery
 
 ```powershell
 # 默认命令（慢，pytest-django 强制加载 Django，单测 12s+）
-D:\code\environment\conda\envs\gaf\python.exe -m pytest worker/tests/test_retry.py::TestRetryExhaustion::test_exhausts_and_reraises
+.venv\Scripts\python.exe -m pytest worker/tests/test_retry.py::TestRetryExhaustion::test_exhausts_and_reraises
 # 耗时: ~12.44s
 
 # 禁用 Django 插件（快，2.5min 跑完全部 2154 个测试）
-D:\code\environment\conda\envs\gaf\python.exe -m pytest worker/tests/ -p no:django -o addopts=""
+.venv\Scripts\python.exe -m pytest worker/tests/ -p no:django -o addopts=""
 # 耗时: ~2.5min（全量）, 0.02s（单测）
 ```
 
@@ -544,16 +544,16 @@ D:\code\environment\conda\envs\gaf\python.exe -m pytest worker/tests/ -p no:djan
 
 ```powershell
 # ✅ 跑所有 agent 测试（推荐）
-D:\code\environment\conda\envs\gaf\python.exe -m pytest worker/tests/ -p no:django -o addopts="" -x --durations=10
+.venv\Scripts\python.exe -m pytest worker/tests/ -p no:django -o addopts="" -x --durations=10
 
 # ✅ 跑单个测试文件
-D:\code\environment\conda\envs\gaf\python.exe -m pytest "worker/tests/test_retry.py" -p no:django -o addopts="" -x --durations=5
+.venv\Scripts\python.exe -m pytest "worker/tests/test_retry.py" -p no:django -o addopts="" -x --durations=5
 
 # ✅ 跑单个测试用例
-D:\code\environment\conda\envs\gaf\python.exe -m pytest "worker/tests/test_retry.py::TestRetryExhaustion::test_exhausts_and_reraises" -p no:django -o addopts="" --durations=5 --no-header
+.venv\Scripts\python.exe -m pytest "worker/tests/test_retry.py::TestRetryExhaustion::test_exhausts_and_reraises" -p no:django -o addopts="" --durations=5 --no-header
 
 # ✅ 跑 backend 测试（需要 Django，不能加 -p no:django）
-D:\code\environment\conda\envs\gaf\python.exe -m pytest backend/
+.venv\Scripts\python.exe -m pytest backend/
 ```
 
 ## 12. 任务卡在 pending 状态排查
