@@ -342,6 +342,40 @@ SCRIPT_REF_RE = re.compile(
     """
 )
 
+# Section-name pointers: a markdown path followed by a 「...」 section name, e.g.
+#   `dev-skills/docs/code-standards.md`「Git 提交操作纪律」
+# Accepted shapes (the section name is the only pointer form we can verify):
+#   A. backticked path + 「section」   -- the canonical form used across this repo
+#   B. bare path + 「section」       -- same pointer with the backticks dropped
+# The 「 must come *immediately* after the path (backtick optional in between);
+# a space before it means the bracket is ordinary prose, not a pointer, and is skipped.
+# Limitations, both deliberate and both measured (2026-12-23):
+#   * Only 「」 is accepted, not ASCII quotes. ``a.md "x"`` is indistinguishable
+#     from a quote attribution, so accepting it would buy false errors, not signal.
+#   * A pointer can only name an **ATX heading**. A section that exists only as a
+#     bold list item is not found: ``dev-skills/AGENTS.md`` has no heading for
+#     "任务执行靠平台原生能力" -- it is 「1. 原则」 下的第 5 条粗体列表项。这是
+#     markdown 结构本身给不了的可验证性，不是判据缺陷：指到粗体条目时请改写成
+#     指章节标题（或直接写 「AGENTS.md」 §1 第 5 条，那种形式不走本判据）。
+#     把判据放宽到粗体条目会让「章节名」失去唯一定位，宁可在这里明说不支持。
+SECTION_REF_RE = re.compile(
+    r"""(?x)
+    (?P<path> (?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.md )   # md path, repo- or file-relative
+    `?                                                          # closing backtick of shape A
+    「(?P<section>[^」\n]{1,60})」                # 「section name」
+    """
+)
+
+# ATX heading lines inside a markdown target (``#``..``######`` + text).
+# ``_markdown_headings`` skips fenced code blocks, so a ``#`` comment inside a
+# ```python fence is not mistaken for a heading.
+ATX_HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$")
+FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
+
+# Message delimiters for section pointers.
+LB_QUOTE = "「"
+RB_QUOTE = "」"
+
 
 def load_gitignore(repo_root: Path) -> list[str]:
     """Return the list of patterns declared in .gitignore (best-effort).
@@ -395,6 +429,7 @@ def scan_file(path: Path) -> list[tuple[int, str, str]]:
         - "inline": Path(...) / "literal" or "literal" / "literal"
         - "abs":    absolute path literal such as r"C:\\foo\\bar.md"
         - "script_ref": scripts/X.py reference (spec-13 Phase 3 — verify subdir)
+        - "section_ref": md path + 「section name」 pointer (verify the heading exists)
 
     N171 performance optimization (2026-07-18):
     Pre-filters file content with cheap ``str.find()`` checks before
@@ -417,7 +452,15 @@ def scan_file(path: Path) -> list[tuple[int, str, str]]:
     has_slash_literal = "/" in text and ('.json' in text_lower or '.yaml' in text_lower or '.yml' in text_lower or '.md' in text_lower)
     has_abs_path = ":\\" in text or ":/" in text
     has_script_ref = "scripts/" in text_lower and (".py" in text or ".sh" in text)
-    if not (has_path_construct or has_slash_literal or has_abs_path or has_script_ref):
+    # Section pointers only exist in markdown; both tokens must be present.
+    has_section_ref = ".md" in text_lower and "「" in text
+    if not (
+        has_path_construct
+        or has_slash_literal
+        or has_abs_path
+        or has_script_ref
+        or has_section_ref
+    ):
         return hits
 
     # Build per-file regex tuple based on pre-filter (avoid running 4 regex
@@ -431,6 +474,9 @@ def scan_file(path: Path) -> list[tuple[int, str, str]]:
         active_regexes.append((ABS_PATH_RE, "abs"))
     if has_script_ref:
         active_regexes.append((SCRIPT_REF_RE, "script_ref"))
+    if has_section_ref:
+        # Two groups (path, section) — handled separately below.
+        active_regexes.append((SECTION_REF_RE, "section_ref"))
 
     in_docstring: str | None = None  # None, '"""', or "'''"
     for idx, line in enumerate(text.splitlines(), start=1):
@@ -459,8 +505,92 @@ def scan_file(path: Path) -> list[tuple[int, str, str]]:
 
         for regex, category in active_regexes:
             for match in regex.finditer(line):
+                if category == "section_ref":
+                    # Pack "<path>::<section>" so ``evaluate`` can resolve the
+                    # target file and look the heading up without a second pass.
+                    hits.append((idx, f"{match.group('path')}::{match.group('section')}", category))
+                    continue
                 hits.append((idx, match.group(1), category))
     return hits
+
+
+def markdown_headings(path: Path) -> list[str] | None:
+    """Return the ATX heading texts of ``path``, or None if it cannot be read.
+
+    Fenced code blocks (``` / ~~~) are skipped: a ``#`` inside a fence is a
+    comment, not a heading, and treating it as one would let a bogus section
+    name pass by matching a code comment.
+    """
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (UnicodeDecodeError, OSError):
+        return None
+    headings: list[str] = []
+    fence: str | None = None
+    for line in lines:
+        fence_match = FENCE_RE.match(line)
+        if fence_match:
+            marker = fence_match.group(1)[0] * 3
+            if fence is None:
+                fence = marker
+            elif marker == fence:
+                fence = None
+            continue
+        if fence is not None:
+            continue
+        heading = ATX_HEADING_RE.match(line)
+        if heading:
+            headings.append(heading.group(2).strip())
+    return headings
+
+
+def _normalize_heading(text: str) -> str:
+    """Strip markdown emphasis/backticks and collapse whitespace for comparison.
+
+    A pointer may omit ``**`` / `` `` `` that the real heading carries
+    (``"**Git 提交纪律**"`` vs ``"Git 提交纪律"``), so both sides are normalized
+    before the substring test.
+    """
+    return " ".join(text.replace("**", "").replace("`", "").split())
+
+
+def resolve_section_target(source: Path, literal_path: str, repo_root: Path) -> Path | None:
+    """Resolve a pointer's path literal to an existing file, or None.
+
+    Two readings of the literal are both in real use, so both are tried:
+
+    1. **repo-root relative** -- ``dev-skills/docs/code-standards.md`` written
+       from the repo root.
+    2. **ancestor relative** -- ``templates/project/README.md`` written inside
+       ``dev-skills/docs/project-integration.md``, and ``SKILL.md`` written
+       inside ``dev-skills/skills/code-pitfalls/scripts/gen-case-index.py``.
+       Pointers are written relative to the doc that owns them, not relative
+       to the immediate directory, so every ancestor up to the repo root is
+       tried (nearest first).
+
+    Both of those were measured as false "file not found" hits before the
+    ancestor walk existed. Returns None only when no reading resolves, which
+    the caller reports as a warning (the doc-drift hook owns dangling paths).
+    """
+    seen: set[Path] = set()
+    candidates: list[Path] = [repo_root / literal_path]
+    current = source.parent
+    while True:
+        candidates.append(current / literal_path)
+        if current == repo_root or current.parent == current:
+            break
+        current = current.parent
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        if resolved.is_file():
+            return resolved
+    return None
 
 
 def walk_repo(repo_root: Path) -> list[Path]:
@@ -491,6 +621,11 @@ def evaluate(
     repo_root: Path | None = None,
 ) -> tuple[int, int, list[str]]:
     """Aggregate hits and return (error_count, warning_count, messages).
+
+    Categories handled here: ``abs`` (absolute-path literals), ``script_ref``
+    (script subdirectory drift) and ``section_ref`` (md path + section-name
+    pointer whose heading must exist). ``inline`` hits fall through to the
+    canonical-basename branch.
 
     TD-348 fix: ``repo_root`` parameter replaces hardcoded ``REPO_ROOT_DEFAULT``
     in ``path.relative_to(...)``. Without this, the hook crashes on any
@@ -540,6 +675,47 @@ def evaluate(
                     messages.append(
                         f"warn  {rel}:{line_no} absolute path literal "
                         f"'{snippet}' (prefer repo-relative constant)"
+                    )
+                continue
+
+            if category == "section_ref":
+                # A pointer "`docs/x.md`" + LB + "section" + RB + " must name a heading that
+                # actually exists. ``literal`` is "<path>::<section>" (see scan_file).
+                #
+                # Severity split, chosen from measurement, not taste:
+                #   * missing target file  -> WARNING. A dangling md path is already
+                #     covered by the doc-drift hook; flagging it as error here would
+                #     duplicate that signal and block commits for an unrelated bug.
+                #   * target exists, heading missing -> ERROR. This is the case no
+                #     other checker sees: the pointer resolves, so nothing breaks at
+                #     runtime, but the reader is sent to a section that is not there.
+                target_rel, _, section = literal.partition("::")
+                target = resolve_section_target(path, target_rel, root_for_rel)
+                if target is None:
+                    warning_count += 1
+                    messages.append(
+                        f"warn  {rel}:{line_no} section pointer {target_rel}"
+                        f" " + LB_QUOTE + section + RB_QUOTE + " (target file not found)"
+                    )
+                    continue
+                headings = markdown_headings(target)
+                if headings is None:
+                    warning_count += 1
+                    messages.append(
+                        f"warn  {rel}:{line_no} section pointer {target_rel}"
+                        f" " + LB_QUOTE + section + RB_QUOTE + " (target unreadable, skipped)"
+                    )
+                    continue
+                wanted = _normalize_heading(section)
+                if not any(wanted in _normalize_heading(h) for h in headings):
+                    try:
+                        shown = target.relative_to(root_for_rel).as_posix()
+                    except ValueError:
+                        shown = target.as_posix()
+                    error_count += 1
+                    messages.append(
+                        f"ERROR {rel}:{line_no} section pointer {target_rel}"
+                        f" " + LB_QUOTE + section + RB_QUOTE + f" -> {shown} has no such heading"
                     )
                 continue
 

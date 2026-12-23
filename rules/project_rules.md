@@ -13,7 +13,8 @@
 本文件不写正文，只按用途指向：
 
 - 方案自决与七维度评分、任务反思分级 → `dev-skills/docs/code-standards.md`
-- 计划制定 → `dev-skills/docs/code-standards.md`「方案自决」
+- 计划制定、并行分发判据（≥2 个独立无依赖任务才并行）→ `dev-skills/AGENTS.md` §1 第 5 条
+  「任务执行靠平台原生能力」（`code-standards.md` 里没有这两节，旧指针指错了地方）
 - 验证分层（含超时、空转检测）→ `dev-skills/skills/quality-gates`
 - Git 提交纪律 → `dev-skills/AGENTS.md` §4
 - 教训沉淀与夜间 review 清单 → `dev-skills/docs/lessons-rules.md`
@@ -97,7 +98,7 @@
 
 ### 3.6 AI 自决范围（指针）
 > 自治边界正文 = `.ai-memory/meta/ai-operating-handbook.md` Part 2（唯一权威源）；详细 Y/N 见 `_ai-autonomy.md`。
-> 通用并行分发判据（≥2 个独立无依赖任务才并行）→ `dev-skills/docs/code-standards.md`「方案自决」。
+> 通用并行分发判据（≥2 个独立无依赖任务才并行）→ `dev-skills/AGENTS.md` §1 第 5 条。
 - GAF 增量: spec 内偏离阈值——Phase 数 +50% 或 diff +30% 必更新 deviation log；+100% 不更新 → 停下问用户
 
 ### 3.7 L3 循环模式（GAF 被动触发机制）
