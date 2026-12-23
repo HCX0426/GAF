@@ -13,7 +13,7 @@
 本文件不写正文，只按用途指向：
 
 - 方案自决与七维度评分、任务反思分级 → `dev-skills/docs/code-standards.md`
-- 计划制定 → `dev-skills/skills/writing-plans`
+- 计划制定 → `dev-skills/docs/code-standards.md`「方案自决」
 - 验证分层（含超时、空转检测）→ `dev-skills/skills/quality-gates`
 - Git 提交纪律 → `dev-skills/AGENTS.md` §4
 - 教训沉淀与夜间 review → `dev-skills/AGENTS.md` §5
@@ -98,7 +98,7 @@
 
 ### 3.6 AI 自决范围（指针）
 > 自治边界正文 = `.ai-memory/meta/ai-operating-handbook.md` Part 2（唯一权威源）；详细 Y/N 见 `_ai-autonomy.md`。
-> 通用并行分发判据（≥2 个独立无依赖任务才并行）→ `dev-skills/skills/dispatching-parallel-agents`。
+> 通用并行分发判据（≥2 个独立无依赖任务才并行）→ `dev-skills/docs/code-standards.md`「方案自决」。
 - GAF 增量: spec 内偏离阈值——Phase 数 +50% 或 diff +30% 必更新 deviation log；+100% 不更新 → 停下问用户
 
 ### 3.7 L3 循环模式（GAF 被动触发机制）
@@ -145,7 +145,7 @@ M2 复盘按 Q1-Q4 模板写回 claimed-activation.md，否则 pre-commit 阻塞
 - 上下文预算: `--tb=short -q`；E2E 调试 ≤2 轮；≥15 轮提示新对话
 
 ### 4.11 元评估闭环（指针）
-元评估口径 → `dev-skills/skills/verification-before-completion`。
+元评估口径 → `dev-skills/docs/code-standards.md`「宣称完成前的证据口径」。
 GAF 增量: 报告写进对应 spec 的 `docs/specs/active/`。
 
 ### 4.12 N## 出清机制（强制 — v9.2 Spec A）
