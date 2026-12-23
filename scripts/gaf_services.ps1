@@ -38,42 +38,27 @@ $ErrorActionPreference = "Continue"
 
 $GafRoot = Resolve-Path "$PSScriptRoot/.."
 
-# Auto-discover the conda gaf python.exe (mirrors gaf_init.ps1 discovery).
+# Repo-local .venv interpreter (N188).
+# f5b5110 (2026-12-22) moved the toolchain from conda to `uv sync`; the old
+# discovery order (CONDA_PREFIX -> `conda env list` -> 4 hardcoded conda paths
+# -> bare `python`) all missed on this machine and silently returned the
+# system python from PATH, which has none of the project dependencies, so
+# the daemon started and every service died on `ModuleNotFoundError`.
+# One candidate only: the .venv the scripts and gaf_init.ps1 already use.
 function Get-GafPython {
-    # 1. CONDA_PREFIX points at the active env's install root.
-    if ($env:CONDA_PREFIX -and (Test-Path "$env:CONDA_PREFIX\python.exe")) {
-        return "$env:CONDA_PREFIX\python.exe"
+    $venvPython = Join-Path $GafRoot ".venv\Scripts\python.exe"
+    if (Test-Path $venvPython) {
+        return (Resolve-Path $venvPython).Path
     }
-    # 2. Resolve conda.exe location to derive the default envs dir.
-    $condaExe = Get-Command conda -ErrorAction SilentlyContinue
-    if ($condaExe) {
-        try {
-            $envs = & $condaExe.Source env list 2>$null | Select-String -Pattern "\sgaf\s" 
-            if ($envs) {
-                $gafPath = ($envs[0].Line -split "\s+")[0]
-                if ($gafPath -and (Test-Path "$gafPath\python.exe")) {
-                    return "$gafPath\python.exe"
-                }
-            }
-        } catch { }
-    }
-    # 3. Fall back to common install locations.
-    $candidates = @(
-        "D:\code\environment\conda\envs\gaf\python.exe",
-        "D:\code\environment\Miniconda3\envs\gaf\python.exe",
-        "$env:USERPROFILE\Miniconda3\envs\gaf\python.exe",
-        "$env:USERPROFILE\Anaconda3\envs\gaf\python.exe"
-    )
-    foreach ($cand in $candidates) {
-        if ($cand -and (Test-Path $cand)) { return $cand }
-    }
-    # 4. Last resort: rely on python on PATH.
     return $null
 }
 
 $PythonExe = Get-GafPython
 if (-not $PythonExe) {
-    $PythonExe = "python"
+    Write-Host "❌ Python 环境缺失: $GafRoot\.venv\Scripts\python.exe" -ForegroundColor Red
+    Write-Host "   修复: 在仓库根跑  uv sync --locked --extra dev --extra worker" -ForegroundColor Yellow
+    Write-Host "   (不要用系统 python: 它没有项目依赖, 服务会起不来)" -ForegroundColor Yellow
+    exit 1
 }
 $DaemonScript = Join-Path $GafRoot "scripts\gaf_daemon.py"
 

@@ -55,7 +55,6 @@ _LATEST_MAX_CHARS = 300         # latest 报错文本截断长度
 # 重启抖动/已修复事件) 自然滚出, 不污染服务管理页计数. 可被 GAF_LOG_ERROR_WINDOW 覆盖.
 _ERROR_WINDOW_SECONDS = int(os.getenv("GAF_LOG_ERROR_WINDOW", "3600"))
 
-PYTHON_EXE = Path("D:/code/environment/conda/envs/gaf/python.exe")
 REDIS_CLI_EXE = Path("D:/code/environment/redis/redis-cli.exe")
 
 DEFAULT_REDIS_PORT = 6379

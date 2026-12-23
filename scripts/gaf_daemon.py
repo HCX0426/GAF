@@ -68,7 +68,20 @@ PID_FILE = DEBUG_DIR / "gaf_daemon.pid"
 SERVICE_LOG_DIR = DEBUG_DIR / "system" / "services"
 MAX_SERVICE_LOG_BYTES = 5 * 1024 * 1024  # 单服务终端日志 5MB 轮转
 
-PYTHON_EXE = Path("D:/code/environment/conda/envs/gaf/python.exe")
+# N188: repo-local .venv (uv). f5b5110 (2026-12-22) moved the toolchain from
+# conda to `uv sync`, but this constant still pointed at
+# D:/code/environment/conda/envs/gaf/python.exe, which does not exist on this
+# machine -- every service the daemon spawned (daphne / agent / celery worker /
+# celery beat) died instantly on a missing interpreter. Derive it from GAF_ROOT
+# like every other path here; `launch_detached` fails loudly instead of guessing.
+def _venv_python() -> Path:
+    """仓库 .venv 解释器 (Windows: Scripts/python.exe, POSIX: bin/python)."""
+    if sys.platform == "win32":
+        return GAF_ROOT / ".venv" / "Scripts" / "python.exe"
+    return GAF_ROOT / ".venv" / "bin" / "python"
+
+
+PYTHON_EXE = _venv_python()
 REDIS_SERVER_EXE = Path("D:/code/environment/redis/redis-server.exe")
 REDIS_CLI_EXE = Path("D:/code/environment/redis/redis-cli.exe")
 NPM_EXE = "D:/code/environment/node/nodejs/npm.cmd"
@@ -888,6 +901,17 @@ def launch_detached():
     if sys.platform != "win32":
         logger.error("detached 启动仅支持 Windows")
         sys.exit(1)
+
+    # N188: a missing .venv must fail here, loudly. Before this check the
+    # spawn "succeeded" and every service died inside the child with
+    # FileNotFoundError, which surfaced only as empty service logs.
+    if not PYTHON_EXE.exists():
+        msg = (
+            f"Python 环境缺失: {PYTHON_EXE}\\n"
+            f"修复: 在 {GAF_ROOT} 跑  uv sync --locked --extra dev --extra worker"
+        )
+        logger.error(msg)
+        raise FileNotFoundError(msg)
 
     # 用 CREATE_NEW_PROCESS_GROUP + DETACHED_PROCESS 启动子进程
     # 这样子进程不会随父进程退出
