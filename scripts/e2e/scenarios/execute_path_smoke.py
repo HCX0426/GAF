@@ -1,4 +1,4 @@
-"""E2E scenario — real task-execution path smoke via the browser.
+r"""E2E scenario — real task-execution path smoke via the browser.
 
 Browser-first verification (user directive 2026-08-27, testing-conventions §1.1):
 login → trigger a task's execute button → observe the executions page until a
@@ -14,7 +14,7 @@ and none is attached, the execution lands FAILED with e.g. "uia: no window
 handle" — the link is still fully proven; the node outcome is environment-only.
 
 Usage:
-    conda run -n gaf python scripts/e2e/scenarios/execute_path_smoke.py [--task 关键词] [--url http://127.0.0.1:5173]
+    .venv\Scripts\python.exe scripts/e2e/scenarios/execute_path_smoke.py [--task 关键词] [--url http://127.0.0.1:5173]
     Requires: dev servers running (gaf_daemon) + an online Agent + Playwright.
 
 Exit code: 0 when a terminal status is reached and no page errors; 1 otherwise.

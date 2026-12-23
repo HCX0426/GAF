@@ -1,4 +1,4 @@
-"""test_path_hooks_cache.py — Unit tests for check_doc_path_drift + check_path_consistency mtime cache (TD-348).
+r"""test_path_hooks_cache.py — Unit tests for check_doc_path_drift + check_path_consistency mtime cache (TD-348).
 
 spec-2026-07-26-governance-batch-perf-cache 后续 TD-348: 复用 sync_ai_memory.py 的
 mtime-based manifest cache 模式, 优化两个全仓扫描 hook 的性能.
@@ -20,7 +20,7 @@ Test coverage:
 Note: both hook main() functions use argparse (read from sys.argv, not argv param),
 so tests monkey-patch sys.argv via the _run_hook helper.
 
-Run with: `conda run -n gaf python -m pytest scripts/tests/test_path_hooks_cache.py -v`
+Run with: `.venv\Scripts\python.exe -m pytest scripts/tests/test_path_hooks_cache.py -v`
 """
 from __future__ import annotations
 

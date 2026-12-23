@@ -1,4 +1,4 @@
-"""E2E verification for I1 fix (task.result WS protocol handler).
+r"""E2E verification for I1 fix (task.result WS protocol handler).
 
 Verifies that the WebSocket channel through which ``task.result`` messages
 flow is healthy, and that the device-center UI (which would surface task
@@ -20,11 +20,11 @@ This script does NOT trigger a real task (no device is attached). Instead it:
   7. Saves a screenshot to ``.trash/e2e_screenshot.png``
 
 Usage:
-    conda run -n gaf python scripts/e2e/scenarios/verify_task_result_e2e.py
+    .venv\Scripts\python.exe scripts/e2e/scenarios/verify_task_result_e2e.py
 
 If Playwright is missing:
-    conda run -n gaf pip install playwright
-    conda run -n gaf playwright install chromium
+    .venv\Scripts\python.exe -m pip install playwright
+    .venv\Scripts\python.exe -m playwright install chromium
 """
 from __future__ import annotations
 
@@ -136,10 +136,10 @@ def main() -> int:
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        print("[ERROR] Playwright is not installed in the gaf conda env.")
+        print("[ERROR] Playwright is not installed in the repo .venv.")
         print("        Install it with:")
-        print("        conda run -n gaf pip install playwright")
-        print("        conda run -n gaf playwright install chromium")
+        print(r"        .venv\Scripts\python.exe -m pip install playwright")
+        print(r"        .venv\Scripts\python.exe -m playwright install chromium")
         return 3
 
     SCREENSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)

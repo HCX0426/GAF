@@ -1,11 +1,11 @@
-"""Verify pages load without 404 or antd deprecation warnings.
+r"""Verify pages load without 404 or antd deprecation warnings.
 
 Reusable regression check. Visits a list of routes, captures console messages,
 and exits non-zero if any [ERROR]/[WARNING] matching expected-fix patterns
 remain.
 
 Usage:
-    conda run -n gaf python scripts/e2e/scenarios/console_verify.py
+    .venv\Scripts\python.exe scripts/e2e/scenarios/console_verify.py
 
 Log file: .trash/verify_console.log (gitignored temp output).
 """

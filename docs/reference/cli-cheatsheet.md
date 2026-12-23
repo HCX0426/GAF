@@ -33,7 +33,7 @@ last_manual_edit: 2026-07-20
 ## 0. 速查原则
 
 - **路径**: 默认假设 cwd = workspace 根目录（即 `d:\code\GAF`），与 gaf_init.sh 一致
-- **conda**: 所有 Python 命令在 `gaf` 环境下 (`conda run -n gaf python ...`)
+- **Python**: 所有 Python 命令用仓库内 `.venv\Scripts\python.exe ...`（N188；Linux/macOS 用 `.venv/bin/python`），不再用 conda
 - **Windows 兼容**: 见 §6
 - **跨平台**: Linux/macOS/Windows 11 通用
 
@@ -43,10 +43,10 @@ last_manual_edit: 2026-07-20
 
 ```bash
 # gaf_init.sh: 硬约束入口 (M0.A)
-# 跑: conda gaf + sync + session active + L1 硬加载 failure-modes
+# 跑: .venv + sync + session active + L1 硬加载 failure-modes
 bash scripts/gaf_init.sh
 
-# 验证 conda gaf 环境
+# 验证 .venv 环境
 bash scripts/gaf_init.sh --check-env
 ```
 
@@ -265,17 +265,17 @@ Remove-Item _temp.py
 $env:GAF_PYTHON = "D:\path\to\envs\gaf\python.exe"; bash gaf-commit.sh -m "..."
 ```
 
-**conda run** 不支持多行 `-c`:
+**多行 `python -c`** 不支持（N188 第 4 条）：写临时 `.py` 再执行。
 ```powershell
 # ❌ 错误
-conda run -n gaf python -c "
+.venv\Scripts\python.exe -c "
 from accounts.models import User
 print(User.objects.count())
 "
 
 # ✅ 正确
 Set-Content -Path '_temp.py' -Value 'from accounts.models import User; print(User.objects.count())'
-conda run -n gaf python _temp.py
+.venv\Scripts\python.exe _temp.py
 Remove-Item _temp.py
 ```
 

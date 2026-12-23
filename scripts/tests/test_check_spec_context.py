@@ -1,4 +1,4 @@
-"""test_check_spec_context.py — Tests for check_spec_context.py (TD-342, spec-2026-07-26-meta-governance-fix T3).
+r"""test_check_spec_context.py — Tests for check_spec_context.py (TD-342, spec-2026-07-26-meta-governance-fix T3).
 
 Covers:
 1. test_find_active_spec_name_from_evidence  — B2 evidence spec_id 提取
@@ -15,7 +15,7 @@ Covers:
 12. test_check_n173_root_cause_required_when_over_baseline — within_baseline=false 时 root_cause 必填
 
 Run with:
-    conda run -n gaf python -m pytest scripts/tests/test_check_spec_context.py -v
+    .venv\Scripts\python.exe -m pytest scripts/tests/test_check_spec_context.py -v
 """
 from __future__ import annotations
 

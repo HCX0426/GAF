@@ -1,4 +1,4 @@
-"""sync_error_codes_i18n.py — 后端 ErrorCode ↔ 前端 i18n error.codes.* 同步工具.
+r"""sync_error_codes_i18n.py — 后端 ErrorCode ↔ 前端 i18n error.codes.* 同步工具.
 
 Task 5.2 (P4, 2026-07-29, N193 已知限制解决): 后端新增 ErrorCode 时前端不会自动同步,
 本脚本扫描后端 ``backend/gaf_core/error_codes.py`` 与 agent ``worker/src/core/error_codes.py``
@@ -9,19 +9,19 @@ zh-CN 默认文案, 其他 locale 用 ``<TODO: translate>`` 占位, 由人工后
 
 使用方式:
     # 默认: 扫描 + 报告差异 (CI / hook 友好, exit code 0=一致, 1=有差异)
-    conda run -n gaf python scripts/bootstrap/sync_error_codes_i18n.py
+    .venv\Scripts\python.exe scripts/bootstrap/sync_error_codes_i18n.py
 
     # 只检查, 不修改文件 (与默认等价, 显式 flag)
-    conda run -n gaf python scripts/bootstrap/sync_error_codes_i18n.py --check
+    .venv\Scripts\python.exe scripts/bootstrap/sync_error_codes_i18n.py --check
 
     # 自动补全缺失的 error.codes.* key (不删除已有 key, 避免误删翻译)
-    conda run -n gaf python scripts/bootstrap/sync_error_codes_i18n.py --update
+    .venv\Scripts\python.exe scripts/bootstrap/sync_error_codes_i18n.py --update
 
     # 输出 JSON 格式报告 (供 CI 消费)
-    conda run -n gaf python scripts/bootstrap/sync_error_codes_i18n.py --json
+    .venv\Scripts\python.exe scripts/bootstrap/sync_error_codes_i18n.py --json
 
 设计原则:
-- 只扫描源码, 不 import 后端模块 (避免 conda 环境依赖, 兼容 CI)
+- 只扫描源码, 不 import 后端模块 (不依赖第三方环境, 兼容 CI)
 - AST + regex 提取枚举成员 + 行内注释 (注释作为 zh-CN 默认文案)
 - 不破坏人工翻译: 已有的 error.codes.* key 一律保留, 只追加缺失项
 - 4 locale 全覆盖: zh-CN / en-US / ja-JP / ko-KR

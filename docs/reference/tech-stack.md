@@ -11,7 +11,7 @@ symptom:
 - 开发环境
 - pre-commit
 - pytest
-- conda
+- uv
 solution: 4 栈 (Python/Django/React/ADB) 版本速查 + 依赖清单 + Platform 栈 + 开发环境速查 (pre-commit/pytest/gaf_init); 版本兼容问题见 version-compat.md (v9.2 归一化)
 related_files:
 - backend/requirements/base.txt
@@ -49,7 +49,7 @@ last_manual_edit: 2026-08-24
 **公共约束**:
 - Python 版本必须 3.11+ (跨 backend + agent)
 - Node 版本必须 20+ (vite 8 要求)
-- conda 环境名固定为 `gaf` (Windows + Linux 同名)
+- Python 环境统一为仓库内 `.venv`（`uv sync --locked` 建，N188），跨平台同名
 
 ## 1. Backend 栈 (Django 5.2 + DRF 3.15)
 
@@ -238,13 +238,14 @@ uv run --no-sync pytest worker/tests/ -n 4 -q
 > **来源**: spec-65 (2026-07-21) 用户反馈 "现在没地方说明 gaf 用的技术环境, 为啥 ai 每次都要找"
 > **目的**: AI 任务开工前不用 Glob/Read 探索 pyproject.toml / package.json / .pre-commit-config.yaml, 直接读本段即可
 
-### 9.1 Python 环境 (conda gaf)
+### 9.1 Python 环境 (仓库内 .venv)
 
 ```bash
-# 激活环境
-conda activate gaf
-# 或显式调用 (跨平台)
-D:\code\environment\conda\envs\gaf\python.exe -m <command>
+# 仓库根执行一次（版本由 pyproject.toml + uv.lock 决定）
+uv sync --locked
+
+# 显式调用解释器（Windows；Linux/macOS 为 .venv/bin/python）
+.venv\Scripts\python.exe -m <command>
 
 # Python 版本约束: 3.11+ (backend + agent 共用)
 # Node 版本约束: ^20.19.0 || >=22.12.0 (vite 8 要求, engines 字段在 frontend/package.json)
@@ -322,7 +323,7 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 1. UTF-8 强制 (N92 CJK garble fix) — `PYTHONIOENCODING=utf-8` + `PYTHONUTF8=1`
    (Python UTF-8 Mode, 等价 `-X utf8`; 覆盖 stdin/stdout/stderr + file IO,
    对齐 TEST_SFCAPI_LANGUAGE 三防线, 2026-08-15)
-2. conda gaf 环境校验
+2. `.venv` 环境校验
 3. dep 校验 (yaml/watchdog/click)
 4. **L1 硬加载 failure-modes.md** (grep N## entries, ≥ 5 才通过, exit 1 fallback)
 5. **L2 量化校验 ai-operating-handbook.md** (红线模式 ≥ 20 行, 警告非阻塞)

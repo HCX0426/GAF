@@ -1,4 +1,4 @@
-"""test_sync_tech_debt_archive.py — Tests for sync_tech_debt_archive.py (spec-2026-07-26-meta-governance-fix T2).
+r"""test_sync_tech_debt_archive.py — Tests for sync_tech_debt_archive.py (spec-2026-07-26-meta-governance-fix T2).
 
 Covers:
 1. test_parse_fixed_md       — parse fixed.md into header + paragraphs
@@ -8,7 +8,7 @@ Covers:
 5. test_build_index_table    index table generation
 
 Run with:
-    conda run -n gaf python -m pytest scripts/tests/test_sync_tech_debt_archive.py -v
+    .venv\Scripts\python.exe -m pytest scripts/tests/test_sync_tech_debt_archive.py -v
 """
 from __future__ import annotations
 

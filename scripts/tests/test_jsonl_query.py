@@ -1,4 +1,4 @@
-"""test_jsonl_query.py — Unit tests for JSONL aggregation & query layer.
+r"""test_jsonl_query.py — Unit tests for JSONL aggregation & query layer.
 
 Covers the main behaviors of scripts/bootstrap/jsonl_query.py:
 
@@ -9,7 +9,7 @@ Covers the main behaviors of scripts/bootstrap/jsonl_query.py:
 5. test_stats_groups_by_error_code — 按 error_code 聚合统计 (总数/失败率/avg ms)
 6. test_pipeline_name_extracted_from_dir — 从父目录名解析 pipeline_name
 
-Run with: `conda run -n gaf python -m pytest scripts/tests/test_jsonl_query.py -q`
+Run with: `.venv\Scripts\python.exe -m pytest scripts/tests/test_jsonl_query.py -q`
 """
 from __future__ import annotations
 

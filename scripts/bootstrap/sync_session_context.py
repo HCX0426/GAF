@@ -5,14 +5,14 @@ state that AI loads at the start of each session (L2 hard-load). Called from
 `scripts/gaf_init.sh --full` and safe to run standalone.
 
 Sections produced:
-  - Environment   : conda env, backend/frontend ports, current git branch
+  - Environment   : repo .venv, backend/frontend ports, current git branch
   - Backend Apps  : all Django apps discovered under `backend/`
   - Recent Commits: `git log --oneline -5`
   - Active Tech Debt   : rows from docs/archive/active-tech-debt.md with 🔧/🚧 status
   - Active Roadmap     : rows from pending-roadmap.md that are not ✅/❌
 
 Design notes:
-  - Stdlib only (no external deps) so it runs in the bare conda env.
+  - Stdlib only (no external deps) so it runs on any interpreter.
   - Uses `subprocess.run(["git", ...])` (no shell=True) for Windows safety.
   - Imports `_encoding_safe` first to fix CJK mojibake on Windows PowerShell
     (N92 project convention for all scripts/*.py).
@@ -54,7 +54,7 @@ TECH_DEBT_FILE = REPO_ROOT / "docs" / "archive" / "active-tech-debt.md"
 # Roadmap was merged into project-status.md on 2026-08-09.
 ROADMAP_FILE = REPO_ROOT / "docs" / "project-status.md"
 
-CONDA_ENV = "gaf"
+VENV_PYTHON = REPO_ROOT / ".venv" / "Scripts" / "python.exe"
 BACKEND_PORT = int(os.environ.get("BACKEND_PORT", "8000"))
 FRONTEND_PORT = int(os.environ.get("FRONTEND_PORT", "5173"))
 
@@ -258,7 +258,8 @@ def _render() -> str:
     # Environment
     lines.append("## Environment")
     lines.append("")
-    lines.append(f"- **Conda env**: `{CONDA_ENV}`")
+    venv_state = "ready" if VENV_PYTHON.exists() else "missing (run `uv sync --locked`)"
+    lines.append(f"- **Python**: `.venv\\Scripts\\python.exe` ({venv_state})")
     lines.append(f"- **Backend**: http://localhost:{BACKEND_PORT}")
     lines.append(f"- **Frontend**: http://localhost:{FRONTEND_PORT}")
     lines.append(f"- **Git branch**: `{branch}`")

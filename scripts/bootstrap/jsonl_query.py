@@ -1,4 +1,4 @@
-"""jsonl_query.py — JSONL structured log aggregation & query layer (SQLite-backed).
+r"""jsonl_query.py — JSONL structured log aggregation & query layer (SQLite-backed).
 
 Task 5.3 (P4, 2026-07-29, N193 已知限制解决): 当前 JSONL 是单次执行的扁平日志,
 跨执行诊断需手动 grep. 本工具把 ``debug/**/structured.jsonl`` 全部事件导入
@@ -7,22 +7,22 @@ success/failure 跨执行聚合查询, 让 AI 诊断时能用 SQL 而非 grep.
 
 使用方式:
     # 1. 导入所有 JSONL 到 SQLite 索引 (增量: 只重新导入 mtime 变化的文件)
-    conda run -n gaf python scripts/bootstrap/jsonl_query.py ingest
+    .venv\Scripts\python.exe scripts/bootstrap/jsonl_query.py ingest
 
     # 2. 按条件查询事件
-    conda run -n gaf python scripts/bootstrap/jsonl_query.py query \\
+    .venv\Scripts\python.exe scripts/bootstrap/jsonl_query.py query \\
         --error-code TIMEOUT \\
         --since 2026-07-28
 
     # 3. 聚合统计 (按 error_code / node_type 分组的失败率 + 平均耗时)
-    conda run -n gaf python scripts/bootstrap/jsonl_query.py stats \\
+    .venv\Scripts\python.exe scripts/bootstrap/jsonl_query.py stats \\
         --group-by error_code
 
     # 4. 完全重建索引 (清空 + 重新导入)
-    conda run -n gaf python scripts/bootstrap/jsonl_query.py rebuild
+    .venv\Scripts\python.exe scripts/bootstrap/jsonl_query.py rebuild
 
     # 5. 查看索引状态 (文件数 / 事件数 / 最后导入时间)
-    conda run -n gaf python scripts/bootstrap/jsonl_query.py status
+    .venv\Scripts\python.exe scripts/bootstrap/jsonl_query.py status
 
 设计原则:
 - 无新依赖: sqlite3 + json + pathlib 标准库

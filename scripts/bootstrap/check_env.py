@@ -41,20 +41,22 @@ def check_command(name: str, cmd: str, min_version: str = None, version_flag: st
     return result
 
 
-def check_conda_env(env_name: str) -> dict:
-    """检查 conda 环境是否存在"""
-    result = {"name": f"conda env '{env_name}'", "available": False, "status": f"{FAIL} 未创建"}
-    try:
-        output = subprocess.run(
-            ["conda", "env", "list"], capture_output=True, text=True, encoding="utf-8", timeout=30
+REPO_ROOT = _Path(__file__).resolve().parents[2]
+
+
+def check_venv() -> dict:
+    """检查仓库内 .venv 是否已建好 (N188 唯一解释器口径; 工具链是 uv, 不是 conda)"""
+    result = {"name": "repo .venv", "available": False, "status": f"{FAIL} 未创建"}
+    venv_python = REPO_ROOT / ".venv" / "Scripts" / "python.exe"
+    if not venv_python.exists():
+        venv_python = REPO_ROOT / ".venv" / "bin" / "python"
+    if venv_python.exists():
+        result["available"] = True
+        result["status"] = f"{PASS} {venv_python}"
+    else:
+        result["status"] = (
+            f"{FAIL} {venv_python} not found, run: uv sync --locked --extra dev --extra worker"
         )
-        if env_name in output.stdout:
-            result["available"] = True
-            result["status"] = f"{PASS} env '{env_name}' exists"
-        else:
-            result["status"] = f"{FAIL} env '{env_name}' not found, run: conda create -n {env_name} python=3.12.4"
-    except Exception as e:
-        result["status"] = f"{WARN} cannot check: {e}"
     return result
 
 
@@ -82,7 +84,7 @@ def main():
     print()
 
     checks = [
-        check_conda_env("gaf"),
+        check_venv(),
         check_command("Python", sys.executable, version_flag="--version"),
         check_command("Node.js", "node"),
         check_command("npm", "npm"),

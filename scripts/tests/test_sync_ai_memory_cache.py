@@ -1,4 +1,4 @@
-"""test_sync_ai_memory_cache.py — Unit tests for sync_ai_memory mtime cache (TD-332/TD-344).
+r"""test_sync_ai_memory_cache.py — Unit tests for sync_ai_memory mtime cache (TD-332/TD-344).
 
 spec-2026-07-26-governance-batch-perf-cache §3 Wave 3: 7 test cases.
 
@@ -10,7 +10,7 @@ spec-2026-07-26-governance-batch-perf-cache §3 Wave 3: 7 test cases.
 6. test_dry_run_no_cache_write        — --dry-run 不写 cache
 7. test_no_counters_sync_skip_cache   — --no-counters-sync 跳过缓存检查
 
-Run with: `conda run -n gaf python -m pytest scripts/tests/test_sync_ai_memory_cache.py -v`
+Run with: `.venv\Scripts\python.exe -m pytest scripts/tests/test_sync_ai_memory_cache.py -v`
 """
 from __future__ import annotations
 

@@ -178,7 +178,7 @@ last_manual_edit: 2026-07-19
 | # | 错误模式 | 触发 | 修复 |
 |---|----------|------|------|
 | 1 | `python -c "..."` 多行 (PowerShell 5) | `NotImplementedError` | 用临时 .py 文件 |
-| 2 | `conda run -n gaf python -c "..."` 多行 | 同上 | 用临时 .py 文件 |
+| 2 | `.venv\Scripts\python.exe -c "..."` 多行 | 同上 | 用临时 .py 文件 |
 | 3 | PowerShell `cmd1 && cmd2` | 语法错 | 用 `cmd1; cmd2` |
 | 4 | `frontend` HMR 不刷新 `.env` | API URL 不变 | `npm run dev` 重启 |
 | 5 | `agent` 与 `backend` 同端口 (8000) | 启动冲突 | Agent 用随机端口 |

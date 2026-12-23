@@ -1,4 +1,4 @@
-"""test_sync_error_codes_i18n.py — Unit tests for ErrorCode ↔ frontend i18n sync.
+r"""test_sync_error_codes_i18n.py — Unit tests for ErrorCode ↔ frontend i18n sync.
 
 Covers the main behaviors of scripts/bootstrap/sync_error_codes_i18n.py:
 
@@ -8,7 +8,7 @@ Covers the main behaviors of scripts/bootstrap/sync_error_codes_i18n.py:
 4. test_build_report_detects_missing_and_extra_keys — 缺失 / 多余 key 分类正确
 5. test_update_appends_missing_keys_preserves_existing — --update 自动补全不破坏人工翻译
 
-Run with: `conda run -n gaf python -m pytest scripts/tests/test_sync_error_codes_i18n.py -q`
+Run with: `.venv\Scripts\python.exe -m pytest scripts/tests/test_sync_error_codes_i18n.py -q`
 """
 from __future__ import annotations
 

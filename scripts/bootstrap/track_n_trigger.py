@@ -1,4 +1,4 @@
-"""track_n_trigger.py — count real N## trigger counts from git log / spec / lesson cross_refs.
+r"""track_n_trigger.py — count real N## trigger counts from git log / spec / lesson cross_refs.
 
 Background
 ----------
@@ -17,10 +17,10 @@ last_triggered is derived from the latest git commit date referencing that N##.
 
 Usage
 -----
-    conda run -n gaf python scripts/bootstrap/track_n_trigger.py
-    conda run -n gaf python scripts/bootstrap/track_n_trigger.py --dry-run
-    conda run -n gaf python scripts/bootstrap/track_n_trigger.py --verbose
-    conda run -n gaf python scripts/bootstrap/track_n_trigger.py --failure-modes <path>
+    .venv\Scripts\python.exe scripts/bootstrap/track_n_trigger.py
+    .venv\Scripts\python.exe scripts/bootstrap/track_n_trigger.py --dry-run
+    .venv\Scripts\python.exe scripts/bootstrap/track_n_trigger.py --verbose
+    .venv\Scripts\python.exe scripts/bootstrap/track_n_trigger.py --failure-modes <path>
 
 Exit codes: 0 on success, 1 on error.
 """

@@ -1,4 +1,4 @@
-"""test_sync_ai_memory.py — Unit tests for sync_ai_memory.py and symptom_synonyms.py.
+r"""test_sync_ai_memory.py — Unit tests for sync_ai_memory.py and symptom_synonyms.py.
 
 Covers the 8 cases listed in spec.md Appendix G §G.1:
 
@@ -11,7 +11,7 @@ Covers the 8 cases listed in spec.md Appendix G §G.1:
 7. test_no_yaml_dependency              — friendly error when PyYAML missing
 8. test_no_front_matter                 — warning when front matter absent
 
-Run with: `conda run -n gaf python -m pytest GAF/scripts/tests/test_sync_ai_memory.py -v`
+Run with: `.venv\Scripts\python.exe -m pytest GAF/scripts/tests/test_sync_ai_memory.py -v`
 or simply: `python GAF/scripts/tests/test_sync_ai_memory.py` (uses embedded
 test runner that invokes unittest).
 """

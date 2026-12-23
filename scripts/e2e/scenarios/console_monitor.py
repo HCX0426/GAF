@@ -1,11 +1,11 @@
-"""Background console monitor: keep Chrome open, log all console events.
+r"""Background console monitor: keep Chrome open, log all console events.
 
 Reusable interactive debugging tool. Launches a headed Chrome window, logs in,
 then records all console messages (error/warning/info), page navigations,
 failed network requests, page errors, and click targets to a log file.
 
 Usage:
-    conda run -n gaf python scripts/e2e/scenarios/console_monitor.py
+    .venv\Scripts\python.exe scripts/e2e/scenarios/console_monitor.py
 
 User closes the Chrome window to stop monitoring. Then read the log file for
 a summary.

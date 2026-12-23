@@ -1,4 +1,4 @@
-"""sync_ai_memory.py — GAF .ai-memory knowledge base synchronizer (v8.3.1).
+r"""sync_ai_memory.py — GAF .ai-memory knowledge base synchronizer (v8.3.1).
 
 This is the core tool for keeping `GAF/.ai-memory/` in sync with the
 source code it documents. It supports three maintainer modes declared
@@ -165,7 +165,9 @@ def parse_front_matter(text: str) -> Tuple[Dict[str, object], str, bool]:
     with a clear remediation hint.
     """
     if yaml is None:
-        raise FrontMatterError("PyYAML is not installed. Run: " "conda run -n gaf pip install pyyaml")
+        raise FrontMatterError(
+            r"PyYAML is not installed. Run: .venv\Scripts\python.exe -m pip install pyyaml"
+        )
     match = _FRONTMATTER_RE.match(text)
     if not match:
         return {}, text, False
