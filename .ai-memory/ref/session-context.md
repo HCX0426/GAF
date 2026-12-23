@@ -1,7 +1,7 @@
 ---
 summary: Auto-generated session context for AI L2 loading
 applies_to: [project]
-last_updated: 2026-08-09
+last_updated: 2026-12-24
 auto_updated: true
 ---
 
@@ -12,7 +12,7 @@ auto_updated: true
 
 ## Environment
 
-- **Conda env**: `gaf`
+- **Python**: `.venv\Scripts\python.exe` (ready)
 - **Backend**: http://localhost:8000
 - **Frontend**: http://localhost:5173
 - **Git branch**: `main`
@@ -21,21 +21,25 @@ auto_updated: true
 
 (17 apps)
 
-`accounts`, `agents`, `debug`, `executions`, `gaf_ai`, `gaf_core`, `gamestate`, `monitors`, `notifications`, `pipeline`, `plugins`, `protocol`, `resources`, `scheduler`, `settings`, `skills`, `tasks`
+`accounts`, `debug`, `executions`, `gaf_ai`, `gaf_core`, `gamestate`, `monitors`, `notifications`, `pipeline`, `plugins`, `protocol`, `resources`, `scheduler`, `settings`, `skills`, `tasks`, `workers`
 
 ## Recent Commits (5)
 
-- - docs(tech-debt): simplify README.md — replace long history table with statistics summary
-- - docs(tech-debt): sync README.md status — update 15 TDs from 🔧 to ✅ FIXED/❌ WONTFIX
-- - docs(tech-debt): clean up active.md — remove all closed TD history, keep only rules and template
-- - fix: complete and archive TD-330/335/336, fix coord/wgc bugs [skip-doc-sync]
-- - docs(tech-debt): TD-355 ✅ FIXED — 已由 TD-074 (-) 修复，测试确认通过
+- c8414d2 docs(troubleshooting): replace conda python path with repo .venv interpreter
+- 9fbbec1 fix(tests): stop leaking gaf_test_mm_/gaf_media_test_/gaf_test_pack_ dirs into TEMP
+- 0cfd3ad chore(submodule): dev-skills 跟到 909922f
+- 5207c40 fix(services): redis/npm 可执行文件改成 PATH 优先 + 仓库兜底，删死路径
+- 0d73f7d fix(rules,hooks): 计划制定/并行分发指针指向 AGENTS.md §1 第 5 条，hook 补扫章节名指针
 
 ## Active Tech Debt
 
-(0 active — status 🔧/🚧)
+(3 active — status 🔧/🚧)
 
-_No active tech debt._
+| ID | Severity | Status | Title |
+|:---|:---:|:---:|:---|
+| TD-424 | P2 | 🔧 待修 | 对外 API Key 管理无鉴权消费点（僵尸 CRUD） (🔧 待修) |
+| TD-426 | P3（不影响功能，纯一致性） | 🔧 待修 | Agent/worker 命名不统一 — 协议层与 worker 进程内部仍叫 Agent (🔧 待修) |
+| TD-427 | P3 | 🔧 待修 | task 21/22/23 同名 "D" 空定义占位任务（数据卫生） (🔧 待修) |
 
 ## Active Roadmap
 
