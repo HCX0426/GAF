@@ -1,5 +1,5 @@
-"""TD-389: 恢复(recovery)指标聚合后端测试�?
-验证真实前端消费�?analytics 端点(executions/views.py)已返回恢复指标：
+"""TD-389: 恢复(recovery)指标聚合后端测试。
+验证真实前端消费的 analytics 端点(executions/views.py)已返回恢复指标：
 - /api/v2/analytics/weekly-report/  (weekly_report_view)
 - /api/v2/analytics/task-stats/     (task_stats_view)
 """
@@ -41,7 +41,7 @@ def _auth_client(user):
 
 
 def test_weekly_report_includes_recovery_metrics(user, task):
-    # 本周�? 2 次触发恢�?均成�?, 1 次未触发恢复(成功)
+    # 本周: 2 次触发恢复均成功, 1 次未触发恢复(成功)
     _make_execution(task, user, 2, 'success')
     _make_execution(task, user, 1, 'success')
     _make_execution(task, user, 0, 'success')

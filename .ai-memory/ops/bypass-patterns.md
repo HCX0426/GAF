@@ -153,9 +153,9 @@ SYNC_STATE = AI_MEMORY / "sync-state.json"  # 不再 inline
 - **总 bypass 数**: 2
 - **高频原因 Top 2**:
   1. `gaf-sync hook 把 96 行新版 docs-index.md 误回滚为 39 行旧版 (M0.L/N 闭环 bug),手动 add 96 行并 --no-verify 绕过 (N82 audit log 透明化)` — 1 次
-  2. `AI ���� --no-verify ���� hook: ���� sync_skills.py --check ��ʱ hash ��һ�� (GAF �ֿ��� �� ������ vs workspace ��δͬ��), pre-commit hook ����ʱ workspace �� .trae/skills/gaf-dev-workflow/SKILL.md ȱ # gaf-dev-workflow marker (�û�ԭ�������� # GAF ����������). �޸�: �����ֶ� sync_skills.py + �� GAF/.trae/skills/gaf-dev-workflow/SKILL.md �� �� ��� hash һ��, - ���� 6 hooks Passed. ��֤: check_lessons_updated.py 7 lessons OK. ͸����: �� entry ���� audit log, commit - ������ȷ�� bypassed pre-commit.` — 1 次
+  2. `AI 用 --no-verify 绕过 hook: 当时 sync_skills.py --check 报 hash 不一致 (GAF 仓库侧 vs workspace 侧未同步), pre-commit hook 触发时 workspace 的 .trae/skills/gaf-dev-workflow/SKILL.md 缺 `# gaf-dev-workflow` marker. 修复: 手工改 sync_skills.py + 把 GAF/.trae/skills/gaf-dev-workflow/SKILL.md 改成与期望 hash 一致, 6 hooks Passed. 验证: check_lessons_updated.py 7 lessons OK. 透明化: 该 entry 进了 audit log.`（原文此处因历史编码损坏已不可逐字还原，语义据上下文重建） — 1 次 — 1 次
 
 ### 转化决策
 - `gaf-sync hook 把 96 行新版 docs-index.md 误回滚为 39 行旧版 (M0.L/N 闭环 bug),手动 add 96 行并 --no-verify 绕过 (N82 audit log 透明化)` (1 次) → **继续观察** (见 §2 已记录绕过清单跟踪)
-- `AI ���� --no-verify ���� hook: ���� sync_skills.py --check ��ʱ hash ��һ�� (GAF �ֿ��� �� ������ vs workspace ��δͬ��), pre-commit hook ����ʱ workspace �� .trae/skills/gaf-dev-workflow/SKILL.md ȱ # gaf-dev-workflow marker (�û�ԭ�������� # GAF ����������). �޸�: �����ֶ� sync_skills.py + �� GAF/.trae/skills/gaf-dev-workflow/SKILL.md �� �� ��� hash һ��, - ���� 6 hooks Passed. ��֤: check_lessons_updated.py 7 lessons OK. ͸����: �� entry ���� audit log, commit - ������ȷ�� bypassed pre-commit.` (1 次) → **继续观察** (见 §2 已记录绕过清单跟踪)
+- `AI 用 --no-verify 绕过 hook: 当时 sync_skills.py --check 报 hash 不一致 (GAF 仓库侧 vs workspace 侧未同步), pre-commit hook 触发时 workspace 的 .trae/skills/gaf-dev-workflow/SKILL.md 缺 `# gaf-dev-workflow` marker. 修复: 手工改 sync_skills.py + 把 GAF/.trae/skills/gaf-dev-workflow/SKILL.md 改成与期望 hash 一致, 6 hooks Passed. 验证: check_lessons_updated.py 7 lessons OK. 透明化: 该 entry 进了 audit log.`（原文此处因历史编码损坏已不可逐字还原，语义据上下文重建） (1 次) → **继续观察** (见 §2 已记录绕过清单跟踪) (见 §2 已记录绕过清单跟踪)
 ---

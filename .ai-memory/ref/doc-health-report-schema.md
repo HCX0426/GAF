@@ -1,6 +1,6 @@
 ---
 maintainer: manual
-source: .trae/specs/2026-07-19-spec41-doc-health-checker-design.md
+source: docs/specs/legacy-trae/2026-07-19-spec41-doc-health-checker-design.md
 load_when: [doc-health, spec-42, L3-1 扫描]
 priority: high
 symptom:
@@ -18,7 +18,7 @@ last_manual_edit: 2026-07-19
 # Doc Health Report Schema (spec-41)
 
 > AI 会话启动时 Read `.cache/doc_health_report.json` 消费本报告。
-> 详细设计见 `.trae/specs/2026-07-19-spec41-doc-health-checker-design.md` §4。
+> 详细设计见 `docs/specs/legacy-trae/2026-07-19-spec41-doc-health-checker-design.md` §4（原 `.trae/specs/` 已迁移，路径以现值为准）。
 
 ## JSON Schema 概要
 

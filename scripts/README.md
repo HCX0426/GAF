@@ -10,10 +10,10 @@ scenario runners, and shell entry points. All Python scripts target the
 
 ```
 scripts/
-├── gaf_init.sh            # Entry point (bash) �?L1 hard-load + session
-├── gaf-commit.sh          # git commit wrapper (bash) �?session/audit
+├── gaf_init.sh            # Entry point (bash) →L1 hard-load + session
+├── gaf-commit.sh          # git commit wrapper (bash) →session/audit
 ├── gaf_capture.ps1        # PS5 UTF-8 command-capture helper
-├── conftest.py            # pytest config �?adds subdirs to sys.path
+├── conftest.py            # pytest config →adds subdirs to sys.path
 ├── _encoding_safe.py      # Library: UTF-8 stdout fix (imported by all CLI scripts)
 ├── frontmatter.py         # Library: YAML-less frontmatter parser
 ├── source_parser.py       # Library: cross-language source parser

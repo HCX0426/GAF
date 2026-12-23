@@ -14,13 +14,13 @@ symptom:
 - spec-drift
 - spec-deprecation
 - quarterly-review
-solution: v8.x 历史摘要 + v9.x 指针 + §6 季度 review 模板 (M1.H 闭环, N117); v9.x 详细变更见 failure-modes.md / archived-lessons.md / decision-tree-changelog.md
+solution: v8.x 历史摘要 + v9.x 指针 (季度 review / 决策树 changelog 已于 2026-12-22 退役, 仅留历史说明); v9.x 详细变更见 failure-modes.md / archived-lessons.md
 related_files:
 - .ai-memory/meta/docs-index.md
 - .ai-memory/summaries/architecture-mistakes.md
 - .ai-memory/meta/failure-modes.md
 - .ai-memory/meta/archived-lessons.md
-- .trae/skills/gaf-orchestrator/_shared/decision-tree-changelog.md
+- .ai-memory/lessons/N117-m1h-decision-tree-changelog.md
 created_by: AI
 last_updated: 2026-07-18
 ---
@@ -29,7 +29,7 @@ last_updated: 2026-07-18
 
 > **用途**: (1) 旧 v8.x spec 引用映射; (2) 季度决策树 review 模板 (§6, M1.H 闭环 N117)
 > **覆盖**: v8.0 → v8.4 (2026-05-30 → 2026-06-16) 历史摘要 + v9.x 指针
-> **原则**: spec 改动必须留痕, 旧 spec 引用要可映射; v9.x 详细变更由 decision-tree-changelog.md 自动记录
+> **原则**: spec 改动必须留痕, 旧 spec 引用要可映射; v9.x 详细变更见 `failure-modes.md` + `archived-lessons.md` (原决策树 changelog 已于 2026-12-22 退役)
 
 ---
 
@@ -53,9 +53,9 @@ last_updated: 2026-07-18
 |:----:|:----:|---------|--------|
 | **v9.0** | 2026-07-07 | gaf-workflow-v9-slim 闭环: 决策树单一权威源 + L0/L1 真二分制 + lessons topic 分类 + archived-early/ 子目录 | `failure-modes.md` + `archived-lessons.md` |
 | **v9.1** | 2026-07-14 | project_rules.md 瘦身 (N## 索引迁到 failure-modes.md) + 5 组家族合并 + N140 文件命名规则 | `failure-modes.md` §归档流程 |
-| **v9.1+** | 2026-07-16~18 | N165-N171 新教训 + Y/N 矩阵 sub-file 分片 (8 个) + spec 粒度提交 + L3 循环 + 七维度评估 | `decision-tree-changelog.md` (自动) |
+| **v9.1+** | 2026-07-16~18 | N165-N171 新教训 + Y/N 矩阵 sub-file 分片 (8 个) + spec 粒度提交 + L3 循环 + 七维度评估 | `failure-modes.md` + `archived-lessons.md` |
 
-> v9.x 决策树变更原由 `sync_skills.py --changelog` 自动记录 (该机制已于 2026-12-22 随 .skills/ 迁移删除, 决策树与 changelog 不复存在)
+> v9.x 决策树变更原由 `sync_skills.py --changelog` 自动记录。**该机制已于 2026-12-22 随 `.skills/` 迁移删除**, 决策树与 changelog 不复存在, 上表「权威源」列已改指现存文件。
 
 ---
 
