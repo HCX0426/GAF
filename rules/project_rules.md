@@ -16,7 +16,7 @@
 - 计划制定 → `dev-skills/docs/code-standards.md`「方案自决」
 - 验证分层（含超时、空转检测）→ `dev-skills/skills/quality-gates`
 - Git 提交纪律 → `dev-skills/AGENTS.md` §4
-- 教训沉淀与夜间 review → `dev-skills/AGENTS.md` §5
+- 教训沉淀与夜间 review → `dev-skills/docs/lessons-rules.md`、`dev-skills/docs/nightly-review.md`
 
 **三份核心文档**: docs/architecture/ 下 optimal-solution（为什么）/ features-overview（做什么）/ overview（怎么做）。
 
@@ -107,7 +107,7 @@
 - 涉及 UI/WS/Agent 修改才启动浏览器实测；纯逻辑跑 pytest 即可
 
 ### 3.8 沉淀纪律（指针）
-沉淀判定/查重/升级/上限/`reviewed-through` 正文见 `dev-skills/AGENTS.md` §5.2。
+沉淀判定/查重/升级/上限/`reviewed-through` 正文见 `dev-skills/docs/lessons-rules.md`。
 GAF 落点: 流程 → `rules/` + handbook；反模式 → failure-modes + lessons + yn-matrices（仅 L1-大）；
 架构原则 → §2.0.x；命令用法 → handbook Part 2。
 
@@ -155,9 +155,9 @@ GAF 增量: 报告写进对应 spec 的 `docs/specs/active/`。
 
 ## 5. 工具使用规范
 - HTTP 用 `Invoke-WebRequest`；单行命令用 `;` 连接；多行 Python 写临时 .py 执行
-- 教训加载/收集: 由 `dev-skills/AGENTS.md` §5 教训沉淀规则接管（magpie 范式，2026-12-22 迁移；旧 `gaf-lesson-router` 已并入）
+- 教训加载/收集: 由 `dev-skills/docs/lessons-rules.md` 接管（magpie 范式，2026-12-22 迁移；旧 `gaf-lesson-router` 已并入）
 - 命令/脚本/性能测量完整细节见 handbook Part 2（命令使用 N111/N153/N160 + 脚本性能测量 N171 段）
 
 ## 6. 教训分发（指针）
-> 加载/分级分发/promote 闭环/N## 归档正文在 `dev-skills/AGENTS.md` §5；查 N## → `.ai-memory/meta/failure-modes.md`；查 Y/N → `yn-matrices`。
+> 加载/分级分发/promote 闭环/N## 归档正文在 `dev-skills/docs/lessons-rules.md`；查 N## → `.ai-memory/meta/failure-modes.md`；查 Y/N → `yn-matrices`。
 - **spec-context 承载体（B2 大修改）**: 必写 `docs/archive/spec-context/<spec-name>-context.md`（用户决策/N151 评估/N167 评分/关键决策/用时），pre-commit 强制；豁免小修改/纯文档/hotfix
