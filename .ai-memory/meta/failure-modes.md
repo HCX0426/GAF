@@ -49,7 +49,7 @@ last_manual_edit: 2026-07-23
 
 ### N## 出清与退役双机制（v9.2 Spec A cap + n181 月度评估）
 
-- **cap 机械出清（`promote_lessons.py --enforce-cap`）**：硬上限 `ACTIVE_N_CAP=35`；判据 `last_triggered>30d && trigger_count≤5 && 未被 rules 层引用`；棘轮语义——有候选未清则 `--check-cap` 阻塞 commit，无可候选放行。维度=时效性+硬预算守门。
+- **cap 机械出清（`promote_lessons.py --enforce-cap`）**：通用口径（活跃条目上限、合并/归档不删）见 `dev-skills/docs/lessons-rules.md` §6，GAF 收紧为硬上限 `ACTIVE_N_CAP=35`（本处是本地收紧值，不是通用口径）；判据 `last_triggered>30d && trigger_count≤5 && 未被 rules 层引用`；棘轮语义——有候选未清则 `--check-cap` 阻塞 commit，无可候选放行。维度=时效性+硬预算守门。
 - **n181 月度退役评估（`n181_retirement_eval.py`）**：按"最近 N 个 spec 提及率=0"输出退役候选供人工决策。维度=活跃度（是否被引用）。
 - **关系（互补非冲突）**：cap 守硬上限防膨胀，n181 做软活跃度体检；cap 已清条目自然退出 n181 候选集（已迁出 Active），两机制输出不冲突毋需去重。调参：想更快收敛到 35，优先削减 rules 层对陈旧 N## 的引用（被引用者永不出清是主要滞留原因）。
 

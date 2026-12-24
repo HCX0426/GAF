@@ -152,7 +152,7 @@ M2 复盘按 Q1-Q4 模板写回 claimed-activation.md，否则 pre-commit 阻塞
 GAF 增量: 报告写进对应 spec 的 `docs/specs/active/`。
 
 ### 4.12 N## 出清机制（强制 — v9.2 Spec A）
-- 防膨胀的通用口径（合并同主题 / 归档不删）见 `dev-skills/docs/lessons-rules.md` §6；GAF 收紧为下面的硬上限：
+- 防膨胀的通用口径（活跃条目 15 条上限 / 合并同主题 / 归档不删）见 `dev-skills/docs/lessons-rules.md` §6；GAF 收紧为下面的硬上限：
 - **Active 硬上限 35 条**（`promote_lessons.py` `ACTIVE_N_CAP`）：超限时机械出清最陈旧条目到 archived-lessons.md
 - 出清判据（全满足）: last_triggered >30 天 && trigger_count ≤5 && 未被 rules 层引用（阈值单一权威源在 `.ai-memory/meta/failure-modes.md` N## 出清节）；棘轮语义——有候选未清则 check-cap 阻塞 commit，无可候选放行；编号永不复用
 - **新增门槛（强制 — 治理瘦身 gate-1）**: 新 N## 入库前必问"未来 30 天会触发 ≥3 次吗?"；不会 → 只进 lessons/，不进 rules + Active 索引；防"一次性事故 → 永久规则"膨胀
