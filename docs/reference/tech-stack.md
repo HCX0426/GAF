@@ -320,7 +320,8 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 **触发**: AI 任务开工前 (硬约束入口)
 **两种模式**:
 - `pwsh scripts/gaf_init.ps1` (默认 --fast): L1 硬加载 + L2 文件清单校验 + session active, < 1s
-- `pwsh scripts/gaf_init.ps1 --full`: 先跑 full-only 块再跑 fast 块, ~10s
+- `pwsh scripts/gaf_init.ps1 --full`: 先跑 full-only 块再跑 fast 块, ~5s
+- `--sync-context` / `--fast --sync-context`: 额外刷新 `.ai-memory/ref/session-context.md`。该文件是 tracked 的，默认 `--full` 不写它，否则跑一次启动就多一份脏工作树
 
 步骤序列与实现细节**以脚本头部 docstring 为准**（本节不抄步骤表，避免两处漂移）。
 
