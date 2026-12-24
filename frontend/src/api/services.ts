@@ -17,6 +17,11 @@ export interface ServiceInfo {
   error_count: number | null;
   latest_error: string | null;
   log_files: string[];
+  /** LLM 降级行: 已降到后备层且需要人工处置 (额度/鉴权), 页面标黄而非红 */
+  degraded?: boolean;
+  degraded_from?: string | null;
+  degraded_to?: string | null;
+  degraded_reason?: string | null;
 }
 
 /** GET /monitors/services/ 响应 */

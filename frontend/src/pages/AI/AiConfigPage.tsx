@@ -39,6 +39,7 @@ import {
   createLlmProviderConfig,
   updateLlmProviderConfig,
   deleteLlmProviderConfig,
+  fetchMagpieModels,
   setActiveLlmProvider,
   testLlmConnection,
   testLlmProvider,
@@ -82,8 +83,19 @@ const PROVIDER_PRESETS: Record<
     color: '#00a67e',
     icon: '🟢',
   },
+  // 本机 magpie 网关: 与其它供应商并列, 网关没起时照常走用户自己的供应商
+  magpie: {
+    labelKey: 'ailab.provider_magpie',
+    apiBase: 'http://127.0.0.1:3425/v1',
+    defaultModel: '',
+    color: '#c2410c',
+    icon: '🧭',
+  },
   custom: { labelKey: 'ailab.provider_custom', apiBase: '', defaultModel: '', color: '#8c8c8c', icon: '⚙️' },
 };
+
+/** Default API key for the local magpie gateway — only used to tag Usage rows. */
+const MAGPIE_API_KEY = 'magpie-gaf';
 
 /** Connection test result interface */
 interface TestResult {
@@ -107,6 +119,8 @@ export function AiConfigPage() {
   // testingProviderId: which provider card's test button is loading
   const [testingProviderId, setTestingProviderId] = useState<number | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  // Models pulled live from the magpie gateway (empty = fall back to the tags input)
+  const [magpieModels, setMagpieModels] = useState<string[]>([]);
   // editing === undefined -> closed; null -> new; object -> edit existing
   const [editing, setEditing] = useState<LlmProviderConfig | null | undefined>(undefined);
 
@@ -176,6 +190,22 @@ export function AiConfigPage() {
       form.setFieldValue('api_base', preset.apiBase);
       form.setFieldValue('default_model', preset.defaultModel);
       form.setFieldValue('available_models', [preset.defaultModel]);
+    }
+    if (providerKey === 'magpie') {
+      form.setFieldValue('api_key', MAGPIE_API_KEY);
+      // Live model list; if the gateway is down we keep the tags input as-is.
+      fetchMagpieModels()
+        .then((res) => {
+          const models = res.available ? res.models : [];
+          setMagpieModels(models);
+          if (models.length > 0) {
+            form.setFieldValue('available_models', models);
+            form.setFieldValue('default_model', models[0]);
+          }
+        })
+        .catch(() => setMagpieModels([]));
+    } else {
+      setMagpieModels([]);
     }
   };
 
@@ -545,7 +575,7 @@ export function AiConfigPage() {
             <Select
               showSearch
               placeholder={t('ailab.placeholder_select_default_model')}
-              options={(modelOptions || []).map((m: unknown) => ({
+              options={(magpieModels.length > 0 ? magpieModels : modelOptions || []).map((m: unknown) => ({
                 value: String(m),
                 label: String(m),
               }))}
@@ -554,13 +584,13 @@ export function AiConfigPage() {
           <Form.Item
             name="available_models"
             label={t('ailab.label_models_list')}
-            extra={t('ailab.msg_models_placeholder')}
+            extra={magpieModels.length > 0 ? t('ailab.msg_magpie_models_loaded') : t('ailab.msg_models_placeholder')}
           >
             <Select
               mode="tags"
               placeholder={t('ailab.placeholder_models_tags')}
-              open={false}
-              suffixIcon={null}
+              open={magpieModels.length > 0 ? undefined : false}
+              suffixIcon={magpieModels.length > 0 ? undefined : null}
               tokenSeparators={[',', '，', '\n']}
             />
           </Form.Item>

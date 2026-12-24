@@ -127,6 +127,20 @@ export async function testLlmProvider(id: number): Promise<LlmTestResult> {
   return res.data;
 }
 
+/** 本机 magpie 网关的模型目录（GET /settings/llm/magpie-models/）。
+ * 网关没起时后端返回 available=false 而不是报错 —— 调用方据此退回手动输入。 */
+export interface MagpieModelsResponse {
+  available: boolean;
+  base_url: string;
+  models: string[];
+  reason?: 'unreachable' | 'not_magpie' | null;
+}
+
+export async function fetchMagpieModels(): Promise<MagpieModelsResponse> {
+  const res = await client.get<MagpieModelsResponse>('/settings/llm/magpie-models/');
+  return res.data;
+}
+
 // ===== LLM Connection Test (chat endpoint) =====
 
 /** Chat completion response shape (OpenAI-compatible or simple {content} form). */

@@ -39,6 +39,7 @@ const mockAiApi = vi.hoisted(() => ({
   setActiveLlmProvider: vi.fn().mockResolvedValue(mockProviders[1]),
   testLlmConnection: vi.fn().mockResolvedValue({ content: 'OK' }),
   testLlmProvider: vi.fn().mockResolvedValue({ success: true, latency_ms: 120 }),
+  fetchMagpieModels: vi.fn().mockResolvedValue({ available: false, base_url: '', models: [], reason: 'unreachable' }),
 }));
 
 vi.mock('@/api/ai', () => mockAiApi);

@@ -27,6 +27,7 @@ import {
   CheckCircleFilled,
   CloseCircleFilled,
   EyeOutlined,
+  ExclamationCircleFilled,
   RedoOutlined,
   ReloadOutlined,
   MinusCircleFilled,
@@ -51,9 +52,12 @@ function isErrorLine(line: string): boolean {
   return ERROR_RE.test(line);
 }
 
-/** 服务健康灯颜色: null=未知(灰), true=绿, false=红. */
-function HealthDot({ healthy }: { healthy: boolean | null }) {
+/** 服务健康灯颜色: null=未知(灰), true=绿, false=红, degraded=黄(能跑但要人工处置). */
+function HealthDot({ healthy, degraded = false }: { healthy: boolean | null; degraded?: boolean }) {
   const { token } = theme.useToken();
+  if (degraded) {
+    return <ExclamationCircleFilled style={{ color: '#faad14', fontSize: 16 }} />;
+  }
   if (healthy === null) {
     return <MinusCircleFilled style={{ color: token.colorTextTertiary, fontSize: 16 }} />;
   }
@@ -315,8 +319,16 @@ function ServiceCard({ svc, onViewLog, onRestart, restarting = false }: ServiceC
       styles={{ body: { padding: 14 } }}
       title={
         <Space>
-          <HealthDot healthy={svc.healthy} />
+          <HealthDot healthy={svc.healthy} degraded={svc.degraded} />
           <Text strong style={{ textTransform: 'uppercase' }}>{svc.name}</Text>
+          {svc.degraded && (
+            <Tag color="gold">
+              {t('servicesManage.llm_degraded_tag', {
+                from: svc.degraded_from ?? '—',
+                to: svc.degraded_to ?? '—',
+              })}
+            </Tag>
+          )}
         </Space>
       }
       extra={
@@ -341,14 +353,14 @@ function ServiceCard({ svc, onViewLog, onRestart, restarting = false }: ServiceC
         ))}
       </div>
 
-      {hasErrors && svc.latest_error && (
+      {(hasErrors || svc.degraded) && svc.latest_error && (
         <div
           style={{
-            background: token.colorErrorBg,
+            background: svc.degraded ? '#fffbe6' : token.colorErrorBg,
             borderRadius: 4,
             padding: '4px 8px',
             fontSize: 12,
-            color: token.colorError,
+            color: svc.degraded ? '#ad6800' : token.colorError,
             marginBottom: 12,
           }}
           title={svc.latest_error}
