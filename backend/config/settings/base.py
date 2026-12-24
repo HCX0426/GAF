@@ -346,11 +346,16 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
-# Celery 执行模式: "eager" (开发模式, 无 Worker/Beat 进程, 任务在 daphne 内同步执行)
-# 或 "celery" (生产模式, 需要独立 Worker + Beat 进程, 用于分布式部署).
-# 默认 eager — 单机开发不需要 Worker + Beat 两个进程的启动开销.
+# Celery 执行模式: "eager" (单机安装唯一形态, 任务在 daphne 进程内同步执行)
+# 或 "celery" (需要独立 Worker + Beat 进程, 本产品不再提供 —— GAF 没有分布式部署).
+# 默认 eager; 定时任务由 gaf_core.inproc_scheduler 在同一进程里跑, 不另起进程.
 GAF_CELERY_MODE = os.getenv("GAF_CELERY_MODE", "eager").lower()
 CELERY_TASK_ALWAYS_EAGER = (GAF_CELERY_MODE == "eager")
+# 只在 GAF_CELERY_MODE=celery (本产品不提供) 时才有意义 —— 那时真 Beat 进程
+# 从这里挑调度器类。eager 模式下没有任何代码读它: 单机调度走
+# gaf_core.inproc_scheduler, 它直接读 celery.py 的 beat_schedule 字典。
+# django_celery_beat 这个 app 本身仍要装 —— 它拥有 PeriodicTask 表,
+# tasks/beat.py 的 sync_scheduled_tasks 在往里写。
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 
 # ---------- Device Health & Agent Auto-Start ----------

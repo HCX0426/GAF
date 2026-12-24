@@ -7,16 +7,14 @@ echo "============================================"
 echo ""
 
 GAF_ROOT="$(cd "$(dirname "$0")" && pwd)"
-MODE="${1:---dev}"
 START_DESKTOP=false
-if [ "$MODE" = "--prod" ]; then
-    START_DESKTOP=true
-fi
 if [ "${2:-}" = "--with-desktop" ]; then
     START_DESKTOP=true
 fi
+if [ "${1:-}" = "--with-desktop" ]; then
+    START_DESKTOP=true
+fi
 
-echo "[模式] $MODE"
 echo "[桌面] $START_DESKTOP"
 echo ""
 
@@ -68,13 +66,13 @@ if [ -f "$GAF_ROOT/backend/manage.py" ]; then
     cd "$GAF_ROOT"
 fi
 
-# 启动 Agent
-echo "[启动] GAF Agent..."
+# 启动 Worker (目录名 worker/; REST 路由仍叫 /agents/, 见 README 术语表)
+echo "[启动] GAF Worker..."
 if [ -f "$GAF_ROOT/worker/src/__main__.py" ]; then
-    cd "$GAF_ROOT/agent"
+    cd "$GAF_ROOT/worker"
     # N188: 环境归一化 — 统一仓库 .venv (uv sync), 废弃 conda env gaf / venv gaf-agent
     "$VENV_PY" -m src &
-    AGENT_PID=$!
+    WORKER_PID=$!
     cd "$GAF_ROOT"
 fi
 
@@ -88,7 +86,7 @@ if [ -f "$GAF_ROOT/frontend/package.json" ]; then
     cd "$GAF_ROOT"
 fi
 
-# 启动桌面（开发模式默认跳过；使用 --with-desktop 启用）
+# 启动桌面（默认跳过；使用 --with-desktop 启用）
 if [ "$START_DESKTOP" = "true" ]; then
     if [ -f "$GAF_ROOT/desktop/package.json" ]; then
         echo "[启动] Electron 桌面..."
@@ -99,7 +97,7 @@ if [ "$START_DESKTOP" = "true" ]; then
         cd "$GAF_ROOT"
     fi
 else
-    echo "[跳过] Electron 桌面（开发模式默认跳过，使用 --with-desktop 启用）"
+    echo "[跳过] Electron 桌面（使用 --with-desktop 启用）"
 fi
 
 # 从 .env 读取端口（默认 8000 / 5173）
@@ -112,8 +110,8 @@ echo "  GAF 启动完成！"
 echo "  后端: http://localhost:${_BACKEND_PORT}"
 echo "  前端: http://localhost:${_FRONTEND_PORT}"
 echo "  桌面: $START_DESKTOP（开发模式使用 --with-desktop 启用）"
-echo "  Agent: ws://127.0.0.1:${_BACKEND_PORT}/${GAF_WS_AGENT_PATH:-ws/protocol/agents/}"
+echo "  Worker: ws://127.0.0.1:${_BACKEND_PORT}/${GAF_WS_AGENT_PATH:-ws/protocol/agents/}"
 echo "============================================"
 echo ""
-echo "使用 stop.sh 停止服务"
+echo "停止: 前台按 Ctrl+C; 后台起的用 pkill -f gaf 或 python scripts/gaf_daemon.py stop"
 wait

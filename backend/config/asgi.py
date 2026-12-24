@@ -6,9 +6,10 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
 django.setup()
 
-# P1-1 (2026-12-22): APScheduler 已移除，定时任务统一由 Celery Beat 处理
-# (tasks.tasks.sync_scheduled_tasks / tasks.beat.BeatSchedulerService)。
-# 本地开发若需定时任务，需同时启动 `celery -A config beat`（见 deploy/README.md）。
+# P1-1 (2026-12-22): APScheduler 已移除。单机安装下定时任务跑在
+# gaf_core.inproc_scheduler 的进程内线程里，beat_schedule 取自 config/celery.py，
+# 由 gaf_daemon 在启动 backend 时注入 GAF_INPROC_SCHEDULER=1 自动打开。
+# 不再需要独立的 `celery -A config beat` 进程 —— GAF 没有服务器/分布式形态。
 
 from channels.auth import AuthMiddlewareStack  # noqa: E402
 from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
