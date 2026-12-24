@@ -17,3 +17,9 @@
 - 代码/测试/配置是事实源、文档最小化口径 → `dev-skills/docs/code-standards.md`「代码是事实源，文档最小化」
 - 门禁步骤：`gate-manifest.json`（fast/full）；静态检查不在门禁里，见 `docs/architecture/cross-cutting/pre-commit-stages.md` §4。
 - 架构与规范：`docs/architecture/`、`docs/standards/`；文档导航 `docs/README.md`。
+
+## 模块地图
+- 后端模块索引：`backend/README.md`（每个 app 一句话职责 + 入口 + 测试命令 + 新增 app 清单）。
+- **改某个 app 之前先读 `backend/<app>/README.md`**：入口、职责边界、依赖、接口、数据模型、测试都在那一份里，
+  不需要再翻 `docs/architecture/` 找同一件事。
+- 跨 app 的稳定决策才进 `docs/`（`docs/architecture/` 是全局结构，不是模块手册）；模块说明跟着模块走。
