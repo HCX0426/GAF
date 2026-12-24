@@ -8,7 +8,7 @@ key_decisions:
   - 前端用 Vitest + jsdom + @testing-library/react，测试文件同级 __tests__/
   - E2E 分两层：Python Playwright（scripts/e2e/scenarios/）+ TypeScript Playwright（frontend/e2e/）
   - 后端覆盖率 fail_under=30（pyproject.toml），前端 vitest 阈值 lines=40
-  - 覆盖率目前**不进门禁**（手动跑），原因与接入方案见 TD-429
+  - 覆盖率目前**不进门禁**（手动跑）——原因与接入方案见 §6
 ---
 
 # GAF Testing Conventions
@@ -205,8 +205,7 @@ npm run test:coverage
 ```
 
 - 阈值起步：lines=40, branches=30, functions=35, statements=40（逐步提高）
-- 同样**没有机制在跑**：`npm run test:coverage` 是手动命令，CI 与 pre-commit 都不调它。
-  前端覆盖率不拦 commit（见 TD-429）。
+- 同样**没有机制在跑**，见 §6。
 
 ## 4. E2E 测试规范
 

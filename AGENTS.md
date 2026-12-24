@@ -14,6 +14,6 @@
 - `skills/pipeline-task-diagnosis/SKILL.md` — 领域技能，命中失败关键词时按需加载。
 
 ## 事实源
-- 代码/测试/配置是事实源；文档只在机制、边界、入口或决策变化时更新。
+- 代码/测试/配置是事实源、文档最小化口径 → `dev-skills/docs/code-standards.md`「代码是事实源，文档最小化」
 - 门禁步骤：`gate-manifest.json`（fast/full）与 `precommit-manifest.json`（提交前）。
 - 架构与规范：`docs/architecture/`、`docs/standards/`；文档导航 `docs/README.md`。

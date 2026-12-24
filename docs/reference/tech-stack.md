@@ -299,17 +299,13 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 
 只留本仓的判据：
 
-- **commit 热路径 18 / 全量 24**：5 个 id 用 `--skip` 让路到 pre-push，其中
-  `promote_lessons` 占 `--dry-run` + `--check-cap` 两条。原 `sync_skills` 检查已于
-  2026-12-22 随 `.skills/` 迁移删除。
+- **条数与分流**：见 `docs/architecture/cross-cutting/pre-commit-stages.md` §3。
+  原 `sync_skills` 检查已于 2026-12-22 随 `.skills/` 迁移删除。
 - **4 项 `--warn` 降级**（只报警不阻塞）：`check_session_active` / `check_3step_evidence` /
   `check_claimed_rules` / `check_doc_path_drift`。它们只在 commit 阶段跑，pre-push 不补拦。
-- **后端 ruff/mypy 不走 pre-commit**：钩子已摘，由 CI `ci.yml` 直接跑
-  `uv run --no-sync ruff check backend/` / `mypy backend/` 兜底。
-- **`dev-skills-precommit-gate` 已于 2026-12-24 摘除**（当时 A 组未启用、无 `build`
-  键，恒放行 = 零收益）。`precommit-manifest.json` 保留，补键后按
-  `quality-gates/SKILL.md` §7 挂回。`gate.py` 与该 hook 都**不校验**子模块挂载/指针，
-  别当挂载门禁用。
+- **后端 ruff/mypy 不走 pre-commit**：钩子已摘，原因与手动跑的命令见 `precommit-manifest.json` 的 `_note`。
+- **`dev-skills-precommit-gate` 已于 2026-12-24 摘除**（恒放行 = 零收益），`precommit-manifest.json`
+  保留待补键。`gate.py` 与该 hook 都**不校验**子模块挂载/指针，别当挂载门禁用。
 - **post-commit 四检全是 advisory**（always exit 0，git 限制不能阻断 commit）。
 
 取舍理由（为什么折叠、为什么两条必须独立、静态检查为什么不在门禁里）见

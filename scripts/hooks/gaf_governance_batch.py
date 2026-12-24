@@ -3,13 +3,14 @@
 Why this exists
 ---------------
 pre-commit with ``language: python`` creates a managed virtualenv per hook
-and adds ~5-6s venv activation overhead on every invocation. With 11
-governance hooks registered in ``.pre-commit-config.yaml``, that's ~60s of
-pure framework overhead on every ``git commit`` (observed: 71s total).
+and adds ~5-6s venv activation overhead on every invocation, so the previous
+per-hook registration paid pure framework overhead on every ``git commit``.
 
-This batch script collapses 24 governance checks into a single
-pre-commit hook invocation, reducing total commit time from ~71s to ~5s
-while preserving per-check status reporting. The 7 pre-commit Python hooks
+This batch script collapses every governance check into a single
+pre-commit hook invocation while preserving per-check status reporting.
+Timing measurements and the hot-path/pre-push split are in
+``docs/architecture/cross-cutting/pre-commit-stages.md`` §1/§3 (not repeated here).
+The 7 pre-commit Python hooks
 that used to be separate `language: python` entries (auto-archive,
 spec-id-collision, evidence-completeness, B2 evidence, spec-context,
 tier-alignment, code-rules) were folded in under TD-377 (2026-08-23) to
@@ -31,11 +32,10 @@ What it runs
 Authoritative ordered list is the ``CHECKS`` tuple below — this docstring
 does not repeat it (it used to, and drifted to 20 entries while CHECKS had 24).
 
-Tier split (TD-377 option B, 2026-08-23): COMMIT hot-path = every CHECKS
-entry except the 5 heavy pure-verify modules passed via ``--skip``
-(check_deps_sync, sync_docs_index, scan_scripts_vs_readme, promote_lessons,
-sync_spec_index) -> 18 checks, ~1.3-2s warm. PRE-PUSH cold-path = those
-modules re-run via ``--select`` -> 6 entries (promote_lessons x2).
+Tier split (TD-377 option B, 2026-08-23): COMMIT hot-path runs every CHECKS
+entry except the heavy pure-verify modules passed via ``--skip``; PRE-PUSH
+cold-path re-runs those via ``--select``. Counts and the id list are derived
+from ``CHECKS`` and the hook ``args`` — see pre-commit-stages.md §3.
 Tree-modifying regen (sync_ai_memory, auto_archive_specs) stays on COMMIT.
 
 What it does NOT run (must stay separate)
@@ -55,7 +55,7 @@ Usage
 -----
     # Registered in .pre-commit-config.yaml as:
     - id: gaf-governance-batch
-      name: GAF governance batch (24 checks, single venv)
+      name: GAF governance batch (commit hot-path — TD-377 split)
       entry: python scripts/hooks/gaf_governance_batch.py
       language: python
       pass_filenames: false
@@ -348,7 +348,7 @@ def _append_performance_baseline(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="GAF governance batch checker (24 checks in one hook)")
+    parser = argparse.ArgumentParser(description="GAF governance batch checker (all CHECKS in one hook)")
     parser.add_argument("--root", default=".", help="repo root (default: cwd)")
     parser.add_argument("--no-fail", action="store_true", help="warn only, always exit 0")
     parser.add_argument(

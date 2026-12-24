@@ -174,12 +174,10 @@ last_manual_edit: 2026-07-23
 | N<编号> | <一句话失败名> | <1 行硬约束> | `lessons/<topic>_<date>-n<编号>-<slug>.md` |
 ```
 
-**配套动作** (落层与写入门槛见 `dev-skills/docs/lessons-rules.md` §3–§4; 下列 1–5 全部只在条目适用时执行):
-1. 创建 lesson 文件: `.ai-memory/lessons/<topic>_<date>-n<编号>-<slug>.md` (topic 见 `lessons/README.md`)
-2. 在 `yn-matrices/_<topic>.md` 追加 `### ⑲ N<编号> ...` Y/N 矩阵段
-3. 在 `yn-matrices.md` 索引表对应 topic 行的"包含 N##"列追加 `N<编号>`
-4. (如适用) 在 `summaries/architecture-mistakes.md` 追加同根因家族摘要
-5. (如适用) 在 `project_rules.md` 对应章节追加硬约束 1-3 行 + 索引引用
+**配套动作** 的通用步骤见 `dev-skills/docs/lessons-rules.md` §3–§4, 本文不复述。GAF 落点:
+lesson 文件 `.ai-memory/lessons/<topic>_<date>-n<编号>-<slug>.md` (topic 见 `lessons/README.md`);
+Y/N 段 `yn-matrices/_<topic>.md` + `yn-matrices.md` 索引的"包含 N##"列;
+同根因家族摘要 `summaries/architecture-mistakes.md`; 硬约束 1-3 行 + 索引引用 `project_rules.md`。
 
 **预 commit 验证**（`gaf-governance-batch` 的 lessons front-matter 检查, spec-13 Phase 2 升级支持表格格式）:
 - 缺 `硬约束` / `Lesson` 链接 → 拒绝

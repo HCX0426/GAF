@@ -465,7 +465,7 @@ def test_patch_involves_rules_triggers_d3(tmp_path):
 
     Verifies spec-42 §3.3.3: when AI patches any of RULES_FILES, the caller
     must sync sedimentation to the corresponding sections
-    (dev-skills/docs/lessons-rules.md §2 会话内触发).
+    (dev-skills/docs/lessons-rules.md §2–§4 会话内触发/写入门槛/追加方式).
     """
     planner = PatchPlanner(tmp_path / "report.json", tmp_path / "consumed.json")
 
@@ -478,7 +478,7 @@ def test_patch_involves_rules_triggers_d3(tmp_path):
     assert ".ai-memory/meta/failure-modes.md" in triggered
     assert ".ai-memory/lessons/d7_recurrence.md" not in triggered
     # Caller (main session AI) must now sync failure-modes.md sections
-    # per dev-skills/docs/lessons-rules.md §2 (e.g. add N## index row if new anti-pattern).
+    # per dev-skills/docs/lessons-rules.md §2–§4 (e.g. add N## index row if new anti-pattern).
 
 
 def test_f1_flywheel_next_session_skips_consumed(tmp_path):

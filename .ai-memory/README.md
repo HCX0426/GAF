@@ -125,13 +125,7 @@ created_by: AI|user
 
 ## 2. L1 / L2 / L3 加载策略
 
-| 级别 | 时机 | 范围 | 典型文件 |
-|:----:|------|------|----------|
-| L1 | 启动时（< 1s）| 仅 `meta/failure-modes.md` (active N## 表格) | 兜底 |
-| L2 | AI 任务开始（< 5s）| `meta/ai-operating-handbook.md` + `docs/reference/tech-stack.md` (2 文件, v9.5) | 必读 |
-| L3 | 决策树路由后按需 | `docs/reference/version-compat.md` / `docs/reference/data-flow.md` / `docs/reference/cli-cheatsheet.md` / `meta/docs-index.md` / `meta/auto-kb/api-endpoints.md` / `meta/auto-kb/agent-protocol.md` / `lessons/` | 任务相关 |
-
-完整策略见 [meta/ai-operating-handbook.md](meta/ai-operating-handbook.md)（v9.3 单一权威源）。
+各级别的时机、范围与典型文件见 [meta/ai-operating-handbook.md](meta/ai-operating-handbook.md) Part 1（单一权威源），此处不列副本。
 
 ---
 
@@ -198,7 +192,6 @@ python scripts/bootstrap/sync_ai_memory.py --query 弹窗
 python scripts/hooks/check_lessons_updated.py
 python scripts/hooks/check_spec_consistency.py
 python scripts/hooks/check_3step_evidence.py
-python dev-skills/scripts/gate.py --manifest gate-manifest.json
 ```
 
 ---

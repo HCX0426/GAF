@@ -11,12 +11,12 @@
 
 ### 命名消歧
 
-> **同名 L1 双义问题**: "L1 硬加载" (加载机制层, 本 Part 1 主题) vs "L1 教训级别" (教训分级层, 正文见 `dev-skills/docs/lessons-rules.md`; GAF 侧 N## 出清见 `rules/project_rules.md §4.12`)
+> **同名 L1 双义问题**: "L1 硬加载" (加载机制层, 本 Part 1 主题) vs "L1 教训级别" (教训分级层, 正文见 `dev-skills/docs/lessons-rules.md` §3 写入门槛 / §5 升级标准; GAF 侧 N## 出清见 `rules/project_rules.md §4.12`)
 
 | 简写 | 含义 1 (加载机制层 — 本 Part 1) | 含义 2 (教训分级层 — 见 `dev-skills/docs/lessons-rules.md`) |
 |:---:|------|------|
-| **L0** | (无) | 一次性事件, 无可复用 Y/N 价值, 仅写 lessons/ (1 层) |
-| **L1** | 启动硬加载 (< 1s), gaf_init.sh grep failure-modes ≥ 5 N## | 可复用经验, 按写入门槛/升级标准落层 (见 `dev-skills/docs/lessons-rules.md` §3/§5) |
+| **L0** | (无) | 分级定义见 `dev-skills/docs/lessons-rules.md` §3 写入门槛 / §5 升级标准 |
+| **L1** | 启动硬加载 (< 1s), gaf_init.sh grep failure-modes ≥ 5 N## | 同上 (§3/§5) |
 | **L2** | 任务路由加载 (< 5s), AI 必 Read 本文件 | (无) |
 | **L3** | 任务按需加载 (< 10s), sync_ai_memory.py --query | (无) |
 
@@ -57,7 +57,7 @@
 | 写测试 | `yn-matrices/_testing.md` (N118) | Read |
 | bug 修复 | `lessons/<n##>.md` | `sync_ai_memory.py --query <topic>` |
 | 前端 i18n | `yn-matrices/archived-yn-matrices/_ai-autonomy.md` (§N127 i18n 子段) | Read |
-| commit 前/任务完成前反思 | `yn-matrices.md` (索引) + `yn-matrices/_<topic>.md` | Read |
+| commit 前/任务完成前反思 | `yn-matrices.md` (索引) + `yn-matrices/_<topic>.md` + 分级口径 `dev-skills/docs/code-standards.md`「任务反思分级清单」 | Read |
 
 > **v9.5 (2026-07-21)**: `docs/reference/tech-stack.md` 从 L3 升级为 L2 硬加载 (用户反馈 "ai 每次都要找技术环境"), 详见 §Part 1 L2 段
 
@@ -123,10 +123,10 @@
 
 ### 沉淀纪律（N166/N172/N206 — 强制）
 
-- ❌ 禁止只当前对话生效 / 只写 lessons 不更新 rules / 小改动过度分发 (N170) / 假沉淀(说"应该沉淀"不调工具) → ✅ 判定标准(1问): "下次对话 AI 是否需遵守?" → 是必沉淀; "应该沉淀"=同回复内立即 Write/Edit
-- ✅ 分层与升级标准、写入门槛、防膨胀口径见 `dev-skills/docs/lessons-rules.md`; 沉淀验证必列实际修改文件路径 (N172 evidence); 治理评估 N189 区分"必需治理"vs"形式化", 禁以文件数判定
+- ❌ 禁止只当前对话生效 / 只写 lessons 不更新 rules / 小改动过度分发 (N170) / 假沉淀(说"应该沉淀"不调工具) → ✅ "应该沉淀"=同回复内立即 Write/Edit
+- ✅ 沉淀判定问法、分层与升级标准、写入门槛、防膨胀口径见 `dev-skills/docs/lessons-rules.md` §2 会话内触发 / §3 写入门槛 / §4 追加方式; 沉淀验证必列实际修改文件路径 (N172 evidence); 治理评估 N189 区分"必需治理"vs"形式化", 禁以文件数判定
 - ✅ commit message 不写规则编号 (N208): 写 N## 被 M2 当声称核验 diff 证据, 无证据触发 `REVIEW_TRIGGERED`; 仅 diff 真有证据才写; 沉淀效率 3 优化: frontmatter 必填+Glob 验证路径+Grep 定位并行 Edit
-- 完整清单见 `dev-skills/docs/lessons-rules.md` + `project_rules.md §3.8`
+- 完整清单见 `dev-skills/docs/lessons-rules.md` §2 会话内触发 / §3 写入门槛 / §4 追加方式 / §5 升级标准 + `project_rules.md §6`
 
 ### 功能型模块审计检查清单（2026-09-01 沉淀）
 
@@ -171,7 +171,7 @@
 
 > **单一权威源**: `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」; 本节与 `_refactor-dimensions.md`、`project_rules.md §2.0.x` 均为指针。
 
-- ✅ 7 维度清单详见 `_refactor-dimensions.md`; 适用范围: 代码/规则/Skill 修改; 分级触发: 小豁免 / 中 3 维(1/2/7) / 大 7 维 + N151
+- ✅ 7 维度清单详见 `_refactor-dimensions.md`; 适用范围: 代码/规则/Skill 修改
 - ❌ 禁止"最小改动"自决 / 迁移成本误算入长期维护成本 / 单人项目新旧兼容打低分 → ✅ 维度 1 架构长远性首要判据; 维度 3 单人项目一律 5/5; 维度 7 看 3-5 年长期受益; 优先选维度 1+7 双 5/5 方案
 - 完整清单见 `_refactor-dimensions.md` + `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」
 

@@ -7,7 +7,7 @@ key_decisions:
   - 路径以 / 结尾（DRF 默认行为）
   - 当前响应格式：统一 { code, message, data } 已实现，通过 GAF_UNIFIED_RESPONSE_ENABLED 开关控制（默认 True 开启；设为 False 仅用于兼容旧客户端）。DRF 默认分页格式 { count, next, previous, results } 作为 data 字段内的分页体保留
   - 错误码 4 位：1xxx 通用 / 2xxx 认证 / 3xxx 业务 / 4xxx 限流（已实现 gaf_core/error_codes.py，统一异常处理器接管 DRF 异常）
-  - TypeScript 类型优先使用 OpenAPI 自动生成（frontend/src/types/api.generated.ts），通过 npm run generate:api-types 同步；手写类型在 types/models/ 仅作遗留兼容
+  - TypeScript 类型优先使用 OpenAPI 自动生成（frontend/src/types/api.generated.ts，同步命令与禁止手改见 §12）；手写类型在 types/models/ 仅作遗留兼容
   - 列表分页用 page+page_size（不用 offset/limit），默认 page_size=20
   - 时间戳统一 ISO 8601 UTC（"2026-06-15T08:30:00Z"），前端转本地时区
   - WebSocket /ws/<channel>/ 路径，消息用 JSON 帧 { type, data }（接收兼容 payload）
@@ -379,8 +379,10 @@ HTTP/1.1 429 Too Many Requests
 
 ## 12. 前后端类型共享
 
-> **现状**：OpenAPI 自动生成类型已落地。前端优先使用 `frontend/src/types/api.generated.ts`，通过 `npm run generate:api-types` 从 DRF Spectacular schema 生成。
+> **现状**：OpenAPI 自动生成类型已落地，前端优先使用 `frontend/src/types/api.generated.ts`（命令与规则见本节）。
 > 手写类型保留在 `frontend/src/types/models/` 仅作遗留兼容，新代码应避免新增手写 model 类型。
+> 契约漂移判据（副本 == 现导出 / 下游产物 == 基线）与「两者与代码改动同一次提交」的口径单处定义在
+> `dev-skills/skills/openapi-contract/SKILL.md` §核心概念，本文不复述。
 
 **类型生成命令**：
 ```bash
@@ -405,7 +407,6 @@ type TaskListResponse = API.paths['/api/v2/tasks/']['get']['responses']['200']['
 - ✅ 后端改 serializer/model 后，重新运行 `npm run generate:api-types` 同步前端类型
 - ✅ 新组件/Hook 优先使用 `API.components['schemas']['Xxx']`
 - ❌ 不再新增手写 `interface Device` 等 model 类型
-- ❌ 禁止直接编辑 `api.generated.ts`
 - ⚠️ **注意**：`API` 是 `export type * as API` 创建的 namespace binding，**不能**用 `API['components']` (indexed access) — TypeScript 6.0+ 报 `TS2709: Cannot use namespace 'API' as a type`。必须用 `API.components` (dotted member access) 取出 interface，再对 interface 用 indexed access `['schemas']['X']`。
 
 ## 13. OpenAPI 文档
@@ -425,7 +426,7 @@ urlpatterns = [
 - 访问 `/api/v2/docs/` 看 Swagger UI
 - 所有 ViewSet / APIView 加 `@extend_schema` 注解
 - 自动生成的 schema 必含：tags / summary / parameters / responses
-- schema 变更后同步运行 `npm run generate:api-types`，保持前端类型最新
+- schema 变更后同步前端类型（命令见 §12）
 
 ### 13.1 AI 辅助端点速查 (Phase 3, 2026-09-01)
 
@@ -442,8 +443,7 @@ urlpatterns = [
 - ❌ URL 用单数（`/device` 改 `/devices`）
 - ❌ 时间戳用 Unix epoch 数字（用 ISO 8601 字符串）
 - ❌ WebSocket 心跳用 ping/pong 帧（用业务消息 `{ type: "ping" }`）
-- ❌ 手写 `interface` 跟后端 model 漂移（优先用 `npm run generate:api-types` 生成类型）
-- ❌ 直接编辑 `frontend/src/types/api.generated.ts`
+- ❌ 手写 `interface` 跟后端 model 漂移（优先用生成类型，见 §12）
 
 ## 15. 资源字段取值约定 (Spec A-E)
 

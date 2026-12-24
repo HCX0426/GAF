@@ -213,7 +213,7 @@ class ConsumedTracker:
         D2 trigger condition (spec-42 §3.3.2): same dimension has 3+ distinct
         issue_ids where each has recurrence_count >= 1 (i.e., patch failed at
         least once). This signals a systemic issue with the dimension that
-        needs lesson sedimentation per dev-skills/docs/lessons-rules.md §2
+        needs lesson sedimentation per dev-skills/docs/lessons-rules.md §2–§4
         (会话内触发) + N166.
 
         Returns:

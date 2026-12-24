@@ -24,8 +24,7 @@ repos:
       # === Performance optimization (2026-07-18):
       #   Collapsed 10 governance hooks into 1 batch hook to avoid
       #   pre-commit's ~5-6s venv activation overhead per hook.
-      #   Commit time: 71s → ~22s (3.2x speedup).
-      #   See scripts/hooks/gaf_governance_batch.py for details.
+      #   Timings live in docs/architecture/cross-cutting/pre-commit-stages.md §1.
 
       - id: eslint
         name: ESLint (frontend, staged only — N110 fix, manual stage — M2.D)
@@ -39,29 +38,22 @@ repos:
       # === GAF knowledge system hooks (v8.3.1, optimized 2026-07-18) ===
       # Collapsed 10 governance hooks into 1 batch hook to avoid pre-commit's
       # ~5-6s venv activation overhead per hook (N150 language: python cost).
-      # Commit time: 71s → ~22s (3.2x speedup).
-      #
-      # The batch hook runs 24 checks in one Python process — the authoritative
-      # list is `CHECKS` in scripts/hooks/gaf_governance_batch.py (not repeated
-      # here). 18 run on the commit hot-path, the other 6 at pre-push.
+      # Check count and tier split: pre-commit-stages.md §3 (authoritative list
+      # is `CHECKS` in scripts/hooks/gaf_governance_batch.py).
       #
       # N150 root-cause fix (2026-07-08): `language: python` (NOT `language: system`)
       # so pre-commit creates a managed virtualenv. Previously `language: system`
       # caused `python` to resolve to Windows Store stub (exit 9009).
 
       - id: gaf-governance-batch
-        name: GAF governance batch (commit hot-path, 18 of 24 checks — TD-377 split)
+        name: GAF governance batch (commit hot-path — TD-377 split)
         entry: python scripts/hooks/gaf_governance_batch.py
         language: python
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
-        # TD-377 (option B, 2026-08-23): heavy pure-verify checks are split off
-        # the commit hot-path to keep `git commit` under 5s. Tree-modifying
-        # regen (sync_ai_memory, auto_archive_specs) stays on commit; the 6
-        # modules below are verify-only and run at pre-push (see
-        # gaf-governance-batch-push). NOTE: lessons.promote_lessons matches both
-        # its CHECKS entries (--dry-run + --check-cap), so one pattern covers both.
+        # TD-377 (option B, 2026-08-23) hot-path/pre-push split: rationale and
+        # the tree-modifying regen constraint are in pre-commit-stages.md §3.
         args:
           - --skip
           - hooks.check_deps_sync
@@ -85,9 +77,8 @@ repos:
 
       # === dev-skills pre-commit 骨架：2026-12-24 摘除 ===
       # 原 dev-skills-precommit-gate 恒放行（precommit-manifest.json 的 checks 为
-      # 空、无 build 块），每 commit 白花 ~0.2s 且制造「有门禁」的错觉。
-      # precommit-manifest.json 保留，静态检查规整后按
-      # dev-skills/skills/quality-gates/SKILL.md §7 补键并把 hook 挂回来。
+      # 空、无 build 块），每 commit 白花时间且制造「有门禁」的错觉。
+      # 摘除原因与补键挂回格式见 precommit-manifest.json 的 `_note`。
       # 必须排在 gaf-git-status-check 之前（后者是 N105 回滚守卫，永远最后）。
 
       # 🆕 v8.4 N105: hook-induced rollback guard.
@@ -104,11 +95,7 @@ repos:
         stages: [pre-commit]
 
       # === TD-377 (option B, 2026-08-23): heavy pure-verify checks split off the
-      # commit hot-path to keep `git commit` under 5s. These are verify-only
-      # (no working-tree modification), so safe to run at pre-push — if any fail,
-      # the push is blocked and the user re-commits the fix. Tree-modifying regen
-      # (sync_ai_memory, auto_archive_specs) is intentionally NOT here because it
-      # must run on commit (modifying post-commit would create unpushed drift).
+      # commit hot-path; rationale in pre-commit-stages.md §3.
       - id: gaf-governance-batch-push
         name: GAF governance batch (pre-push heavy verify — TD-377 split)
         entry: python scripts/hooks/gaf_governance_batch.py

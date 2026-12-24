@@ -32,26 +32,15 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 
 ## 3. 检查条数与分流（TD-377 option B）
 
-清单以 `CHECKS` 为准，这里只记分流规则：
-
-- **commit 热路径**：全量减 `--skip` 的 5 个 id（`sync_docs_index` / `sync_spec_index` /
-  `deps-sync` / `scan_scripts_vs_readme` / `promote_lessons`；后者占 `--dry-run` +
-  `--check-cap` 两条，命中 6 条 CHECKS），实际跑 18 项。
-- **pre-push 冷路径**：`gaf-governance-batch-push` 用 `--select` 只跑被跳过的这 6 条，
-  verify-only，失败阻断 push。push 不重跑 4 条 `--warn` 项，所以它们失败不会在推送时补拦。
-- **WARN 分级**（Gate-4，2026-08-26）：形式合规类（session active / 3-step evidence /
-  M2 review-closure / doc-path-drift）失败只告警；真防护类保持 hard。
+条数（见页首 `CHECKS` 指针）、`--skip` 与 `--select` 的 id 清单、WARN 分级，事实源是
+`scripts/hooks/gaf_governance_batch.py` 的 `CHECKS` 与 `.pre-commit-config.yaml` 的 `args`，本文不复述。
+分流只记一条取舍：纯 verify 项搬到 pre-push 后失败会阻断 push；tree-modifying regen 见 §2。
 
 ## 4. 静态检查为什么不在门禁里
 
-`precommit-manifest.json` 的 `"checks": []` 就是权威，原因写在它的 `_note`（ruff format
-会拦 393 个文件、ruff check 全量 1031 errors、mypy 全量崩溃）。空转等于零收益，
-2026-12-24 已把该 hook 从 `.pre-commit-config.yaml` 摘掉；清单补键即生效，届时按
-`quality-gates/SKILL.md` §7 的 checks 格式挂回去。
-
-静态检查目前靠两处兜底：CI 的 `lint-backend` / `typecheck` job，以及本仓
-`.pre-commit-config.yaml` 摘掉 ruff/mypy/prettier 时确认过的同一组命令
-（`uv run --no-sync ruff check backend/`、`uv run --no-sync mypy backend/`）。
+原因、当前状态、手动跑的命令与补键挂回的格式，单处定义在 `precommit-manifest.json` 的
+`_note`，本文不复述。GAF 侧只补一句兜底关系：静态检查目前靠 CI 的 `lint-backend` /
+`typecheck` job 兜底。
 
 ## 5. 故障排查
 
@@ -63,15 +52,6 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 | `pre-commit run` 跳过某些 hook | 该 hook 在 manual stage (现在只剩 eslint) | 加 `--hook-stage manual`, 见 `.pre-commit-config.yaml` 的 `stages` |
 | pre-commit commit 超时 | N111 反模式 | 加 `wait_ms_before_async=30000` (N119 规则) |
 
-## 6. 5 层分发 (N95 闭环)
-
-- ⬜ 层 ① `.ai-memory/lessons/2026-06-17-m2d-pre-commit-stages.md` (待写)
-- ⬜ 层 ② `.ai-memory/summaries/architecture-mistakes.md #49 M2.D` (待加)
-- ⬜ 层 ③ `docs/archive/pending-roadmap.md §二.18` (待加)
-- ⬜ 层 ④ 反思技能: 未迁移 — 2026-12-22 迁入的 `dev-skills/skills/` 共 6 个技能, 不含反思类; 反思分级口径见 `dev-skills/docs/code-standards.md`「任务反思分级清单」
-- ⬜ 层 ⑤ `rules/project_rules.md §5.10`: 未落地 — `.skills/rules/` 已删, `project_rules.md` 目前没有 §5.10
-- ⬜ 附 `.ai-memory/meta/failure-modes.md` N110 + M2.D (待加)
-
-## 7. 反模式家族
+## 6. 反模式家族
 
 - N82 + N100 + N101 + N105 + N106 + N110 + N114 + N116 + N117 + N118 + N91 + N119 + **M2.D (本条 pre-commit stages 治理)** — 同根因 (工具调用治理缺位)

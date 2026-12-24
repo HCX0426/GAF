@@ -62,7 +62,7 @@ def _venv_python() -> str:
 
 # Files that, when patched, trigger D3 mandatory sedimentation per spec-42 §3.3.3.
 # Patching any of these requires the caller (AI in main session) to sync the
-# corresponding rules/handbook sections per dev-skills/docs/lessons-rules.md §2
+# corresponding rules/handbook sections per dev-skills/docs/lessons-rules.md §2–§4
 # (会话内触发). Paths are
 # relative to repo root, forward slashes (matches report.json `file` field style).
 RULES_FILES = {
@@ -136,7 +136,7 @@ class PatchPlanner:
         """Return list of rules files that were patched (need D3 sedimentation).
 
         D3 trigger condition (spec-42 §3.3.3): any patched file in RULES_FILES
-        → must sync sedimentation per dev-skills/docs/lessons-rules.md §2 (会话内触发).
+        → must sync sedimentation per dev-skills/docs/lessons-rules.md §2–§4 (会话内触发/写入门槛/追加方式).
         The caller (AI in main session) must then sync the corresponding
         rules/handbook sections.
 
