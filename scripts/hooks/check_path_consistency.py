@@ -281,7 +281,6 @@ KNOWN_SCRIPTS: dict[str, str] = {
     "generate_architecture_mistakes_summary.py": "scripts/lessons/",
     # scripts/hooks/
     "check_3step_evidence.py": "scripts/hooks/",
-    "check_spec_consistency.py": "scripts/hooks/",
     "check_lessons_updated.py": "scripts/hooks/",
     "check_git_status_after_hook.py": "scripts/hooks/",
     "check_yn_matrices_index.py": "scripts/hooks/",

@@ -37,7 +37,7 @@ Exit codes
 Usage
 -----
     - id: gaf-post-commit-batch
-      name: GAF post-commit batch (reflection + P4 checklist)
+      name: GAF post-commit batch (reflection + P4 + claimed-rules + M3)
       entry: python scripts/hooks/gaf_post_commit_batch.py
       language: python
       pass_filenames: false
@@ -49,6 +49,7 @@ from __future__ import annotations
 import contextlib
 import importlib
 import io
+import json
 import sys
 import time
 from collections.abc import Callable
@@ -118,11 +119,40 @@ def _run_check_in_process(
     return code, elapsed, tail
 
 
+def _append_baseline_from_last_run(root: Path) -> None:
+    """把 pre-commit 那趟的耗时记录写进 `docs/reference/performance-baseline.md`。
+
+    记录本身由 `gaf_governance_batch._record_last_run` 落在 `.cache/`（被 git 忽略），
+    这里只负责读它再写 tracked 文件。**必须在 commit 之后**：commit 之前写 tracked
+    文件，就得自己 `git add` 修索引，否则 MM 状态让 pre-commit 判定"hook 改了文件"
+    而拦下这一笔（2026-12-24 前就是这么绕的）。best-effort：读不到/写失败一律静默跳过。
+    """
+    cache_path = root / ".cache" / "governance-last-run.json"
+    if not cache_path.is_file():
+        return
+    try:
+        payload = json.loads(cache_path.read_text(encoding="utf-8"))
+        from gaf_governance_batch import _append_performance_baseline
+
+        _append_performance_baseline(
+            repo_root=root,
+            batch_pass=int(payload["pass"]),
+            batch_total=int(payload["total"]),
+            elapsed_s=float(payload["elapsed_s"]),
+            failures=list(payload.get("failures") or []),
+        )
+    except (OSError, ValueError, KeyError, ImportError):
+        return
+
+
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     _ensure_scripts_on_path(root)
 
-    print("[post-commit-batch] Running 4 checks in-process (v2 import-based, N171 optimized)")
+    print(
+        f"[post-commit-batch] Running {len(CHECKS)} checks in-process "
+        "(v2 import-based, N171 optimized)"
+    )
     print()
 
     total_start = time.monotonic()
@@ -146,6 +176,11 @@ def main() -> int:
         f"[post-commit-batch] {len(CHECKS)} checks in {total_elapsed:.2f}s "
         "(all advisory, not a gate; always exit 0)"
     )
+
+    # Wave 3 耗时记录：pre-commit 那趟把结果落在 .cache/，这里在 commit 之后
+    # 写进 docs/reference/performance-baseline.md。写在这里而不是 commit 之前，
+    # 是因为那时索引已冻结 —— 从前在热路径写、再 `git add` 修索引，是个自我循环。
+    _append_baseline_from_last_run(root)
     return 0
 
 

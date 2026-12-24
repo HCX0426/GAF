@@ -77,6 +77,7 @@ import datetime
 import fnmatch
 import importlib
 import io
+import json
 import sys
 import time
 from collections.abc import Callable
@@ -90,7 +91,9 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("bootstrap.sync_ai_memory", "main", [], "sync_ai_memory"),
     ("hooks.check_3step_evidence", "main", [], "3-step evidence"),
     ("hooks.check_lessons_updated", "main", [], "lessons front-matter"),
-    ("hooks.check_spec_consistency", "main", [], "TD-170 [B] specs"),
+    # 2026-12-24 摘除：check_spec_consistency / check_tier_alignment 恒返回 0
+    # （前者只对 docs/specs/legacy-trae/ 打印 ⚠️，后者是纯提示），挂在热路径上
+    # 只增加噪声与耗时。B2 硬拦仍由 check_big_change_hook 承担。
     # 2026-12-22 迁移：sync_skills 已随 .skills/ 移除（GAF 专属技能分发机制被新框架替代）
     ("lessons.promote_lessons", "main", ["--check-cap"], "active N## cap (v9.2)"),
     ("bootstrap.sync_docs_index", "main", ["--check", "--stale-report-only"], "docs/ index"),
@@ -103,14 +106,13 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("hooks.check_claimed_rules", "check_unclosed_review", [], "M2 review-closure"),
     ("hooks.check_deps_sync", "main", [], "deps-sync"),
     ("bootstrap.scan_scripts_vs_readme", "main", ["--check"], "scripts-readme"),
-    # --- TD-377 已折叠 7 hook（auto-archive/spec-id-collision/evidence-completeness/
-    #     B2-evidence/spec-context/tier-alignment/code-rules），细节见 pre-commit-stages.md §1。
+    # --- TD-377 已折叠 6 hook（auto-archive/spec-id-collision/evidence-completeness/
+    #     B2-evidence/spec-context/code-rules），细节见 pre-commit-stages.md §1。
     ("bootstrap.auto_archive_specs", "main", [], "auto-archive specs"),
     ("hooks.check_spec_id_collision", "main", [], "spec-id collision"),
     ("hooks.check_evidence_completeness", "main", [], "evidence completeness"),
     ("hooks.check_big_change_hook", "main", [], "B2 evidence"),
     ("hooks.check_spec_context", "main", [], "spec-context carrier"),
-    ("hooks.check_tier_alignment", "main", [], "tier alignment"),
     ("hooks.check_code_rules", "main", [], "code rules (M1)"),
 ]
 
@@ -199,6 +201,40 @@ def _run_check_in_process(
 # Retention cap for the auto-appended timing table. Older rows are dropped from
 # the working file; git history keeps them.
 _BASELINE_MAX_ROWS = 200
+
+
+#: 本趟结果落在 `.cache/`（.gitignore 已忽略），由 post-commit batch 读走再写基线。
+#: 用文件而不是 stdout：post-commit 是另一个进程，两个 hook 之间没有共享变量。
+_LAST_RUN_CACHE = Path(".cache/governance-last-run.json")
+
+
+def _record_last_run(
+    repo_root: Path,
+    batch_pass: int,
+    batch_total: int,
+    elapsed_s: float,
+    failures: list[str],
+) -> None:
+    """把本趟 pass/total/耗时/失败清单落进 `.cache/`（best-effort，从不抛）。
+
+    只在 pre-commit 热路径（既无 `--select` 也无 `--skip`）记：pre-push 那一趟
+    是 commit 之后的另一次运行，把它的数记进去会让基线出现重复行。
+    """
+    payload = json.dumps(
+        {
+            "pass": batch_pass,
+            "total": batch_total,
+            "elapsed_s": round(elapsed_s, 3),
+            "failures": failures,
+        },
+        ensure_ascii=False,
+    )
+    try:
+        cache_path = repo_root / _LAST_RUN_CACHE
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(payload, encoding="utf-8")
+    except OSError:
+        pass
 
 
 def _baseline_row_is_new(
@@ -319,27 +355,10 @@ def _append_performance_baseline(
         baseline_path.write_text(new_content, encoding="utf-8")
     except OSError:
         pass
-    else:
-        # N190 root-cause fix: re-stage the file after writing so the
-        # pre-commit framework doesn't see "files were modified by this
-        # hook" and block the commit. Without this, governance-batch's
-        # legitimate write to performance-baseline.md creates a MM
-        # state that pre-commit treats as a hook failure (even though
-        # N105 hook itself now whitelists this path).
-        # Best-effort: if `git add` fails (e.g. not in a git repo, or
-        # file is gitignored), silently skip — the write itself still
-        # succeeded.
-        import subprocess
-
-        with contextlib.suppress(OSError, ValueError):
-            # ValueError: baseline_path not under repo_root (shouldn't happen)
-            # OSError: git binary not on PATH (extremely rare)
-            subprocess.run(
-                ["git", "add", "--", str(baseline_path.relative_to(repo_root))],
-                cwd=str(repo_root),
-                check=False,
-                capture_output=True,
-            )
+    # 2026-12-24 起本函数由 post-commit batch 调用（见 gaf_post_commit_batch.py），
+    # 不再在 pre-commit 热路径写盘 —— 从前这里写完还要 `git add` 一次把索引改回
+    # 原样，那是"hook 改了 tracked 文件、再自己修索引"的循环；commit 之后写就
+    # 没有这个问题，索引早已冻结。
 
 
 def main() -> int:
@@ -406,20 +425,13 @@ def main() -> int:
         f"in {total_elapsed:.2f}s"
     )
 
-    # Wave 3 (spec-2026-07-26-ai-governance-execution-rate-fix): auto-append
-    # performance data to docs/reference/performance-baseline.md. Best-effort,
-    # never blocks commit (file missing or write error → silent skip).
-    # Only when running the full batch (pre-commit hot path): the pre-push
-    # invocation runs after the commit exists, so writing there would leave the
-    # working tree permanently dirty after every push.
+    # Wave 3 的耗时记录已挪到 post-commit batch（见 gaf_post_commit_batch.py）：
+    # 在 commit 之前写 tracked 文件，就得自己 `git add` 修索引，否则 MM 状态让
+    # pre-commit 判定「hook 改了文件」而拦下这一笔 —— 那是个自我实现的循环。
+    # 这里只把本趟结果落进被忽略的 `.cache/`，post-commit 读它再写基线文件。
+    # pre-push 那一趟是 commit 之后的另一次运行，记它的数会让基线出重复行。
     if not args.select and not args.skip:
-        _append_performance_baseline(
-            repo_root=root,
-            batch_pass=len(checks) - len(failures),
-            batch_total=len(checks),
-            elapsed_s=total_elapsed,
-            failures=failures,
-        )
+        _record_last_run(root, len(checks) - len(failures), len(checks), total_elapsed, failures)
 
     if failures:
         print(f"[governance-batch] FAILED: {', '.join(failures)}", file=sys.stderr)
