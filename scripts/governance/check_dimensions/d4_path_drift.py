@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from governance.report_schema import Issue
+from governance.report_schema import Issue, parse_frontmatter
 
 # Patterns for paths in markdown body (not frontmatter)
 BODY_PATH_PATTERNS = [
@@ -32,7 +32,7 @@ def _extract_frontmatter_paths(content: str) -> list[str]:
     if len(parts) < 3:
         return []
     try:
-        fm = yaml.safe_load(parts[1])
+        fm = parse_frontmatter(parts[1])
         if not isinstance(fm, dict):
             return []
         related = fm.get("related_files", [])

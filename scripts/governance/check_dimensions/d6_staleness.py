@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from governance.report_schema import Issue
+from governance.report_schema import Issue, parse_frontmatter
 
 
 def _parse_date(s: str) -> date | None:
@@ -108,7 +108,7 @@ def check(repo_root: Path, thresholds: dict) -> list[Issue]:
             if len(parts) < 3:
                 continue
             try:
-                fm = yaml.safe_load(parts[1]) or {}
+                fm = parse_frontmatter(parts[1]) or {}
             except yaml.YAMLError:
                 continue
             if not isinstance(fm, dict):

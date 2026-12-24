@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from governance.report_schema import Issue
+from governance.report_schema import Issue, parse_frontmatter
 
 # CJK-aware stop words
 STOP_WORDS = {
@@ -44,7 +44,7 @@ def _extract_summary(content: str) -> str:
     if len(parts) < 3:
         return ""
     try:
-        fm = yaml.safe_load(parts[1])
+        fm = parse_frontmatter(parts[1])
         if isinstance(fm, dict):
             return str(fm.get("summary", ""))
     except yaml.YAMLError:

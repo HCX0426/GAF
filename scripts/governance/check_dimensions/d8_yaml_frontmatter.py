@@ -16,7 +16,7 @@ from pathlib import Path
 
 import yaml
 
-from governance.report_schema import Issue
+from governance.report_schema import Issue, parse_frontmatter
 
 
 def check(repo_root: Path, thresholds: dict) -> list[Issue]:
@@ -56,7 +56,7 @@ def check(repo_root: Path, thresholds: dict) -> list[Issue]:
             if len(parts) < 3:
                 continue
             try:
-                yaml.safe_load(parts[1])
+                parse_frontmatter(parts[1])
             except yaml.YAMLError as exc:
                 mark = getattr(exc, "problem_mark", None)
                 line = mark.line + 1 if mark else None

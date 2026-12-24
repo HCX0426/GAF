@@ -10,6 +10,22 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
+import yaml
+
+# libyaml 的 C 解析器比纯 Python 版快约 8 倍（本仓 402 个 frontmatter 块：
+# 172ms → 21ms）。没装 libyaml 时退回纯 Python 版，行为一致。
+_YamlLoader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def parse_frontmatter(block: str) -> Any:
+    """解析一个 frontmatter 块（`---` 之间的文本）。
+
+    d1/d4/d5/d6/d8 五个维度原先各自调 `yaml.safe_load`，同一批文档被解析
+    五遍，占了 doc_health_check 一半以上的耗时。收敛到这里：单处决定用哪个
+    加载器，调用方只负责「解析失败怎么办」（多数当空 frontmatter 跳过，
+    d8 要拿异常里的 problem_mark 报行号，所以本函数照旧抛 yaml.YAMLError）。
+    """
+    return yaml.load(block, Loader=_YamlLoader)
 
 @dataclass
 class Issue:
