@@ -89,12 +89,12 @@ cd frontend && npm install && cd ..
 
 ### 2.1 一键启动（权威入口）
 
-服务编排权威是 **GafDaemon**（`scripts/gaf_daemon.py`）。`scripts/gaf_services.ps1` 是
-Windows 兼容层，底层同样委托 GafDaemon。两者都确保唯一实例 —— 多实例会让 WS 消息路由错乱。
+服务编排唯一入口是 **GafDaemon**（`scripts/gaf_daemon.py`，原 `scripts/gaf_services.ps1`
+兼容层已删除）。它确保唯一实例 —— 多实例会让 WS 消息路由错乱。
 
 | 平台 | 启动 | 停止 | 说明 |
 |------|------|------|------|
-| Windows | `scripts\gaf_services.ps1 start` | `scripts\gaf_services.ps1 stop` | 推荐，自动杀已有实例 |
+| Windows | `python scripts/gaf_daemon.py start` | `python scripts/gaf_daemon.py stop` | 自动杀已有实例，保证唯一 |
 | 跨平台 | `python scripts/gaf_daemon.py start` | `python scripts/gaf_daemon.py stop` | daemon 权威实现（看门狗 + 重启 + 健康探针） |
 | Linux / macOS | `bash scripts/start_gaf_unix.sh` | 手动 pkill | 不保证唯一实例 |
 
@@ -186,11 +186,11 @@ schtasks /Create /TN "GAF" /TR "python D:\code\GAF\scripts\gaf_daemon.py start" 
 
 ### 4.2 启动文件夹
 
-把 `gaf_services.ps1 start` 的快捷方式丢进 `shell:startup`。简单，但会在前台闪一下窗口。
+把 `python scripts/gaf_daemon.py start` 的快捷方式丢进 `shell:startup`。简单，但会在前台闪一下窗口。
 
 ### 4.3 手动
 
-不做自启，需要时自己跑 `gaf_services.ps1 start`。开发期多数时候用这个。
+不做自启，需要时自己跑 `python scripts/gaf_daemon.py start`。开发期多数时候用这个。
 
 > Linux/macOS 想开机自启就自己写 systemd user unit 或 launchd plist —— 这是操作系统的
 > 事，不在本仓提供配置。
@@ -235,11 +235,11 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 ### 5.3 换机器（迁移）
 
 ```
-1. gaf_services.ps1 stop
+1. python scripts/gaf_daemon.py stop
 2. 新机器跑 setup-dev-env.ps1（装环境）
 3. 拷 backend/db.sqlite3 + resources/ + .env 过去
 4. 跑一次 manage.py migrate（新版本可能有新迁移）
-5. gaf_services.ps1 start
+5. python scripts/gaf_daemon.py start
 ```
 
 不用拷 `.venv`（重装更快）、不用拷 `debug/`（历史产物，非必需）。

@@ -681,7 +681,7 @@ Worker 进程管理分两层独立机制, 不要混淆:
 | **backend 端自启 worker** | `backend/workers/worker_runtime.py` (原 `backend/agents/agent_runtime.py`) | backend 拉起 worker 子进程时 | `manager.lock` + `worker.pid` + `_kill_stale_worker_processes()` + DB 心跳双检测 + 指数退避重启 |
 | **worker 自身独立进程** | `worker/src/__main__.py` `acquire_singleton_lock()` | 手动 `python -m src` 或外部脚本调用时 | `%TEMP%\gaf_worker_lock\standalone.pid` PID 文件锁, 检测到存活 PID 则 exit(1), `--skip-singleton-check` 可绕过 (仅限调试) |
 
-**关键边界**: backend 端 `worker_runtime.py` 的 `_kill_stale_worker_processes()` 只在 backend 自启 worker 时生效; 用户手动 `python -m src` 启动完全绕过 backend 管理, 由 worker 自身的 `acquire_singleton_lock()` 兜底. 官方推荐入口为 **GafDaemon**（`scripts/gaf_daemon.py` 守护进程编排 redis/backend/worker/frontend，`gaf_services.ps1` 为 Windows 启停兼容层；定时任务由 Backend 进程内的 `gaf_core.inproc_scheduler` 驱动，不再需要 Celery worker/beat），见 §15 服务矩阵。
+**关键边界**: backend 端 `worker_runtime.py` 的 `_kill_stale_worker_processes()` 只在 backend 自启 worker 时生效; 用户手动 `python -m src` 启动完全绕过 backend 管理, 由 worker 自身的 `acquire_singleton_lock()` 兜底. 唯一入口为 **GafDaemon**（`scripts/gaf_daemon.py` 守护进程编排 redis/backend/worker/frontend；定时任务由 Backend 进程内的 `gaf_core.inproc_scheduler` 驱动，不再需要 Celery worker/beat），见 §15 服务矩阵。
 
 ### 10.4 双引擎分工（PipelineEngine / StateMachineEngine）
 
@@ -824,7 +824,7 @@ desktop/
 | **统一 LLM 客户端 (Phase 2)** | [OK] | BaseLLMClient ABC + WebSocket RPC，Worker 和 backend 统一客户端 |
 | **EventBus (Phase 3)** | [OK] | monitors/bus.py 跨进程事件总线，事件发布/订阅/路由 |
 | **ArchiveService (Phase 3)** | [OK] | 数据库归档服务，自动清理历史记录 |
-| **GafDaemon (Phase 3)** | [OK] | `scripts/gaf_daemon.py` Python 守护进程实现；`gaf_services.ps1` Windows 启停兼容层；统一称 **GafDaemon** 为权威名 |
+| **GafDaemon (Phase 3)** | [OK] | `scripts/gaf_daemon.py` Python 守护进程实现，统一称 **GafDaemon** 为权威名；原 `gaf_services.ps1` 兼容层已删除 |
 | **服务编排健康感知 (2026-08-29)** | [OK] | app 级健康探针 + 看门狗健康循环 + 状态灯服务矩阵；服务终端输出捕获 `debug/system/services/*.log` + ERROR 扫描 → 服务管理页 `/system/services`（系统页签） |
 | **命名归一化 (OQ-1~OQ-10)** | [OK] | 2026-08-29~30 全量收口：Worker/StateMachineEngine/emulator_brand/default-task-chain/ExecutionStep 等术语归一 + 设备发现权威统一（§4.3） |
 | Desktop | 🔧 | Electron 框架已搭建 (待 M2 完整集成) |
@@ -926,7 +926,7 @@ desktop/
 
 ### 15.3 缩减建议（按运行形态裁剪）
 
-1. **纯手动线性任务**：只保留 **redis + backend + worker + frontend** 4 个进程；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（或 `gaf_services.ps1 start` 兼容层）。
+1. **纯手动线性任务**：只保留 **redis + backend + worker + frontend** 4 个进程；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（`python scripts/gaf_daemon.py start`）。
 2. **无人值守/循环/夜间**：什么都不用加 —— 进程内调度器已按 `beat_schedule` 跑全部定时任务。
 3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、vite dev server（build 后静态托管）、Electron 壳（不打包）、GafDaemon（手动起服务）。
 4. **不可裁的骨架**：redis（WS layer）、backend、worker、frontend —— 这 4 个是所有形态的基础，与单/多设备无关。

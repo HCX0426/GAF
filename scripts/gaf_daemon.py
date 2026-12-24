@@ -9,6 +9,7 @@ GAF 服务守护进程 — 进程管理 + 看门狗自动重启 (TD-352).
   - status:   显示各服务进程状态 (含 daemon 状态)
   - daemon:   前台模式 (调试用, Ctrl+C 退出)
   - monitor:  仅启动看门狗 (不启动服务, 用于外部启动场景)
+  - logs:    实时 tail 各服务终端日志 (debug/system/services/<name>.log)
 
 PID 文件: debug/gaf_daemon.pid — 单例检测 + stop 定位
 
@@ -17,6 +18,7 @@ PID 文件: debug/gaf_daemon.pid — 单例检测 + stop 定位
     python scripts/gaf_daemon.py status     # 查看状态
     python scripts/gaf_daemon.py stop       # 停止所有服务 + 终止 daemon
     python scripts/gaf_daemon.py daemon     # 前台模式 (调试)
+    python scripts/gaf_daemon.py logs       # 实时 tail 服务日志 (Ctrl+C 退出)
 """
 
 import contextlib
@@ -332,6 +334,47 @@ def service_log_path(name: str) -> Path:
     return SERVICE_LOG_DIR / f"{name}.log"
 
 
+def _tail_service_logs() -> None:
+    """实时 tail 所有服务终端日志 (带 service 前缀), Ctrl+C 退出.
+
+    原为 gaf_services.ps1 的 logs 命令 (PowerShell Start-Job 并行 tail)。
+    迁到 Python 后日志目录统一取 SERVICE_LOG_DIR, 不再硬编码 debug/ 下的
+    run.log / agent.log / frontend.log (那三个文件名早已不落盘)。
+    """
+    logs = sorted(SERVICE_LOG_DIR.glob("*.log"))
+    print("=" * 40)
+    print("  GAF 统一日志查看 (Ctrl+C 退出)")
+    print("=" * 40)
+    if not logs:
+        print(f"❌ 无日志文件: {SERVICE_LOG_DIR}")
+        print("   请先启动服务: python scripts/gaf_daemon.py start")
+        return
+    for path in logs:
+        size_kb = round(path.stat().st_size / 1024, 1)
+        print(f"  [{path.stem}] {path} ({size_kb} KB)")
+    print("\n实时 tail 中 (Ctrl+C 退出)...")
+
+    positions = {path: max(path.stat().st_size - 4096, 0) for path in logs}
+    try:
+        while True:
+            for path in logs:
+                try:
+                    with open(path, "rb") as fh:
+                        fh.seek(positions[path])
+                        chunk = fh.read()
+                        positions[path] = fh.tell()
+                except OSError:
+                    continue
+                if not chunk:
+                    continue
+                text = chunk.decode("utf-8", errors="replace")
+                for line in text.splitlines():
+                    print(f"[{path.stem}] {line}")
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        print("\n日志查看退出")
+
+
 def _open_service_log(name: str) -> BinaryIO | None:
     """打开服务终端日志文件 (追加模式), 超过阈值则先轮转为 <name>.log.1.
 
@@ -416,7 +459,7 @@ def build_services(cfg: dict) -> dict:
             "cmd": [
                 str(PYTHON_EXE), "-m", "daphne",
                 "config.asgi:application",
-                "-b", "0.0.0.0",
+                "-b", "127.0.0.1",
                 "-p", str(backend_port),
                 "--verbosity", "1",
             ],
@@ -1123,13 +1166,14 @@ def main():
 
     if len(sys.argv) < 2:
         print("用法: python scripts/gaf_daemon.py <command>")
-        print("命令: start, stop, restart, status, daemon, monitor")
+        print("命令: start, stop, restart, status, daemon, monitor, logs")
         print("  start   - detached 启动所有服务 + 看门狗 (立即返回)")
         print("  stop    - 停止所有服务 + 终止 daemon")
         print("  restart - stop + start")
         print("  status  - 显示 daemon + 服务状态")
         print("  daemon  - 前台模式启动 (调试用, Ctrl+C 退出)")
         print("  monitor - 仅看门狗模式 (不启动服务)")
+        print("  logs    - 实时 tail 各服务终端日志 (Ctrl+C 退出)")
         sys.exit(1)
 
     command = sys.argv[1]
@@ -1257,8 +1301,13 @@ def main():
         manager.start_all()
         return
 
+    # ── logs: 实时 tail 服务终端日志 (原 gaf_services.ps1 唯一保留能力) ──
+    if command == "logs":
+        _tail_service_logs()
+        return
+
     print(f"未知命令: {command}")
-    print("支持的命令: start, stop, restart, status, daemon, monitor")
+    print("支持的命令: start, stop, restart, status, daemon, monitor, logs")
     sys.exit(1)
 
 

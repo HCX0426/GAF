@@ -182,7 +182,7 @@ TaskChain execute → TaskChainExecution(PENDING) → dispatch_chain_node
 
 ### 3.3 启动脚本 (开发模式)
 
-> 开发环境使用 `scripts/gaf_daemon.py` 管理服务生命周期（启动/停止/状态检查）。`scripts/gaf_services.ps1` 作为兼容层，将命令委托给 `gaf_daemon.py`。
+> 开发环境使用 `scripts/gaf_daemon.py` 管理服务生命周期（启动/停止/状态检查/日志 tail），是唯一入口（原 `gaf_services.ps1` 兼容层已删除）。
 
 `gaf_daemon.py` 实现顺序启动，每个步骤包含：
 
@@ -481,9 +481,6 @@ python scripts/gaf_daemon.py daemon
 
 # 停止所有服务
 python scripts/gaf_daemon.py stop
-
-# 兼容层：也支持通过 gaf_services.ps1 操作
-.\scripts\gaf_services.ps1 status
 ```
 
 ### 6.4 已知限制

@@ -27,7 +27,7 @@ GAF/
 ├── rules/            # AI 行为约束（project_rules / env-hardrules）
 ├── skills/           # GAF 专属技能（pipeline-task-diagnosis）
 ├── dev-skills/       # 通用开发技能集（git 子模块，入口 dev-skills/AGENTS.md）
-├── scripts/          # 开发脚本（gaf_services.ps1 统一服务管理 / gaf_init / setup-dev-env 等）
+├── scripts/          # 开发脚本（gaf_daemon.py 统一服务管理 / gaf_init / setup-dev-env 等）
 ├── resources/        # 资源包示例（Arknights/BrownDust-II）
 └── .env.example      # 环境配置模板
 ```
@@ -67,31 +67,16 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
 
 部署完成后，所有软件都落在 `D:\code\environment`，不会污染 C 盘。
 
-### 一键启动 (唯一实例, N194)
+### 一键启动 (唯一实例, GafDaemon)
+
+服务编排入口只有一个：`scripts/gaf_daemon.py`（原 `gaf_services.ps1` 兼容层已删除）。
 
 ```powershell
-# 启动 Redis + Backend + Worker + Frontend (启动前自动杀已有实例, 确保唯一)
-powershell -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 start
-
-# 停止全部 (反向: Frontend → Worker → Backend → Redis)
-powershell -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 stop
-
-# 重启全部
-powershell -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 restart
-
-# 查看状态
-powershell -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 status
-
-# 看日志
-powershell -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 logs
-```
-
-`gaf_services.ps1` 是兼容层，实际委托 `scripts/gaf_daemon.py`。也可以直接调 daemon：
-
-```powershell
-python scripts/gaf_daemon.py start     # 后台启动全部 + 看门狗，立即返回
+python scripts/gaf_daemon.py start     # 启动 Redis + Backend + Worker + Frontend (后台 + 看门狗，立即返回)
 python scripts/gaf_daemon.py status    # daemon + 各服务状态
-python scripts/gaf_daemon.py stop      # 停全部
+python scripts/gaf_daemon.py stop      # 停全部 (反向: Frontend → Worker → Backend → Redis)
+python scripts/gaf_daemon.py restart   # 重启全部
+python scripts/gaf_daemon.py logs      # 实时 tail 各服务终端日志 (Ctrl+C 退出)
 python scripts/gaf_daemon.py daemon    # 前台模式（调试用，Ctrl+C 退出）
 ```
 

@@ -19,7 +19,7 @@ last_updated: 2026-09-01
 ## 测试设备与环境准备
 
 > E 组（设备）与 K 组（核心链路）相关用例**必须先准备并注册在线设备**，否则只能标"环境限制"并回填，不能当作通过。
-> 设备注册链路：设备/模拟器启动 → **Worker（Agent 进程）在线**（`gaf_services.ps1 status` 或设备页 Worker 健康面板确认）→ 设备页扫描/注册 → 设备状态 online。
+> 设备注册链路：设备/模拟器启动 → **Worker（Agent 进程）在线**（`python scripts/gaf_daemon.py status` 或设备页 Worker 健康面板确认）→ 设备页扫描/注册 → 设备状态 online。
 
 | 设备 | 覆盖用例 | 准备步骤 |
 |------|---------|---------|
@@ -50,7 +50,7 @@ last_updated: 2026-09-01
 
 ```powershell
 # 1) 确保服务在线（若已启动可跳过）
-pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 status
+.venv\Scripts\python.exe scripts/gaf_daemon.py status
 # 2) 全量 E2E（含真实无头浏览器 46 路由 smoke + 7 场景）
 .venv\Scripts\python.exe scripts/e2e/run_all.py
 # 3) 失败详情落盘 .trash/.e2e-failures.log + .ai-memory/ops/why-skipped.md

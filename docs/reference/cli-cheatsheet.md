@@ -224,7 +224,7 @@ python -m src record --device <id> --output <file>
 python scripts/gaf_daemon.py start     # 后台启动全部 + 看门狗
 python scripts/gaf_daemon.py status    # 状态
 python scripts/gaf_daemon.py stop      # 停止
-powershell -File scripts/gaf_services.ps1 logs   # 看日志
+python scripts/gaf_daemon.py logs      # 实时 tail 服务日志 (Ctrl+C 退出)
 
 # 数据库 (SQLite)
 sqlite3 /path/to/db.sqlite3 "SELECT * FROM sqlite_master;"
