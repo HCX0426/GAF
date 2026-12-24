@@ -127,7 +127,7 @@
 
 - ❌ 禁止只当前对话生效 / 只写 lessons 不更新 rules / 小改动过度分发 (N170) / 假沉淀(说"应该沉淀"不调工具) → ✅ "应该沉淀"=同回复内立即 Write/Edit
 - ✅ 沉淀判定问法、分层与升级标准、写入门槛、防膨胀口径见 `dev-skills/docs/lessons-rules.md` §2 会话内触发 / §3 写入门槛 / §4 追加方式; 沉淀验证必列实际修改文件路径 (N172 evidence); 治理评估 N189 区分"必需治理"vs"形式化", 禁以文件数判定
-- ✅ commit message 不写规则编号 (N208): 写 N## 被 M2 当声称核验 diff 证据, 无证据触发 `REVIEW_TRIGGERED`; 仅 diff 真有证据才写; 沉淀效率 3 优化: frontmatter 必填+Glob 验证路径+Grep 定位并行 Edit
+- ✅ commit message 不写规则编号 (N208): 写 N## 被 M2 当声称核验 diff 证据, 无证据触发 `REVIEW_TRIGGERED`; 仅 diff 真有证据才写; 判定器按 `\bN\d{2,4}\b` 全量抽取, 连文件名/路径里的编号 (如 `_workflow-reflection.md §N91`) 也算声称, 同样规避; 沉淀效率 3 优化: frontmatter 必填+Glob 验证路径+Grep 定位并行 Edit
 - 完整清单见 `dev-skills/docs/lessons-rules.md` §2 会话内触发 / §3 写入门槛 / §4 追加方式 / §5 升级标准 + `project_rules.md §6`
 
 ### 功能型模块审计检查清单（2026-09-01 沉淀）

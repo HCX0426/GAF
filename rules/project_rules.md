@@ -88,8 +88,9 @@
 - 按 spec 粒度提交：同一 spec 全部阶段完成后 1 次 commit；各阶段只 add 不 commit；**spec 完成即 commit（自决不问用户），commit 后停下等用户再开下一 spec**——"完成即提交 vs 完成后停下"唯一定义
 - 分段提交（>500 行/跨模块/DB 迁移/API 契约）保证回滚精度
 - commit 前必本地验证（lint + test + sync 或显式标注已知问题）
-- message 格式 `<type>(<scope>): <subject>`（type ∈ feat/fix/refactor/docs/test/chore/perf/build/ci）
-- ❌ 空 commit / 敏感文件 commit（先加 .gitignore）/ message 写 N## 声称（M2 核验 diff 证据，无证据阻塞）
+- message 格式与「不带凭据 / 空 commit」的通用纪律见 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」；
+  type 枚举以 `.github/workflows/pr-check.yml` 的 PR title 正则为准（本文件不复述）
+- ❌ message 写 N## 声称（M2 核验 diff 证据，无证据阻塞）
 - **N176**: 一次对话内多 spec 合并 1 次 commit；hash 回填 spec 文件；message 含所有 spec 名
 - **TD-380 元数据 commit 收敛**: 每 spec ≤1 条 metadata commit — 归档+hash 回填+状态表更新+active 副本移除合为 1 条 `docs(sXX): archive + hash backfill + features record` commit（紧邻功能 commit 后）；禁止拆多条 docs commit；`auto_archive_specs.py` 仅检查不自动提交
 
@@ -104,7 +105,8 @@
 
 ### 3.7 L3 循环模式（GAF 被动触发机制）
 - 触发与流程: 扫描 9 维度 → 分级 [A]立即修/[B]登记 TD/[C]wontfix → [A] 开 spec → 终止判定 → 实测验证 → 七维度评估
-- 终止条件: 连续 2 轮无新增 [A]+[B] / ≥15 轮上下文告警 / 用户叫停 / 连续 2 spec 强制停下 / 弱触发 1 spec 后停
+- 终止条件: 通用 Round 终止口径（含「连续 2 轮无新增」）见 `dev-skills/docs/code-standards.md`
+  「任务反思分级清单」；GAF 追加的阈值：≥15 轮上下文告警 / 用户叫停 / 连续 2 spec 强制停下 / 弱触发 1 spec 后停
 - 涉及 UI/WS/Agent 修改才启动浏览器实测；纯逻辑跑 pytest 即可
 
 ### 3.8 沉淀纪律（指针）
@@ -150,6 +152,7 @@ M2 复盘按 Q1-Q4 模板写回 claimed-activation.md，否则 pre-commit 阻塞
 GAF 增量: 报告写进对应 spec 的 `docs/specs/active/`。
 
 ### 4.12 N## 出清机制（强制 — v9.2 Spec A）
+- 防膨胀的通用口径（合并同主题 / 归档不删）见 `dev-skills/docs/lessons-rules.md` §6；GAF 收紧为下面的硬上限：
 - **Active 硬上限 35 条**（`promote_lessons.py` `ACTIVE_N_CAP`）：超限时机械出清最陈旧条目到 archived-lessons.md
 - 出清判据（全满足）: last_triggered >30 天 && trigger_count ≤5 && 未被 rules 层引用（阈值单一权威源在 `.ai-memory/meta/failure-modes.md` N## 出清节）；棘轮语义——有候选未清则 check-cap 阻塞 commit，无可候选放行；编号永不复用
 - **新增门槛（强制 — 治理瘦身 gate-1）**: 新 N## 入库前必问"未来 30 天会触发 ≥3 次吗?"；不会 → 只进 lessons/，不进 rules + Active 索引；防"一次性事故 → 永久规则"膨胀

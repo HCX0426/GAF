@@ -499,7 +499,7 @@ git branch --no-merged main
 cd D:\code\GAF
 git log --oneline -30
 ```
-- 检查最近 30 个 commit 是否遵循 `<type>(<scope>): <subject>` 格式
+- 检查最近 30 个 commit 的 message 是否合规（格式与纪律见 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」，本表不复述）
 - type 枚举以 `.github/workflows/pr-check.yml` 的 PR title 正则为准（本表不复述）
 - ❌ 不规范的 commit 超过 3 个需标注
 
@@ -1176,6 +1176,6 @@ npm info antd peerDependencies
 ## 注意事项
 
 - **不修复，只报告**：月度检查的目的是发现问题，修复需走正式的 bug_fix / refactor 流程
-- **诚实标记**：✅ 必须基于实测命令输出，禁止主观断言（N126/N128）
+- **诚实标记**：证据口径见 `dev-skills/docs/code-standards.md`「宣称完成前的证据口径」（本仓落点 N126/N128）
 - **历史可追溯**：报告按月归档，可对比趋势
-- **聚焦可行动项**：报告末尾的"建议行动项"应可直接转为 TD 登记或 plan 子任务
+- **聚焦可行动项**：报告末尾的"建议行动项"按 A/B/C 三态处理（定义见 `dev-skills/docs/code-standards.md`「任务反思分级清单」），可直接转为 TD 登记或 plan 子任务

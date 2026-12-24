@@ -695,14 +695,11 @@ PR 描述中必须回答：
 - [ ] ID 参数是否使用 `number` 类型？
 - [ ] 是否有浏览器测试截图证明功能正常？
 
-### 6.3 Git Hook 建议
+### 6.3 Git Hook
 
-```bash
-# .git/hooks/pre-commit（可选）
-# 提交前自动运行快速检查
-npm run typecheck  # 或 tsc --noEmit
-npm run lint        # 或 eslint src/
-```
+pre-commit 接法（暂存范围、A/B 组顺序）见 `dev-skills/skills/quality-gates/SKILL.md` §7，
+本仓实际挂载哪些 hook 见 `docs/architecture/cross-cutting/pre-commit-stages.md` §3。
+手写 `.git/hooks/pre-commit` 是反例——本仓由 `pre-commit` 框架统一管理。
 
 ---
 

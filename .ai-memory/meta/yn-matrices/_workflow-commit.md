@@ -27,7 +27,7 @@ related_files:
 | N95 (分级分发) | `dev-skills/docs/lessons-rules.md` §3 写入门槛 + §5 升级标准 + §6 防膨胀; 落点见 `project_rules.md §3.8` + lesson 文件 frontmatter `priority` 字段 | grep `priority:.*high\|priority:.*medium` .ai-memory/lessons/*.md |
 | N96 (L1/L2/L3 加载) | `scripts/gaf_init.sh` (L1) + `sync_ai_memory.py` (L3) + Read 计数 in session | `bash scripts/gaf_init.sh` exit 0 + sync_ai_memory.py --query 返回条数 |
 | N97 (evidence 必须进仓库) | `.gitignore` 知识系统段 (evidence/ 明确标注"必须 commit") + `evidence/YYYY-MM-DD/<task>/` 已填产物 + commit 内 `git ls-files` 结果 | `git ls-files .ai-memory/evidence \| wc -l` > 0 且 `git status` 无 evidence 未跟踪项 |
-| N114 (pre-commit staged-only) | `.pre-commit-config.yaml` 4 hook `pass_filenames: true` + `types: [file]` | `grep "pass_filenames\|types:" .pre-commit-config.yaml` |
+| N114 (pre-commit staged-only) | `.pre-commit-config.yaml` 里带 `pass_filenames: true` + `types: [file]` 的本地 hook（数量以该文件为准，本行不抄数字）；hook 清单与折叠理由见 `docs/architecture/cross-cutting/pre-commit-stages.md` §3 | `grep "pass_filenames\|types:" .pre-commit-config.yaml` |
 | N117 (决策树 changelog) | **已退役 (2026-12-22)**: sync_skills/决策树 changelog 机制随 .skills/ 迁移删除, 本文不再列检查项 | N/A |
 | N122 (scripts/ 维护) | `scripts/frontmatter.py` 复用 + `sync_docs_index.py` 重建 + e2e documentation 场景 | `pytest scripts/tests/test_e2e_run_all.py -k documentation` |
 | N124/N125/N126 (工作流治理 + .trash + 诚实标记) | `.trash/README.md` manifest + grep "(N126 验证)" + `pending-roadmap.md §二.20` | `ls .trash/` + `grep "(N126 验证)" docs/` |
@@ -44,9 +44,9 @@ related_files:
 
 | # | 检查项 | Y/N |
 |:-:|--------|:---:|
-| 1 | 候选教训经用户确认后才写入 (lessons-rules §3 写入门槛)? | |
-| 2 | 新教训先查重, 同根因合并到原条目并累计日期 (§4)? | |
-| 3 | 同一教训 ≥3 个独立日观察到 → 转移升级为常驻标准, 原条目留痕不删 (§5)? | |
+| 1 | 候选教训经用户确认后才写入（门槛见 §3）? | |
+| 2 | 新教训先查重, 同根因合并到原条目（做法见 §4）? | |
+| 3 | 达升级条件的教训已转移为常驻标准, 原条目留痕不删（条件见 §5）? | |
 | 4 | 会话内纠正 → 落 lessons/rules; 跨项目通用编码陷阱 → dev-skills `code-pitfalls` | |
 | 5 | 未把小改动过度分发 (反例: 一条 commit 弹窗规则铺到 7 个文件) | |
 

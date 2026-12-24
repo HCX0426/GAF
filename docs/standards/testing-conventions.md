@@ -8,7 +8,7 @@ key_decisions:
   - 前端用 Vitest + jsdom + @testing-library/react，测试文件同级 __tests__/
   - E2E 分两层：Python Playwright（scripts/e2e/scenarios/）+ TypeScript Playwright（frontend/e2e/）
   - 后端覆盖率 fail_under=30（pyproject.toml），前端 vitest 阈值 lines=40
-  - 覆盖率目前**不进门禁**（手动跑）——原因与接入方案见 §6
+  - 覆盖率目前**不进门禁**——当前状态、原因与接入方案见 §6
 ---
 
 # GAF Testing Conventions

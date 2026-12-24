@@ -32,7 +32,7 @@ last_manual_edit: 2026-07-23
 **归档/退役触发条件** (按 `archived-lessons.md` 四档判定):
 1. **dormant → 归档(deprecated)**: dormant (家族合并子条目) 超过 6 个月 + 无新复发 + 无 Y/N 矩阵引用
 2. **Active → 退役(retired)**: M0.M 闭环 (硬约束已沉淀到 rules/skills, 不再需要独立索引)
-3. **Active → 归档(deprecated)**: 近 30 天无触发 + 无 Y/N 矩阵引用 (罕见场景)
+3. **Active → 归档(deprecated)**: 近 30 天无触发 + 无 Y/N 矩阵引用 (罕见场景；防膨胀通用口径见 `dev-skills/docs/lessons-rules.md` §6，本节只是 GAF 的收紧值)
 
 **归档/退役流程**:
 1. AI 在 L3-1 扫描时主动检查 Active 段 N## 的 last-triggered 时间
