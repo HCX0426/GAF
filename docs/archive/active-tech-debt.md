@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
+last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 4 项待修 (TD-426/427 2026-09-05, TD-429 覆盖率阈值未生效, TD-432 magpie 接入口径)
+> **状态**: 🔧 2 项待修 (TD-426/427 2026-09-05)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -78,63 +78,3 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 
 ---
 
-## TD-429: 覆盖率阈值配了但没进门禁，等于没生效 (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P2
-- **登记时间**: 2026-12-24
-- **来源**: 通用层审计发现「文档声称的机制脚本里没有」时顺带查出
-- **症状**: `pyproject.toml` 写了 `fail_under = 30`，`frontend/vitest.config.ts` 写了 lines=40
-  等四项阈值，`testing-conventions.md` 也写「覆盖率不达标 = commit 失败」——但
-  `gate-manifest.json` 的 4 个步骤没有一个带 `--cov`，pre-commit 不跑，
-  `.github/workflows/ci.yml` 的三条 pytest 也不带；`pytest-cov` 根本不在依赖里。
-  也就是说覆盖率从 CI 到本地全程无人测量，阈值恒真。
-- **根因**: 阈值与文档先落地，测量环节后补时漏了——典型「搬一半」，是最安静的死法
-  （配置看着存在、实际空转）
-- **影响**: 覆盖率只会跌不会涨，没人知道真实水位；`fail_under=30` 给人「有守门」的错觉
-- **修复方案**: 二选一，需先量出现状再定——
-  ① 接进门禁：加 `pytest-cov` 依赖，`backend-pytest` 步骤改 `--cov=backend --cov-report=json`，
-  再接通用层 `dev-skills/scripts/coverage_checks.py`（`floor` + `diff` 两把尺子，
-  只靠全局 `fail_under` 挡不住「单个文件烂到底、其余都很高」），需新建 `coverage-checks.json`；
-  ② 明确不接：删掉 `pyproject.toml` 的 `fail_under` 与 vitest 的四项阈值，
-  让配置不再暗示有门禁，`testing-conventions.md` §6 只留手动跑法
-- **验证标准**: 选 ① 时 `gate.py --full` 里能看到覆盖率步骤、故意降覆盖会判红；
-  选 ② 时 `rg -n 'fail_under' pyproject.toml` 为空且文档不再声称「不达标即 commit 失败」
-- **何时修**: 用户决定方向后；优先级 P2（当前不阻塞开发，但会持续误导读数）
-
----
-
-## TD-432: magpie 网关接入未对齐官方 integrating.md 的三条（XDG_CONFIG_HOME / 只读 settings.json / 目录字段透传） (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P2
-- **登记时间**: 2026-12-25
-- **来源**: 用户要求「配置 LLM 这块两个项目也参考 magpie 的 GitHub 改」。实读官方文档
-  `docs/integrating.md` §1「Talk to the gateway」（https://github.com/yetone/magpie/blob/main/docs/integrating.md ）后逐条比对
-- **已符合的**（不要动）: `backend/settings/views.py` 的 `_magpie_base_url()` 读
-  `settings.json` 的 `port`、缺省 3425；`magpie_models_view()` 先 `GET /api/hello`
-  校验 `name == "magpie"` 再 `GET /v1/models`；请求带 `Bearer magpie-gaf` 让 Usage 按应用名记账；
-  任何一步失败返回 `available=false` 而非报错。这四点与文档一致
-- **症状**: ① `_magpie_base_url()` 只拼 `Path.home()/".config"`，文档要求的
-  `$XDG_CONFIG_HOME/magpie/settings.json` 没走；② `magpie_models_view()` 只取 `id`，
-  文档给的 `display_name` / `context_window` / `max_output_tokens` / `supported_reasoning_levels`
-  全丢了，用户选模型时看不到上下文长度；③ 文档「Read that file, never write it」这条约束
-  在代码与文档里都没有落成显式规矩，后人容易去写 magpie 的配置
-- **根因**: 接入时按「先跑起来」做的最小实现，只补了必需的端口与模型 id，文档里
-  「可选但对用户有用」的字段与路径口径没跟上
-- **影响**: 设了 `XDG_CONFIG_HOME` 的机器读不到真实端口（退回 3425，端口被改过就连不上）；
-  模型下拉只有裸 id，看不出上下文长度；「只读」没有文字约束，存在被后来人违反的风险
-- **修复方案**:
-  ① 抽一个 `magpie_settings_path()`：`XDG_CONFIG_HOME` 有值 → `$XDG_CONFIG_HOME/magpie/settings.json`，
-     否则 `~/.config/magpie/settings.json`（Windows 上 `.config` 就在用户目录下，**不要**改用 `%APPDATA%`）。
-     `_magpie_base_url()` 改为调它
-  ② `magpie_models_view()` 的模型项从 `id` 扩成
-     `{"id", "display_name", "context_window", "max_output_tokens", "owned_by", "reasoning"}`，
-     前端 `AiConfigPage.tsx` 的下拉副标题显示 `display_name` 与上下文长度；
-     **不新增页面、不新增门禁步骤**
-  ③ 在 `docs/standards/backend-conventions.md` 加一条：magpie 的 `settings.json` 只读不写，
-     路径解析统一走 `magpie_settings_path()`，禁止各处自己拼 `Path.home()/".config"`
-- **验证标准**: `XDG_CONFIG_HOME` 指到临时目录并写入 `port: 9999` 时 `_magpie_base_url()` 返回 9999；
-  未设该变量时回落到 `~/.config`；`rg -n 'magpie.*settings\.json' backend/` 里除
-  `magpie_settings_path()` 外无第二处拼接；前端 magpie 档下拉能看到上下文长度
-- **何时修**: 下一个 settings 相关 spec 一并做；优先级 P2（不阻塞使用，影响端口改过与选模型两类机器）

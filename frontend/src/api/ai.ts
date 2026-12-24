@@ -127,12 +127,24 @@ export async function testLlmProvider(id: number): Promise<LlmTestResult> {
   return res.data;
 }
 
+/** 本机 magpie 网关目录里的一行。缺的字段后端不塞空值，含义是「网关没说」。 */
+export interface MagpieModelInfo {
+  id: string;
+  display_name?: string;
+  owned_by?: string;
+  context_window?: number;
+  max_output_tokens?: number;
+  reasoning?: boolean;
+}
+
 /** 本机 magpie 网关的模型目录（GET /settings/llm/magpie-models/）。
- * 网关没起时后端返回 available=false 而不是报错 —— 调用方据此退回手动输入。 */
+ * 网关没起时后端返回 available=false 而不是报错 —— 调用方据此退回手动输入。
+ * `models` 是 `catalog` 的 id 投影，两者 id 集合恒等。 */
 export interface MagpieModelsResponse {
   available: boolean;
   base_url: string;
   models: string[];
+  catalog?: MagpieModelInfo[];
   reason?: 'unreachable' | 'not_magpie' | null;
 }
 

@@ -736,6 +736,11 @@ DATABASES = {
 - 关键路径（创建/删除/支付/权限）必加 INFO/WARN 日志
 - 配置 12-factor：环境变量 + `django-environ`
 - ❌ 禁止硬编码密钥/URL/端口
+- **外部应用自己的配置只读不写**：magpie 网关的 `settings.json` 归 magpie 管，本项目
+  只读它拿端口，任何代码不得写它（写了就是两个应用之间多出第二个事实源）。
+  路径统一走 `backend/settings/views.py::magpie_settings_path()`（`XDG_CONFIG_HOME`
+  优先，否则 `~/.config/magpie/settings.json`；Windows 上 `.config` 就在用户目录下，
+  **不要**改用 `%APPDATA%`）。别处禁止再拼 `Path.home() / ".config"`。
 
 ## 14. 禁止清单
 

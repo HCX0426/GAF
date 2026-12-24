@@ -44,6 +44,7 @@ import {
   testLlmConnection,
   testLlmProvider,
   type LlmProviderConfig,
+  type MagpieModelInfo,
 } from '@/api/ai';
 import { useTranslation } from '@/i18n';
 import PageWrapper from '@/components/Common/PageWrapper';
@@ -99,6 +100,12 @@ const PROVIDER_PRESETS: Record<
 /** Default API key for the local magpie gateway — only used to tag Usage rows. */
 const MAGPIE_API_KEY = 'magpie-gaf';
 
+/** 网关目录行的副标题：显示名 · 上下文窗口。两件都没有就返回空串（不显示副标题）。 */
+function magpieHint(m: MagpieModelInfo): string {
+  const ctx = m.context_window ? `${Math.round(m.context_window / 1000)}K 上下文` : '';
+  return [m.display_name, ctx].filter(Boolean).join(' · ');
+}
+
 /** Connection test result interface */
 interface TestResult {
   success: boolean;
@@ -121,8 +128,9 @@ export function AiConfigPage() {
   // testingProviderId: which provider card's test button is loading
   const [testingProviderId, setTestingProviderId] = useState<number | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  // Models pulled live from the magpie gateway (empty = fall back to the tags input)
-  const [magpieModels, setMagpieModels] = useState<string[]>([]);
+  // 本机 magpie 网关现拉的目录（空 = 退回手填标签输入）。带显示名与上下文长度，
+  // 因为同一行 id 在不同网关里可能指向不同的上下文窗口 —— 用户要看得见才敢选。
+  const [magpieCatalog, setMagpieCatalog] = useState<MagpieModelInfo[]>([]);
   // editing === undefined -> closed; null -> new; object -> edit existing
   const [editing, setEditing] = useState<LlmProviderConfig | null | undefined>(undefined);
 
@@ -130,6 +138,17 @@ export function AiConfigPage() {
   // Live model list from the form's available_models tags input — drives the
   // default_model Select options so the two fields stay in sync.
   const modelOptions = Form.useWatch('available_models', form);
+  // 网关目录选项：主行是 id（存进去的就是它），副标题是显示名 + 上下文长度。
+  // 网关没起或目录为空时退回纯 id 列表（手填的标签），两边的 value 形状一致。
+  const magpieOptions = magpieCatalog.map((m) => ({
+    value: m.id,
+    label: m.id,
+    hint: magpieHint(m),
+  }));
+  const plainModelOptions = (modelOptions || []).map((m: unknown) => ({
+    value: String(m),
+    label: String(m),
+  }));
 
   /** Load all LLM provider configs from backend */
   const loadProviders = async () => {
@@ -201,16 +220,20 @@ export function AiConfigPage() {
       fetchMagpieModels()
         .then((res) => {
           if (res.base_url) form.setFieldValue('api_base', res.base_url);
-          const models = res.available ? res.models : [];
-          setMagpieModels(models);
-          if (models.length > 0) {
-            form.setFieldValue('available_models', models);
-            form.setFieldValue('default_model', models[0]);
+          // catalog 缺（旧后端）时按 id 投影补一份，界面行为不变。
+          const catalog: MagpieModelInfo[] = res.available
+            ? (res.catalog ?? res.models.map((id) => ({ id })))
+            : [];
+          setMagpieCatalog(catalog);
+          if (catalog.length > 0) {
+            const ids = catalog.map((m) => m.id);
+            form.setFieldValue('available_models', ids);
+            form.setFieldValue('default_model', ids[0]);
           }
         })
-        .catch(() => setMagpieModels([]));
+        .catch(() => setMagpieCatalog([]));
     } else {
-      setMagpieModels([]);
+      setMagpieCatalog([]);
     }
   };
 
@@ -580,22 +603,32 @@ export function AiConfigPage() {
             <Select
               showSearch
               placeholder={t('ailab.placeholder_select_default_model')}
-              options={(magpieModels.length > 0 ? magpieModels : modelOptions || []).map((m: unknown) => ({
-                value: String(m),
-                label: String(m),
-              }))}
+              options={magpieCatalog.length > 0 ? magpieOptions : plainModelOptions}
+              optionRender={(opt) => {
+                const hint = (opt.data as { hint?: string }).hint;
+                return hint ? (
+                  <div className="gaf-flex gaf-flex-col">
+                    <span>{opt.label}</span>
+                    <span className="gaf-text-xs" style={{ opacity: 0.65 }}>
+                      {hint}
+                    </span>
+                  </div>
+                ) : (
+                  <span>{opt.label}</span>
+                );
+              }}
             />
           </Form.Item>
           <Form.Item
             name="available_models"
             label={t('ailab.label_models_list')}
-            extra={magpieModels.length > 0 ? t('ailab.msg_magpie_models_loaded') : t('ailab.msg_models_placeholder')}
+            extra={magpieCatalog.length > 0 ? t('ailab.msg_magpie_models_loaded') : t('ailab.msg_models_placeholder')}
           >
             <Select
               mode="tags"
               placeholder={t('ailab.placeholder_models_tags')}
-              open={magpieModels.length > 0 ? undefined : false}
-              suffixIcon={magpieModels.length > 0 ? undefined : null}
+              open={magpieCatalog.length > 0 ? undefined : false}
+              suffixIcon={magpieCatalog.length > 0 ? undefined : null}
               tokenSeparators={[',', '，', '\n']}
             />
           </Form.Item>

@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import logging
+import os
 import sys
 import zipfile
 from pathlib import Path
@@ -317,21 +318,58 @@ def unattended_strategy_view(request):
 MAGPIE_DEFAULT_PORT = 3425
 
 
+def magpie_settings_path() -> Path:
+    """magpie 网关的 ``settings.json`` 路径（**只读，任何代码不得写它**）。
+
+    口径照官方 ``docs/integrating.md`` §1：``$XDG_CONFIG_HOME/magpie/settings.json``，
+    未设该变量时 ``~/.config/magpie/settings.json``（Windows 上 ``.config`` 就在用户
+    目录下，**不要**换成 ``%APPDATA%`` —— magpie 自己不这么放）。
+    路径解析只此一处：别处禁止再拼 ``Path.home()/".config"``。
+    """
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "magpie" / "settings.json"
+
+
 def _magpie_base_url() -> str:
     """本机 magpie 网关的 OpenAI 兼容 base。
 
-    端口读 ``~/.config/magpie/settings.json`` 的 ``port``; 该字段本机实测不存在,
-    网关固定在 3425, 因此读不到就用 3425 兜底。路径按 home 拼, 不写死绝对路径。
+    端口读 ``magpie_settings_path()`` 的 ``port``; 该字段本机实测不存在,
+    网关固定在 3425, 因此读不到就用 3425 兜底。**只读不写**：magpie 是别人管的
+    配置，写它等于在两个应用之间制造第二个事实源。
     """
     port = MAGPIE_DEFAULT_PORT
     try:
-        settings_file = Path.home() / ".config" / "magpie" / "settings.json"
+        settings_file = magpie_settings_path()
         if settings_file.exists():
             raw = json.loads(settings_file.read_text(encoding="utf-8"))
             port = int(raw.get("port") or port)
     except (OSError, ValueError, TypeError) as exc:
         logger.debug("读取 magpie settings.json 失败, 用默认端口: %s", exc)
     return f"http://127.0.0.1:{port}"
+
+
+def _magpie_model_row(raw: object) -> dict | None:
+    """把网关 ``/v1/models`` 的一行整理成本项目要的形状；没有 ``id`` 的行丢弃。
+
+    官方文档给的字段里，这里只留**选模型时真用得上**的几件：``display_name``（界面
+    显示名）、``context_window`` / ``max_output_tokens``（用户判断能不能塞下长文）、
+    ``owned_by``（哪个供应商）、``reasoning``（能不能开推理档）。原样透传整个对象
+    会把网关的内部字段漏进本项目契约，也会随网关升级漂移。
+    """
+    if not isinstance(raw, dict):
+        return None
+    model_id = raw.get("id")
+    if not model_id:
+        return None
+    row: dict = {"id": model_id}
+    for key in ("display_name", "owned_by", "context_window", "max_output_tokens"):
+        value = raw.get(key)
+        if value not in (None, "", []):
+            row[key] = value
+    if isinstance(raw.get("reasoning"), bool):
+        row["reasoning"] = raw["reasoning"]
+    return row
 
 
 @extend_schema(
@@ -348,13 +386,23 @@ def magpie_models_view(request):
     GET /api/v2/settings/llm/magpie-models/
 
     先用 ``GET /api/hello`` 确认对端确实是 magpie (而不是占着端口的别的东西),
-    再从 ``GET /v1/models`` 拉 id 列表。任何一步失败都返回 ``available=false`` 而不是报错 ——
+    再从 ``GET /v1/models`` 拉目录。任何一步失败都返回 ``available=false`` 而不是报错 ——
     前端据此退回手动输入, 不能因为网关没起就阻塞保存。
+
+    响应里的 ``models`` 是字符串 id 列表（前端表单的既有形状），``catalog`` 是同一批
+    模型的详细信息（显示名 / 上下文长度 / 供应商 / 是否支持推理），供下拉副标题用。
+    ``models`` 与 ``catalog`` 的 id 集合恒等，前者只是后者的投影。
     """
     import requests
 
     base = _magpie_base_url()
-    result = {"available": False, "base_url": f"{base}/v1", "models": [], "reason": None}
+    result = {
+        "available": False,
+        "base_url": f"{base}/v1",
+        "models": [],
+        "catalog": [],
+        "reason": None,
+    }
     try:
         hello = requests.get(f"{base}/api/hello", timeout=3)
         hello.raise_for_status()
@@ -368,8 +416,18 @@ def magpie_models_view(request):
         )
         resp.raise_for_status()
         data = resp.json() or {}
-        models = [m.get("id") for m in data.get("data", []) if m.get("id")]
-        result.update({"available": True, "models": models})
+        catalog = [
+            row
+            for row in (_magpie_model_row(m) for m in data.get("data") or [])
+            if row is not None
+        ]
+        result.update(
+            {
+                "available": True,
+                "models": [row["id"] for row in catalog],
+                "catalog": catalog,
+            }
+        )
     except Exception as exc:  # 网关没起是常态, 不是错误
         logger.info("magpie 网关不可用, 前端退回手动填模型: %s", exc)
         result["reason"] = "unreachable"

@@ -8,6 +8,9 @@ Covers Phase 1 of the AI-tab learning spec:
 - serializer exposes ``api_key_masked`` and never returns the raw key
 """
 
+import os
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 from django.test import TestCase, override_settings
@@ -17,6 +20,7 @@ from rest_framework.test import APIClient
 
 from accounts.factories import AdminUserFactory
 from settings.models import LLMConfig
+from settings.views import _magpie_base_url, magpie_settings_path
 
 
 def _unwrap(resp):
@@ -230,3 +234,72 @@ class TestMagpieModelsEndpoint(TestCase):
             body = _unwrap(self.client.get(self.url))
         self.assertFalse(body['available'])
         self.assertEqual(body['reason'], 'not_magpie')
+
+    def test_catalog_carries_display_name_and_limits(self):
+        """目录字段透传 (TD-432 ②): 选模型时看得见显示名与上下文长度。
+
+        官方 integrating.md 给的 ``display_name`` / ``context_window`` /
+        ``max_output_tokens`` / ``owned_by`` / ``reasoning`` 都要留下；缺的字段
+        不塞空值（前端据此判断"网关没说"），没有 id 的行整行丢弃。
+        """
+        hello = self._resp({'name': 'magpie'})
+        models = self._resp(
+            {
+                'data': [
+                    {
+                        'id': 'anthropic/claude-sonnet',
+                        'display_name': 'Claude Sonnet',
+                        'owned_by': 'anthropic',
+                        'context_window': 200000,
+                        'max_output_tokens': 8192,
+                        'reasoning': True,
+                        'modalities': ['text'],
+                    },
+                    {'id': 'group/cheap-first'},
+                    {'display_name': 'no id here'},
+                ]
+            }
+        )
+        with mock.patch('requests.get', side_effect=[hello, models]):
+            body = _unwrap(self.client.get(self.url))
+        self.assertEqual(body['models'], ['anthropic/claude-sonnet', 'group/cheap-first'])
+        self.assertEqual(
+            body['catalog'],
+            [
+                {
+                    'id': 'anthropic/claude-sonnet',
+                    'display_name': 'Claude Sonnet',
+                    'owned_by': 'anthropic',
+                    'context_window': 200000,
+                    'max_output_tokens': 8192,
+                    'reasoning': True,
+                },
+                {'id': 'group/cheap-first'},
+            ],
+        )
+
+
+class TestMagpieSettingsPath(TestCase):
+    """settings.json 的路径口径 (TD-432 ①): XDG_CONFIG_HOME 优先, 否则 ~/.config。"""
+
+    def test_xdg_config_home_wins(self):
+        with mock.patch.dict('os.environ', {'XDG_CONFIG_HOME': '/tmp/xdg'}, clear=False):
+            self.assertEqual(
+                magpie_settings_path(), Path('/tmp/xdg') / 'magpie' / 'settings.json'
+            )
+
+    def test_falls_back_to_home_config(self):
+        env = {k: v for k, v in os.environ.items() if k != 'XDG_CONFIG_HOME'}
+        with mock.patch.dict('os.environ', env, clear=True):
+            self.assertEqual(
+                magpie_settings_path(), Path.home() / '.config' / 'magpie' / 'settings.json'
+            )
+
+    def test_port_read_from_the_xdg_file(self):
+        """改过端口的机器: XDG 那份 settings.json 里的 port 必须真的被用上。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'magpie'
+            target.mkdir()
+            (target / 'settings.json').write_text('{"port": 9999}', encoding='utf-8')
+            with mock.patch.dict('os.environ', {'XDG_CONFIG_HOME': tmp}, clear=False):
+                self.assertEqual(_magpie_base_url(), 'http://127.0.0.1:9999')
