@@ -69,4 +69,3 @@
 | `gamestate` 依赖 `pipeline` 10 处 | `rg -c "from pipeline\|import pipeline" backend/gamestate` | 状态推进逻辑可回收到 `pipeline` |
 | `resource_lock.py` 未接线 | 文件 docstring 自认尚未接入 `dispatch_task` | 接线或删除 |
 | `monitor_service` 只挂 1 个周期任务 | 5 个任务函数只有 `sweep_timeouts` 在 `beat_schedule` | 确认其余是否该删 |
-| `app_info.APP_ROUTES` 有死键 | `'metrics'`（`config/app_info.py:29`）在 `config/urls.py` 里没有任何挂载 | 删键 |

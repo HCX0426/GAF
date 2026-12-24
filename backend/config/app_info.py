@@ -26,7 +26,6 @@ APP_ROUTES = {
     'qa': os.getenv("GAF_ROUTE_QA", "qa"),
     'plugins': os.getenv("GAF_ROUTE_PLUGINS", "plugins"),
     'protocol': os.getenv("GAF_ROUTE_PROTOCOL", "protocol"),
-    'metrics': os.getenv("GAF_ROUTE_METRICS", "metrics"),
     'gamestate': os.getenv("GAF_ROUTE_GAMESTATE", "gamestate"),
     'pipeline': os.getenv("GAF_ROUTE_PIPELINE", "pipeline"),
     'scheduler': os.getenv("GAF_ROUTE_SCHEDULER", "scheduler"),
