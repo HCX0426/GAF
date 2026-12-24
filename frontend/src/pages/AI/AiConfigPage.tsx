@@ -83,10 +83,12 @@ const PROVIDER_PRESETS: Record<
     color: '#00a67e',
     icon: '🟢',
   },
-  // 本机 magpie 网关: 与其它供应商并列, 网关没起时照常走用户自己的供应商
+  // 本机 magpie 网关: 与其它供应商并列, 网关没起时照常走用户自己的供应商。
+  // apiBase 留空是刻意的: 端口由后端读 magpie 的 settings.json 得出 (缺省 3425),
+  // 前端不写第二遍 —— 否则用户改了网关端口, 这里会填进一个连不上的旧地址。
   magpie: {
     labelKey: 'ailab.provider_magpie',
-    apiBase: 'http://127.0.0.1:3425/v1',
+    apiBase: '',
     defaultModel: '',
     color: '#c2410c',
     icon: '🧭',
@@ -194,8 +196,11 @@ export function AiConfigPage() {
     if (providerKey === 'magpie') {
       form.setFieldValue('api_key', MAGPIE_API_KEY);
       // Live model list; if the gateway is down we keep the tags input as-is.
+      // base_url 也取自这次响应: 它是后端按 magpie 实际端口拼出来的, 网关没起时
+      // 仍是文档里的缺省地址, 用户照着填也能在网关起来后连上。
       fetchMagpieModels()
         .then((res) => {
+          if (res.base_url) form.setFieldValue('api_base', res.base_url);
           const models = res.available ? res.models : [];
           setMagpieModels(models);
           if (models.length > 0) {

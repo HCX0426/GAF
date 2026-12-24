@@ -1097,6 +1097,9 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
   - 前端：`AiConfigPage.tsx` 的 `PROVIDER_PRESETS` 加 `magpie` 一条（与 openai/ollama 等并列，
     **不替换用户自己的供应商**）；选中时自动填 `magpie-gaf` 并现拉模型列表；
     拉不到就保留原 tags 输入框。i18n 四种语言各补两条文案。
+  - 前端端口不再写死（2026-12-25 补）：该预设的 `apiBase` 曾是一份独立字面量
+    `http://127.0.0.1:3425/v1`，与后端那份端口发现各说各话。现在它留空，选中时用
+    `magpie-models` 响应里的 `base_url` 回填 —— 端口只有后端一个出处。
   - 验证：`test_qa_llm_client.py` 新增 7 条（剥三后缀 / 自定义路径不动 / 去尾斜杠 /
     客户端构造后 `base_url` 已归一 / 402→quota / 401→auth / 超时→transport）；
     `test_llm_provider.py` 新增 3 条端点用例（可用 / 端口无人 / 端口被非 magpie 占用）。
