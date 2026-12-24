@@ -272,7 +272,7 @@ refactor? (load version-compat.md)
 **示例**: `dev-skills` 子模块指向 `通用开发技能库` 的某个 commit
 **同步范围**: 仓库 gitlink 1 处; 各 agent 技能目录由 magpie skill router 接管, 不再分发副本
 **改后必做**: `git submodule status dev-skills` 确认指针同步, 再跑门禁 `python dev-skills/scripts/gate.py --manifest gate-manifest.json`
-**检查**: `bash scripts/gaf_init.sh` 启动时检查 `dev-skills/AGENTS.md` 是否存在 (缺失仅 ⚠️ 警告, 不阻断); `gate.py` 与 pre-commit 的 `dev-skills-precommit-gate` 均**不含**子模块指针校验
+**检查**: `bash scripts/gaf_init.sh` 启动时检查 `dev-skills/AGENTS.md` 是否存在 (缺失仅 ⚠️ 警告, 不阻断); `gate.py` 与 pre-commit 都**不含**子模块指针校验（原 `dev-skills-precommit-gate` 2026-12-24 已摘除）
 
 #### 10.1.3 [衍生版本] — 多个文件引用同一源
 
@@ -377,14 +377,14 @@ python dev-skills/scripts/gate.py --manifest gate-manifest.json
 | **skill** | `v1.0` | `---\nversion: 1.0` | 重大重构 |
 | **rule** | `v8.4` | `> **版本**: v8.4` | 改 §3+ 时 |
 | **lesson** | 日期 | `2026-06-16-n108-...` | 写新教训时 |
-| **commit** | `<type>(<scope>): <subject>` | `feat(ai-memory): ...` | 每次 commit |
+| **commit** | `<type>(<scope>): <subject>`（type 枚举见 `rules/project_rules.md` §3.4） | `feat(ai-memory): ...` | 每次 commit |
 | **Python lib** | `==X.Y.Z` | `Django==4.2.7` | 升级时 |
 | **Node lib** | `^X.Y.Z` | `react@^18.2.0` | 升级时 |
 
 ### 10.6 禁止事项 (硬规则)
 
 ❌ **NEVER** 改版本号不跑 sync 工具 (违反 §10.2.2)
-❌ **NEVER** dev-skills 子模块指针未同步/未初始化就提交 (提交前 `git submodule status dev-skills` 自查; `dev-skills-precommit-gate` 当前 A/B 两组都跳过, **不会**替你拦; 原「双根副本」规则已于 2026-12-22 随 `.skills/` 删除作废)
+❌ **NEVER** dev-skills 子模块指针未同步/未初始化就提交 (提交前 `git submodule status dev-skills` 自查; pre-commit 侧没有 dev-skills 内容门禁, **不会**替你拦; 原「双根副本」规则已于 2026-12-22 随 `.skills/` 删除作废)
 ❌ **NEVER** 状态标记不诚实 (N101 修复: 跑通 ≠ 可用, 必须浏览器验证)
 ❌ **NEVER** 跨文件漂移不写 N## 教训 (N95 4 层分发)
 ❌ **NEVER** 升 Python/Node 库不跑 `pip check` / `npm audit` (违反 §10.2.2)

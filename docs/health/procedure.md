@@ -11,7 +11,7 @@ last_updated: 2026-08-28
 > 迁移映射 (G 项 → spec-41 维度):
 > - G1 (docs/ 索引校验) → d7_index_consistency + d5_frontmatter
 > - G2 (AI 记忆同步校验) → sync_ai_memory.py (gaf_init.sh 自动跑)
-> - G3 (Skills 挂载一致性) → dev-skills 挂载校验 + dev-skills-precommit-gate (gaf_init / pre-commit 自动跑)
+> - G3 (Skills 挂载一致性) → dev-skills 挂载校验 (gaf_init 自动跑)
 > - G4 (lessons/ front-matter 完整性) → d5_frontmatter
 > - G5 (failure-modes.md 索引完整性) → d7_index_consistency + d3_count_drift
 > - G6 (规则/文档引用 skill 存在性) → d4_path_drift
@@ -391,7 +391,7 @@ cd D:\code\GAF
 ### G3. Skills 挂载一致性
 
 > **✅ 已迁自动 (spec-41, 2026-12-22 迁移)**: 原 `sync_skills.py` 双根副本校验已删除，
-> 通用技能集现为 `dev-skills/` 子模块：挂载由 gaf_init 校验，内容门禁为 `dev-skills/scripts/gate.py --manifest gate-manifest.json`（pre-commit 的 `dev-skills-precommit-gate` 当前 A/B 两组均未启用，不做内容校验）
+> 通用技能集现为 `dev-skills/` 子模块：挂载由 gaf_init 校验，内容门禁为 `dev-skills/scripts/gate.py --manifest gate-manifest.json`（pre-commit 侧不含 dev-skills 内容校验：原 `dev-skills-precommit-gate` 空转，2026-12-24 已摘除）
 
 ```powershell
 cd D:\code\GAF
@@ -497,7 +497,7 @@ cd D:\code\GAF
 git log --oneline -30
 ```
 - 检查最近 30 个 commit 是否遵循 `<type>(<scope>): <subject>` 格式
-- type ∈ feat / fix / refactor / docs / test / chore / perf / build / ci
+- type 枚举以 `.github/workflows/pr-check.yml` 的 PR title 正则为准（本表不复述）
 - ❌ 不规范的 commit 超过 3 个需标注
 
 ### H4. 未 push 的 commit
@@ -779,7 +779,7 @@ rg 'qa/[a-z-]+' docs/architecture/features-overview.md
 # ③ WS 路径 vs config/app_info.py WS_AGENT_PATH
 rg '/ws/[a-z/]+' docs/ | Select-String -NotMatch '已删除|legacy'
 # ④ hook 数量/检查项 vs .pre-commit-config.yaml + gaf_governance_batch.py CHECKS
-rg 'Hook \(|项检查|检查项' docs/architecture/cross-cutting/pre-commit-stages.md
+rg 'id: |项检查|检查项' .pre-commit-config.yaml docs/reference/tech-stack.md
 # ⑤ 版本号 vs package.json / requirements/*.txt / app_info.py APP_VERSION
 rg 'React \d|版本必须|^\|.*\d\.\d' docs/reference/tech-stack.md
 # ⑥ 状态枚举 vs models / serializers 定义

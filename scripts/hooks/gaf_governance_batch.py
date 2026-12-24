@@ -26,36 +26,17 @@ v2 switches to in-process imports: each check script's ``main()``
 function is invoked directly via ``importlib``. This eliminates 10 × 0.3s
 subprocess startup overhead. Expected: 3.08s → ~1.5s.
 
-What it runs — two tiers (TD-377 option B split, 2026-08-23)
-------------------------------------------------------------
-  COMMIT hot-path = all CHECKS except 5 heavy pure-verify modules
-  (check_deps_sync, sync_docs_index, scan_scripts_vs_readme,
-  promote_lessons, sync_spec_index) -> 18 checks, ~1.3-2s warm (D24: 6
-  modules counted, not 7 entries). PRE-PUSH cold-path = those 6 modules
-  (7 entries; promote_lessons x2) -> 7 checks, ~1.4s. Tree-modifying regen
-  (sync_ai_memory, auto_archive_specs) stays on COMMIT. Authoritative
-  ordered list is the CHECKS tuple below.
-    1. check_session_active.py --check       (session active guard)
-    2. sync_ai_memory.py                      (regenerates auto-files)
-    3. check_3step_evidence.py                (evidence trail validator)
-    4. check_lessons_updated.py               (lesson front-matter validator)
-    5. check_spec_consistency.py              (TD-170 [B] specs)
-    6. (已移除) sync_skills — 2026-12-22 迁移删除 (技能分发由 dev-skills/ 接管)
-    7. promote_lessons.py --dry-run           (lesson promotion proposals)
-    8. sync_docs_index.py --check             (docs/ index drift guard)
-    9. check_path_consistency.py              (inline path drift guard)
-   10. check_yn_matrices_index.py             (Y/N matrix index drift guard)
-   11. sync_spec_index.py --check             (spec index drift guard)
-   12. check_doc_code_sync.py                 (TD-325 code-doc causal binding)
-   13. check_doc_path_drift.py                 (doc path drift guard)
-   -- Folded from separate pre-commit hooks under TD-377 (2026-08-23):
-   14. auto_archive_specs.py                   (archive completed specs)
-   15. check_spec_id_collision.py              (prevent new spec_id conflicts)
-   16. check_evidence_completeness.py          (N126 3-file triplet)
-   17. check_big_change_hook.py                (TD-321 B2 evidence)
-   18. check_spec_context.py                   (TD-342 spec-context carrier)
-   19. check_tier_alignment.py                 (v9.2 tier feedback)
-   20. check_code_rules.py                     (M1 AST static check)
+What it runs
+------------
+Authoritative ordered list is the ``CHECKS`` tuple below — this docstring
+does not repeat it (it used to, and drifted to 20 entries while CHECKS had 24).
+
+Tier split (TD-377 option B, 2026-08-23): COMMIT hot-path = every CHECKS
+entry except the 5 heavy pure-verify modules passed via ``--skip``
+(check_deps_sync, sync_docs_index, scan_scripts_vs_readme, promote_lessons,
+sync_spec_index) -> 18 checks, ~1.3-2s warm. PRE-PUSH cold-path = those
+modules re-run via ``--select`` -> 6 entries (promote_lessons x2).
+Tree-modifying regen (sync_ai_memory, auto_archive_specs) stays on COMMIT.
 
 What it does NOT run (must stay separate)
 ------------------------------------------

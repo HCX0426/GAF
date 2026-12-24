@@ -230,5 +230,8 @@ python scripts/bootstrap/sync_ai_memory.py
 
 # 4. commit
 bash scripts/gaf-commit.sh -m "..."
-# 无 bypass 通道：--no-verify 会被直接拒绝（exit 1），失败必须根因修复
 ```
+
+四步的规则正文（evidence 契约、lesson 门槛、提交纪律）分别在
+`docs/standards/`、`dev-skills/docs/lessons-rules.md` §2-§3、
+`dev-skills/docs/code-standards.md`「Git 提交操作纪律」，本文件只记本仓命令。

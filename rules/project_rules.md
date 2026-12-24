@@ -81,7 +81,7 @@
 ### 3.3 pre-commit 失败处理（强制）
 - 预存错误当场处理（修复或登记 `docs/archive/active-tech-debt.md`）；修 bug 时检查同类问题其他文件 + 上下游链路归一化评估
 - GAF Python hooks 必须 `language: python`（managed venv；`language: system` 会让 `python` 落到 Windows Store stub，exit 9009）；`language: system` 只用于调外部 CLI 的 lint hook（eslint 等）
-- **静态检查当前未进门禁**：`precommit-manifest.json` 的 `"checks": []`，`dev-skills-precommit-gate` 空转放行；ruff/mypy 已从 `.pre-commit-config.yaml` 摘除。commit 前需手动跑 `uv run --no-sync ruff check backend/` + `uv run --no-sync mypy backend/`（CI `lint-backend` / `typecheck` 跑同样命令兜底）
+- **静态检查当前未进门禁**：`precommit-manifest.json` 的 `"checks": []`（2026-12-24 起该 hook 已摘除，见其 `_note`）；ruff/mypy 也已从 `.pre-commit-config.yaml` 摘除。commit 前需手动跑 `uv run --no-sync ruff check backend/` + `uv run --no-sync mypy backend/`（CI `lint-backend` / `typecheck` 跑同样命令兜底）
 
 ### 3.4 提交纪律（GAF 粒度）
 - 按 spec 粒度提交：同一 spec 全部阶段完成后 1 次 commit；各阶段只 add 不 commit；**spec 完成即 commit（自决不问用户），commit 后停下等用户再开下一 spec**——"完成即提交 vs 完成后停下"唯一定义

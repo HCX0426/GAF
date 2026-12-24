@@ -293,23 +293,27 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 
 ### 9.4 pre-commit hook 清单
 
-**配置**: `.pre-commit-config.yaml`
-**hook 类型分层** (M2.D + TD-377 折叠):
-- `pre-commit` stage: 3 hooks (gaf-governance-batch + dev-skills-precommit-gate + gaf-git-status-check)
-- `manual` stage: 1 hook (eslint, 前端 lint 兜底) — 本地不阻塞; 后端 ruff 由 CI `ci.yml` 直接跑
-  `uv run --no-sync ruff check backend/`, 不经过 pre-commit; prettier/mypy 已摘除 (2026-12-23 钩子精简)
-- `pre-push` stage: 1 hook (gaf-governance-batch-push 6 重型校验兜底; 原 gaf-skip-rate 已删 — `--no-verify` 全面禁用后 `.gaf_audit.log` 停写, 该钩子恒通过)
-- `post-commit` stage: 1 hook (gaf-post-commit-batch, 含 reflection/P4/M2 claimed-rules/M3 lesson-diff 四检)
+**挂载了哪些 hook 以 `.pre-commit-config.yaml` 为准，检查条目以
+`scripts/hooks/gaf_governance_batch.py` 的 `CHECKS` 为准，本文不复述清单**
+（历史上这里抄过一份，随 TD-377 折叠过时过一次，TD-393 修过一次，2026-12-24 再删一遍）。
 
-**gaf-governance-batch** (TD-377 折叠为单进程, 按需 import): pre-commit 热路径跑 **18 checks** (旧 §9.4 "10 checks" 清单已随 TD-377 过时; `--skip` 5 个 id 命中 6 条 CHECKS 移出热路径 — sync_docs_index/sync_spec_index/deps-sync/scan_scripts_vs_readme/promote_lessons, 其中 promote_lessons 占 `--dry-run` + `--check-cap` 两条; 原 `sync_skills` 检查已于 2026-12-22 随 `.skills/` 迁移删除, 实测 18/24). Batch 内已折叠 **M1 code-rules** (check_code_rules, R001-R005) 与 **M2 复盘闭环** (check_unclosed_review). 移出的这 6 条由 pre-push 的 `gaf-governance-batch-push` 以同一组 id `--select` 重验, 所以 pre-push 也只跑 6 条, 不是全量 24.
+只留本仓的判据：
 
-**dev-skills-precommit-gate** (2026-12-22 迁移新增): 调 `dev-skills/scripts/precommit-gate.py --manifest precommit-manifest.json`, 按清单跑 A 组 (暂存 *.py 的 ruff/mypy) 与 B 组 (产物重建). **当前 A 组未启用** (`precommit-manifest.json` 未配 `ruff`/`mypy` 键, 原因见清单 `_note`), **无 `build` 键** → 两步都跳过, hook 恒通过. 它**不校验**子模块挂载/指针, 别把它当挂载门禁.
+- **commit 热路径 18 / 全量 24**：5 个 id 用 `--skip` 让路到 pre-push，其中
+  `promote_lessons` 占 `--dry-run` + `--check-cap` 两条。原 `sync_skills` 检查已于
+  2026-12-22 随 `.skills/` 迁移删除。
+- **4 项 `--warn` 降级**（只报警不阻塞）：`check_session_active` / `check_3step_evidence` /
+  `check_claimed_rules` / `check_doc_path_drift`。它们只在 commit 阶段跑，pre-push 不补拦。
+- **后端 ruff/mypy 不走 pre-commit**：钩子已摘，由 CI `ci.yml` 直接跑
+  `uv run --no-sync ruff check backend/` / `mypy backend/` 兜底。
+- **`dev-skills-precommit-gate` 已于 2026-12-24 摘除**（当时 A 组未启用、无 `build`
+  键，恒放行 = 零收益）。`precommit-manifest.json` 保留，补键后按
+  `quality-gates/SKILL.md` §7 挂回。`gate.py` 与该 hook 都**不校验**子模块挂载/指针，
+  别当挂载门禁用。
+- **post-commit 四检全是 advisory**（always exit 0，git 限制不能阻断 commit）。
 
-**post-commit stage** (advisory, 不阻塞):
-- `gaf-post-commit-batch` 单进程跑四检: reflection (N134) / P4 checklist / M2 `check_claimed_rules`
-  (声称-激活率回执) / M3 diff→lesson 触发式检索 (原 `gaf-lesson-diff-trigger`, 2026-12-23 并入)
-
-**commit 时间**: ~2-5s (TD-377 后 18-check 热路径; ~22s 描述已过时)
+取舍理由（为什么折叠、为什么两条必须独立、静态检查为什么不在门禁里）见
+`docs/architecture/cross-cutting/pre-commit-stages.md`。
 
 ### 9.5 gaf_init.sh 工作流入口
 
@@ -351,15 +355,16 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 1. bash scripts/gaf_init.sh (硬约束入口)
 2. 入口规则: dev-skills/AGENTS.md (L0) + 本文件 AGENTS.md (GAF 专属规则)
 3. L2 硬加载 (v9.5): ai-operating-handbook.md + tech-stack.md (本文件)
-4. 通用开发任务: 按需读 dev-skills/skills/<skill>/SKILL.md
-   (code-pitfalls / gh-fix-ci / openapi-contract /
-    quality-gates / systematic-debugging / test-driven-development)
+4. 通用开发任务: 按 dev-skills/AGENTS.md §2 的路由表找该读哪份 SKILL.md
 5. 流水线任务诊断: skills/pipeline-task-diagnosis/SKILL.md (GAF 专属)
 6. L3 按需加载: sync_ai_memory.py --query <symptom> + version-compat.md + docs-index.md
 7. 执行: 写代码 + 3 步 evidence + lessons (如新坑)
 8. commit: 按 §3.4 spec 粒度自决 commit (普通 git commit, 不用 gaf-commit.sh wrapper)
 9. 反思: dev-skills/docs/code-standards.md「任务反思分级清单」(小/中/大分级)
 ```
+
+> 第 4、9 步是通用层的正文，这里只给路由；第 5、8 步是本仓判据（`pipeline-task-diagnosis`
+> 技能、spec 粒度 commit）。
 
 ### 9.7 关键路径速查 (AI 不用 Glob 找)
 

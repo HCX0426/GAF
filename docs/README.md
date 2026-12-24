@@ -100,11 +100,10 @@ last_updated: YYYY-MM-DD
 - 新建 docs/ 文件 → 加 frontmatter + 重跑 `sync_docs_index.py`
 - 门禁不强制 `doc_last_updated` 字段（规则表只有 R1–R7，无 R8）；`docs-index.md` 的 `doc_last_updated` 由 `sync_docs_index.py` 从 `git log` 现算，与 frontmatter 无关
 - 门禁分两段，职责不同（权威清单见 `scripts/hooks/gaf_governance_batch.py` 的 `CHECKS`，此处不复述命令）：
-  - `pre-commit`（`gaf-governance-batch`）：24 项中跑 18 项，除下面 4 项外全部硬拦。`check_session_active` /
-    `check_3step_evidence` / `check_claimed_rules` / `check_doc_path_drift` 通过 `--warn` 降级，
-    **只报警不阻塞**——它们靠 review 发现，不靠门禁兜底。这 4 项**只在 commit 阶段跑**，
-    pre-push 不重跑，所以它们失败不会在推送时补拦。
-  - `pre-push`（`gaf-governance-batch-push --select`）：只补跑 commit 阶段用 `--skip` 让路的
-    重型纯校验（deps sync / docs index / scripts-vs-readme / promote_lessons / spec index），
-    失败即拒绝推送。
+  - `pre-commit`（`gaf-governance-batch`）：除 4 项 `--warn` 降级外全部硬拦。这 4 项
+    **只报警不阻塞**——它们靠 review 发现，不靠门禁兜底，且**只在 commit 阶段跑**，
+    pre-push 不重跑，失败不会在推送时补拦。
+  - `pre-push`（`gaf-governance-batch-push --select`）：只补跑 commit 阶段用 `--skip`
+    让路的重型纯校验，失败即拒绝推送。哪些条目被分流见
+    `docs/architecture/cross-cutting/pre-commit-stages.md` §3。
 - gaf_init.sh L1: 警告过期文档 (> 90 天)
