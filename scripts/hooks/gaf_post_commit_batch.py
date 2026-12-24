@@ -141,6 +141,10 @@ def _append_baseline_from_last_run(root: Path) -> None:
             elapsed_s=float(payload["elapsed_s"]),
             failures=list(payload.get("failures") or []),
         )
+        # 一次性消费：不删的话，下一次 commit 的 post-commit 会把这条旧结果
+        # 再写一遍（手动跑一次 governance-batch 也会留下它，等到下一笔 commit
+        # 才被回放），基线里就多出一行与那次 commit 无关的记录。
+        cache_path.unlink(missing_ok=True)
     except (OSError, ValueError, KeyError, ImportError):
         return
 
