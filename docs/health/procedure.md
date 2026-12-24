@@ -394,7 +394,9 @@ cd D:\code\GAF
 ### G3. Skills 挂载一致性
 
 > **✅ 已迁自动 (spec-41, 2026-12-22 迁移)**: 原 `sync_skills.py` 双根副本校验已删除，
-> 通用技能集现为 `dev-skills/` 子模块：挂载由 gaf_init 校验，内容门禁为 `dev-skills/scripts/gate.py --manifest gate-manifest.json`（pre-commit 侧不含 dev-skills 内容校验：原 `dev-skills-precommit-gate` 空转，2026-12-24 已摘除）
+> 通用技能集现为 `dev-skills/` 子模块：挂载由 gaf_init 校验，内容门禁由 `dev-skills/scripts/gate.py`
+> 承担（pre-commit 侧不含 dev-skills 内容校验）。门禁跑法与分层口径见 `cli-cheatsheet.md` §1.2b；
+> 本节只留本项月度检查要用的两条命令。
 
 ```powershell
 cd D:\code\GAF

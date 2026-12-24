@@ -271,7 +271,7 @@ refactor? (load version-compat.md)
 **定义**: `dev-skills/` 子模块的 commit 指针 (`.gitmodules` + gitlink)
 **示例**: `dev-skills` 子模块指向 `通用开发技能库` 的某个 commit
 **同步范围**: 仓库 gitlink 1 处; 各 agent 技能目录由 magpie skill router 接管, 不再分发副本
-**改后必做**: `git submodule status dev-skills` 确认指针同步, 再跑门禁 `python dev-skills/scripts/gate.py --manifest gate-manifest.json`
+**改后必做**: `git submodule status dev-skills` 确认指针同步, 再跑门禁 (命令见 `cli-cheatsheet.md` §1.2b)
 **检查**: `bash scripts/gaf_init.sh` 启动时检查 `dev-skills/AGENTS.md` 是否存在 (缺失仅 ⚠️ 警告, 不阻断); `gate.py` 与 pre-commit 都**不含**子模块指针校验（原 `dev-skills-precommit-gate` 2026-12-24 已摘除）
 
 #### 10.1.3 [衍生版本] — 多个文件引用同一源
@@ -315,7 +315,7 @@ refactor? (load version-compat.md)
 #### 10.2.2 改版本号后
 
 - [ ] 所有同步范围文件已改
-- [ ] `git submodule status dev-skills` + `python dev-skills/scripts/gate.py --manifest gate-manifest.json` (子模块类)
+- [ ] `git submodule status dev-skills` + 跑门禁 (子模块类; 命令见 `cli-cheatsheet.md` §1.2b)
 - [ ] `python scripts/bootstrap/sync_ai_memory.py` (衍生类)
 - [ ] `python scripts/bootstrap/sync_docs_index.py` (顶层类)
 - [ ] `pip check` / `npm audit` (约束类)
@@ -330,9 +330,8 @@ grep -r "版本.*[0-9]\+\.[0-9]\+" .ai-memory/ docs/
 # 2. Phase R## 状态一致性
 grep -r "Phase R[0-9]\+ ✅\|Phase R[0-9]\+ ❌" docs/archive/pending-roadmap.md
 
-# 3. dev-skills 子模块状态 + 门禁
+# 3. dev-skills 子模块状态 + 门禁 (门禁命令见 cli-cheatsheet.md §1.2b)
 git submodule status dev-skills
-python dev-skills/scripts/gate.py --manifest gate-manifest.json
 ```
 
 ### 10.3 已记录漂移案例 (5 项)

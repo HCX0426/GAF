@@ -67,10 +67,23 @@ python scripts/bootstrap/sync_docs_index.py
 python scripts/bootstrap/sync_docs_index.py --check              # pre-commit 模式
 
 # 技能分发: 原 sync_skills.py 已于 2026-12-22 删除
-#   通用技能由 dev-skills/ 子模块提供, 挂载校验走门禁:
-python dev-skills/scripts/gate.py --manifest gate-manifest.json
+#   通用技能由 dev-skills/ 子模块提供
 #   项目专属技能在 skills/, 项目规则在 rules/ (均为仓库根, 不再分发副本)
+
+# 门禁: 步骤只在 gate-manifest.json, 跑法单处定义在 §2.1
 ```
+
+### 1.2b 质量门禁（单处定义）
+
+```bash
+python dev-skills/scripts/gate.py --manifest gate-manifest.json --list   # 列出步骤（改清单后先跑这个）
+python dev-skills/scripts/gate.py --manifest gate-manifest.json          # 默认 fast 档
+python dev-skills/scripts/gate.py --manifest gate-manifest.json --full   # full 档（大重构才跑）
+python dev-skills/scripts/gate.py --manifest gate-manifest.json --ci     # CI 入口
+```
+
+分层口径（pre-commit / fast / full / CI 各管什么）见 `dev-skills/skills/quality-gates/SKILL.md`；
+其他文档提门禁一律指向本节，不再复述命令。
 
 ### 1.3 校验工具
 

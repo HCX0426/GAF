@@ -100,12 +100,8 @@ bash scripts/gaf_init.sh --full
 ### 质量门禁
 
 分层口径（pre-commit / fast / full / CI）见 `dev-skills/skills/quality-gates/SKILL.md`；
-GAF 的步骤命令只写在 `gate-manifest.json`，本文件不复述。
-
-```powershell
-python dev-skills/scripts/gate.py --manifest gate-manifest.json --list   # 列出步骤
-python dev-skills/scripts/gate.py --manifest gate-manifest.json          # 默认 fast
-```
+GAF 的步骤命令只在 `gate-manifest.json`，跑法与分层口径见
+`docs/reference/cli-cheatsheet.md` §1.2b，本文件不复述。
 
 ### 手动启动
 

@@ -164,5 +164,6 @@ GAF 增量: 报告写进对应 spec 的 `docs/specs/active/`。
 
 ## 6. 教训分发（指针）
 > 沉淀判定/查重/加载/分级分发/升级/上限/`reviewed-through`/promote 闭环/N## 归档正文全部在 `dev-skills/docs/lessons-rules.md` §2–§8；查 N## → `.ai-memory/meta/failure-modes.md`；查 Y/N → `yn-matrices`。
+- **GAF 用 `N##` 账本，不建 `LESSONS.md`**：通用层的 `LESSONS.md` 是纯文本条目，GAF 的 `N##` 编号是不可再生标识（`failure-modes.md` / `yn-matrices` / `env-hardrules` / 本文件 §4.12 / `promote_lessons.py` / `track_n_trigger.py` 全靠编号互引）。两套数据结构不同，别合并，也别按通用层口径在 GAF 根新建 `LESSONS.md`。
 - GAF 落点: 流程 → `rules/` + handbook；反模式 → failure-modes 表格 + `lessons/N##`（需要可复算的 Y/N 检查表时才追加 `yn-matrices/_<topic>.md`）；架构原则 → §2.0.x；命令用法 → handbook Part 2
 - **spec-context 承载体（B2 大修改）**: 必写 `docs/archive/spec-context/<spec-name>-context.md`（用户决策/N151 评估/N167 评分/关键决策/用时），pre-commit 强制；豁免小修改/纯文档/hotfix
