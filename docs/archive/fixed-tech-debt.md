@@ -1132,7 +1132,8 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
   得到 `FAIL Required test coverage of 99.0% not reached. Total coverage: 56.91%`、
   步骤退出码 1（门禁判红）；调回 53 后同一条命令通过。
   **证明门禁真的在读这个阈值，不是恒真。**
-- **代价**: 全量档 `backend-pytest` 加 `--cov` 后约 +40 秒（297→约 340 秒）。
+- **代价**: 全量档 `backend-pytest` 加 `--cov` 后实测 +15 秒左右（同机不带 cov 283.79 秒、
+  带 cov 297.89 秒）；门禁步的 600 秒超时仍有余量。
 - **验证**: `pytest backend -q` 2311 passed；`gate.py --step backend-pytest` 绿；
   `pytest scripts/tests/ -q` 绿；`npx tsc -b` rc=0；`npm run test:coverage` 388 passed。
 - **何时修**: 已修（2026-12-25）

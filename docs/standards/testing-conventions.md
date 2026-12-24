@@ -449,7 +449,7 @@ def test_create_permission(role, method, expected):
   `--cov=backend --cov-report=json:build/coverage.json`，随后串联
   `dev-skills/scripts/coverage_checks.py floor`；CI 的 full gate 一臂因此自动带上。
 - **快档、pre-commit、前端 CI 不带 `--cov`**：覆盖率要全量跑才有意义，受影响子集
-  与热路径都只求快（钩子不要太多；`--cov` 实测给全量档加约 40 秒）。
+  与热路径都只求快（钩子不要太多；`--cov` 实测给全量档加约 15 秒）。
 - 除全局 `fail_under` 外还有 `coverage-checks.json` 的分模块地板
   （口径见 `dev-skills/skills/quality-gates/SKILL.md` §6.2）——平均值高不等于
   没有文件在烂。`diff` 子命令（改动行覆盖率）需要基线 ref，CI 浅克隆拿不到，

@@ -13,7 +13,7 @@ repos:
       # 前端 lint 已由 CI 的 frontend job（npm run lint）覆盖。
 
       # 覆盖率（后端 fail_under + coverage-checks.json 地板、前端 vitest 行线）
-      # 只在 full 档门禁里跑，pre-commit 不跑——全量带 --cov 约 +40 秒，热路径留快。
+      # 只在 full 档门禁里跑，pre-commit 不跑——全量带 --cov 约 +15 秒，热路径留快。
 
       # 用 language: python 让 pre-commit 建托管虚拟环境（language: system 会撞 Windows Store 占位符）。
       # CHECKS 清单与冷热分流见 pre-commit-stages.md §3。
