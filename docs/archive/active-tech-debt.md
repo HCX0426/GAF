@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (新增 TD-439/440; 现 6 项活跃: TD-426/427/437/438/439/440)"
+last_updated: "2026-12-26 (新增 TD-441/442, TD-439 已解决待归档; 现 8 条活跃: TD-426/427/437/438/439/440/441/442)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-26 (新增 TD-439/440; 现 6 项活跃: TD-426/427/437/43
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 6 项待办 (TD-426/427/437/438/439/440)
+> **状态**: 🔧 7 项待办 (TD-426/427/437/438/440/441/442) + ✅ 1 项已解决待归档 (TD-439)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -115,18 +115,19 @@ last_updated: "2026-12-26 (新增 TD-439/440; 现 6 项活跃: TD-426/427/437/43
 - **影响**: 同一改动被两套规则各判一次，口径不一致时结论互相打脸；维护要改两处
 - **修复方案**: 每组保留判据更全的那个（证据组取 `check_3step_evidence`、spec 组取 `check_spec_context`），把另一组的独有判据并进去后删掉被合并的钩子，同步改 `.pre-commit-config.yaml` / `gaf_governance_batch.py` CHECKS
 - **验证标准**: 两组各只剩 1 个钩子；门禁总数与合并前一致（被并判据不丢）；pre-commit 热路径全绿
-## TD-439: 出站 LLM 请求未绕系统代理 (🔧 待修)
+## TD-439: 出站 LLM 请求未绕系统代理 (✅ 已解决, 待归档)
 
-- **状态**: 🔧 待修
+- **状态**: ✅ 已解决（就地标记，等本轮提交后随归档脚本迁到 `fixed-tech-debt.md`；条目保留在原位，便于与下面的登记对照）
 - **优先级**: P2（本机网关 + 系统代理并存时会整路失败）
 - **登记时间**: 2026-12-26
 - **来源**: 对照 magpie 上游 `docs/integrating.md` 核对 LLM 出站路径
 - **症状**: `gaf_ai/qa_llm_client.py` 的两发 `requests.post` 都吃 `HTTP_PROXY` / `HTTPS_PROXY`。本机网关是 `127.0.0.1:3425`，机器上开了代理时这一发会被送进代理，网关回连不上或 502，报错却是"模型不可用"，看不出是代理的锅。
 - **根因**: 出站没有统一的会话构造，每个调用点自己 `requests.post`，漏了 `trust_env=False`
 - **影响**: 用量与降级原因都会误导排查；rolecard-agent 侧已有 `base/outbound.py` 收口，本仓没有
-- **修复方案**: 照 rolecard 的 `base/outbound.py` 建一个同形状的出站入口（`requests.Session` + `trust_env=False` + 固定 timeout），`qa_llm_client` 两处改走它；设置页探活与目录请求一并接入
-- **验证标准**: 设 `HTTPS_PROXY=http://127.0.0.1:9` 后跑 LLM 相关测试全绿；探活仍能命中本机网关
-- **何时修**: 下次动 `qa_llm_client` 时顺带做
+- **修复方案（已执行）**: 四处 `requests.*` 直接加 `trust_env=False`，不另建会话层 —— 调用点只有四处，`requests` 的 `trust_env` 就是为这件事准备的；再包一层 Session 只是多一个文件。`gaf_ai/qa_llm_client.py` 两发 `requests.post`（`chat` / `stream_chat`）、`settings/views.py` 探活与拉目录两发 `requests.get`。设置页那两发同时补上 `Authorization: Bearer magpie-gaf`（取自 `gaf_ai.magpie_gateway.MAGPIE_APP_KEY`），探活与跑模型那一发在用量页归到同一笔。
+- **验证标准（已核）**: 新增 `backend/settings/tests/test_llm_provider.py::TestMagpieSettingsPath::test_probe_and_catalog_skip_system_proxy` 断言两发都带 `trust_env=False` 与 `Bearer magpie-gaf`
+- **不做**: `backend/accounts/oauth_views.py` 的 4 处 `requests.*` 是真公网 OAuth，走系统代理是用户想要的，不动
+- **何时修**: 已修
 
 ---
 
@@ -142,6 +143,37 @@ last_updated: "2026-12-26 (新增 TD-439/440; 现 6 项活跃: TD-426/427/437/43
 - **修复方案**: 合并而非替换——`available_models = union(目录, [当前值])`；当前值不在目录里时给它加一个"自定义"标记
 - **验证标准**: 手填一个目录里没有的模型名 → 刷新目录 → 下拉仍能选中它
 - **何时修**: 下次改 AI 配置页时
+
+---
+
+## TD-441: 无 Anthropic / Gemini 客户端 — 非 OpenAI 协议的端点会被当 OpenAI 发 (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P3（本项目只发 chat 请求，OpenAI 兼容已覆盖；接 Anthropic / Gemini 是扩面不是修 bug）
+- **登记时间**: 2026-12-26
+- **来源**: 对照 magpie 上游 `docs/integrating.md` 的协议面核对时发现：网关除 `/v1/chat/completions` 外还提供 `/v1/messages`、`/v1/messages/count_tokens`、`/v1beta/models/{model}:generateContent`
+- **症状**: 全仓只有 `gaf_ai/qa_llm_client.OpenAIClient` 与 LangChain 的 `ChatOpenAI` 两个客户端，都只会发 OpenAI 的 `/chat/completions`。`qa_llm_client` 的 base 归一表虽然会剥掉 `/messages`、`/messages/count_tokens`、`:generateContent` 这些精确后缀，但剥完得到的 base 没有任何对应客户端能发出去 —— 用户把 Anthropic 端点粘进来，请求会被当 OpenAI 协议发，网关回 400/404，报错看起来像"模型名不对"
+- **根因**: 只实现了 OpenAI 兼容协议；归一表是字符串处理，它认得出后缀不等于有客户端能发
+- **影响**: 配 Anthropic / Gemini 原生端点必然失败，且失败原因指向错的地方（模型名/鉴权），排查会绕远
+- **接入方式（要做时照这个）**: ① 加 `AnthropicClient`（`POST {base}/v1/messages`，`x-api-key` + `anthropic-version` 头，响应取 `content[0].text`）与 `GeminiClient`（`POST {base}/v1beta/models/{model}:generateContent`，响应取 `candidates[0].content.parts[0].text`）；② **两家的 base 都不带 `/v1`**，与 OpenAI 不同，归一表要按 provider 分档而不是一套剥法；③ 注册进 `LLMRouter` 时按 provider 选客户端，`llm_adapter` 侧用对应的 LangChain 类；④ `settings/views.py` 的目录请求对这两家要换端点（`/v1/models` 是 OpenAI 形状）
+- **当前不做的理由**: 本项目只发 chat 请求，OpenAI 兼容协议已覆盖它要调的所有模型（含本机网关的路由分组）；单机自用没有 Anthropic / Gemini 订阅，加了就是无人验证的死代码。真要接，走网关的 OpenAI 兼容面即可，不必自己实现两套协议
+- **验证标准**: 接之前先用真实 Anthropic / Gemini 凭据各跑通一次非流式 + 流式，再谈合入
+- **何时修**: 有真实订阅且确实要走原生端点时
+
+---
+
+## TD-442: `context_window` / `max_output_tokens` 拉而未用 — 长文会被硬截断 (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P2（不报错，静默截断输出）
+- **登记时间**: 2026-12-26
+- **来源**: 同 TD-441，核对模型目录字段的实际消费方时发现
+- **症状**: 设置页目录已经收下这两格（`settings/views.py` 的 `_magpie_model_row`，随 `catalog` 一起回前端），但前端只用它们拼下拉副标题（`AiConfigPage.tsx` 的 `magpieHint` 显示"xxK 上下文"）。`max_output_tokens` 进了 API 契约却没有任何请求消费它：`gaf_ai/agent/llm_adapter.py` 三级都写死 `max_tokens=1024`，`gaf_ai/qa_llm_client` 的 `chat` / `stream_chat` 只吃调用方传进来的 `max_tokens`，自己不去读目录
+- **根因**: 目录字段先按"显示给人看"接入，没接到请求侧；请求侧的 `max_tokens` 是从前的固定值，没跟着目录升级
+- **影响**: 长文场景（生成 pipeline、长报告）输出被硬截到 1024 token，且不报错 —— 用户看到的是"答到一半没了"。反过来，小输出上限的模型（如 8K）也可能被 4096 的默认值顶到 400
+- **修复方案**: ① `LLMConfig` 的 `default_model` 选中项带上 `max_output_tokens`（前端保存时把当前选中项的这两个数一并写进 payload，或后端按 `available_models` 反查缓存）；② `llm_adapter` 的 `max_tokens` 改成 `min(配置值 or 缺省, 模型上限)`；③ `qa_llm_client.chat` 的 `max_tokens` 缺省值从写死改成"调用方不传就按模型上限"；④ 上下文超限的报错要能区分"截断"与"拒绝"
+- **验证标准**: 选一个 `max_output_tokens` 很小的模型 → 请求体里的 `max_tokens` 不超过它；选长文模型 → 不再被 1024 截断
+- **何时修**: 下次动 AI 配置页或 Agent 请求参数时
 
 ---
 

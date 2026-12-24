@@ -36,11 +36,15 @@ def build_agent_llm() -> ChatOpenAI:
     clients: list[ChatOpenAI] = []
 
     # Level 1: preferred (DB config)
+    # 「配过没有」看 DB 行不看 key：有 ``is_active`` 的行就是用户配了这一级。网关接受
+    # 任意 key，清空预填的 ``magpie-gaf`` 是合理操作，拿 key 判会整级静默消失。
     config = _get_llm_config()
-    if config and config.api_key:
+    if config:
         clients.append(ChatOpenAI(
             model=config.default_model or 'gpt-4o-mini',
-            api_key=config.api_key,
+            api_key=magpie_api_key(
+                config.api_base, config.get_api_key(),
+            ),
             base_url=normalize_llm_base_url(config.api_base) or None,
             temperature=0.3,
             max_tokens=1024,
@@ -48,6 +52,8 @@ def build_agent_llm() -> ChatOpenAI:
         logger.debug("Agent LLM: preferred level configured (model=%s)", config.default_model)
 
     # Level 2: backup (ENV / settings)
+    # 只能以 key 非空为信号：provider/base/model 三项都有缺省值，改判它们会在空环境里
+    # 凭空注册一档指向 SDK 默认端点的假备份（同 ``llm_service._get_llm_router``）。
     backup_key = _settings_get('LLM_BACKUP_API_KEY')
     if backup_key:
         clients.append(ChatOpenAI(

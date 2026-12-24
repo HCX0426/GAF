@@ -192,16 +192,23 @@ def _get_llm_router():
     # Lazy imports so the module loads even if Django settings
     # aren't configured yet (e.g. during migration runs).
     from gaf_ai.llm_router import LLMRouter, OfflineClient
+    from gaf_ai.magpie_gateway import magpie_api_key
     from gaf_ai.qa_llm_client import OpenAIClient
 
     router = LLMRouter()
 
     # ── Level 1: preferred (from LLMConfig DB row) ──
+    # 「配过没有」看 DB 行，不看 key：有 ``is_active`` 的 ``LLMConfig`` 行就代表用户
+    # 配了这一级。从前判 ``db_config.api_key``，而本机 magpie 网关接受任意 key（用户
+    # 把预填的 ``magpie-gaf`` 清空是合理操作），空 key 会让整级静默消失 —— 用户看不到
+    # 任何报错，只觉得模型调用莫名其妙不走这一级。空 key 由 ``magpie_api_key`` 兜底。
     db_config = _get_llm_config()
-    if db_config and db_config.api_key:
+    if db_config:
         try:
             preferred = OpenAIClient(
-                api_key=db_config.get_api_key(),
+                api_key=magpie_api_key(
+                    db_config.api_base, db_config.get_api_key(),
+                ),
                 provider=db_config.provider,
                 base_url=db_config.api_base or None,
                 model=db_config.default_model,
@@ -216,6 +223,10 @@ def _get_llm_router():
             logger.warning("Failed to register preferred LLM client: %s", exc)
 
     # ── Level 2: backup (from LLM_BACKUP_* settings/env) ──
+    # 这一级**只能**以 key 非空为信号，与 preferred 不同：backup 没有别的必填字段 ——
+    # provider 缺省 ``openai``、``LLM_BACKUP_BASE_URL`` 缺省空串（走 SDK 默认端点）、
+    # ``LLM_BACKUP_MODEL`` 缺省空串（走客户端缺省）。改成「有 provider 就算配过」会让
+    # 空环境里凭空注册一档指向 SDK 默认端点的假备份。本机网关走的是第 3 级 ``local``。
     backup_key = _settings_get('LLM_BACKUP_API_KEY')
     if backup_key:
         try:
@@ -240,8 +251,6 @@ def _get_llm_router():
     # placeholder if none is set so OpenAIClient can still construct.
     # 端点是本机 magpie 网关时那个占位换成 ``magpie-gaf``：网关按 key 记账，
     # 占位名会让这一路流量在用量页里对不上应用（口径见 ``gaf_ai.magpie_gateway``）。
-    from gaf_ai.magpie_gateway import magpie_api_key
-
     local_base = _settings_get('LLM_LOCAL_BASE_URL')
     if local_base:
         try:

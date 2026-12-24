@@ -389,8 +389,15 @@ def magpie_models_view(request):
         "catalog": [],
         "reason": None,
     }
+    # ``trust_env=False``: 环回请求不能吃 ``HTTP_PROXY`` / ``HTTPS_PROXY`` —— Windows 上
+    # 系统代理会劫持 ``127.0.0.1``，表现成「网关明明起了却说不可用」(TD-439)。
+    # 两发都带 ``magpie-gaf``: 网关按 key 记账, 探活不带就跟真正跑模型那一路分两笔。
+    headers = {"Authorization": f"Bearer {MAGPIE_APP_KEY}"}
     try:
-        hello = requests.get(f"{base}/api/hello", timeout=_MAGPIE_TIMEOUT_S)
+        hello = requests.get(
+            f"{base}/api/hello", headers=headers,
+            timeout=_MAGPIE_TIMEOUT_S, trust_env=False,
+        )
         hello.raise_for_status()
         # 官方形状是 ``{"name":"magpie","version":"…"}``：两格都要有。只看 name 的话，
         # 任何回了 ``{"name":"magpie"}`` 的占位服务都会被当成网关，然后在拉目录时才炸。
@@ -400,8 +407,9 @@ def magpie_models_view(request):
             return Response(result)
         resp = requests.get(
             f"{base}/v1/models",
-            headers={"Authorization": f"Bearer {MAGPIE_APP_KEY}"},
+            headers=headers,
             timeout=_MAGPIE_TIMEOUT_S,
+            trust_env=False,
         )
         resp.raise_for_status()
         data = resp.json() or {}

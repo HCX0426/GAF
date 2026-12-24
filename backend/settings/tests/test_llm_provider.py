@@ -302,6 +302,27 @@ class TestMagpieModelsEndpoint(TestCase):
 class TestMagpieSettingsPath(TestCase):
     """settings.json 的路径口径 (TD-432 ①): XDG_CONFIG_HOME 优先, 否则 ~/.config。"""
 
+    def test_probe_and_catalog_skip_system_proxy(self):
+        """两发都要 ``trust_env=False`` + ``Bearer magpie-gaf`` (TD-439)。
+
+        缺 ``trust_env`` 时 Windows 系统代理会劫持 ``127.0.0.1``, 表现成"网关起了
+        却说不可用"; 缺 ``Authorization`` 时探活那一发在用量页里不归本应用。
+        """
+        hello = mock.Mock(status_code=200)
+        hello.json.return_value = {'name': 'magpie', 'version': '0.1.7463'}
+        hello.raise_for_status.return_value = None
+        models = mock.Mock(status_code=200)
+        models.json.return_value = {'data': [{'id': 'x'}]}
+        models.raise_for_status.return_value = None
+        client = APIClient()
+        client.force_authenticate(user=AdminUserFactory())
+        with mock.patch('requests.get', side_effect=[hello, models]) as get:
+            client.get('/api/v2/settings/llm/magpie-models/')
+        self.assertEqual(len(get.call_args_list), 2)
+        for call in get.call_args_list:
+            self.assertIs(call.kwargs.get('trust_env'), False, call)
+            self.assertEqual(call.kwargs['headers']['Authorization'], 'Bearer magpie-gaf', call)
+
     def test_xdg_config_home_wins(self):
         with mock.patch.dict('os.environ', {'XDG_CONFIG_HOME': '/tmp/xdg'}, clear=False):
             self.assertEqual(
@@ -323,3 +344,52 @@ class TestMagpieSettingsPath(TestCase):
             (target / 'settings.json').write_text('{"port": 9999}', encoding='utf-8')
             with mock.patch.dict('os.environ', {'XDG_CONFIG_HOME': tmp}, clear=False):
                 self.assertEqual(_magpie_base_url(), 'http://127.0.0.1:9999')
+
+
+class TestRouterPreferredEmptyKey(TestCase):
+    """空 key 不能让整级 preferred 静默消失。
+
+    本机 magpie 网关接受任意 key（用户把预填的 ``magpie-gaf`` 清空是合理操作）。
+    从前 ``if db_config and db_config.api_key`` 判「配过没有」，空 key 就把整级跳过 ——
+    没有任何报错，用户只觉得模型调用莫名其妙不走这一级。
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        target = Path(self._tmp.name) / 'magpie'
+        target.mkdir()
+        (target / 'settings.json').write_text('{"port": 3425}', encoding='utf-8')
+        self._env = mock.patch.dict('os.environ', {'XDG_CONFIG_HOME': self._tmp.name})
+        self._env.start()
+        llm_service.reset_router_cache()
+
+    def tearDown(self):
+        llm_service.reset_router_cache()
+        self._env.stop()
+        self._tmp.cleanup()
+
+    def test_empty_key_still_registers_preferred_as_magpie_app(self):
+        """有 DB 行 = 用户配了这一级；空 key 兜底成 ``magpie-gaf``（按 gaf 记账）。"""
+        LLMConfig.objects.create(
+            provider='magpie',
+            api_key='',
+            api_base='http://127.0.0.1:3425/v1',
+            default_model='group/cheap-first',
+            is_active=True,
+        )
+        router = llm_service._get_llm_router()
+        self.assertIn('preferred', router.registered_levels)
+        self.assertEqual(router.get_client('preferred')._api_key, 'magpie-gaf')
+
+    def test_empty_key_on_remote_endpoint_keeps_placeholder(self):
+        """远端端点没填 key 时不能冒出 ``magpie-gaf``: 那串只对本机网关有意义。"""
+        LLMConfig.objects.create(
+            provider='custom',
+            api_key='',
+            api_base='https://llm.example.com/v1',
+            default_model='some-model',
+            is_active=True,
+        )
+        router = llm_service._get_llm_router()
+        self.assertIn('preferred', router.registered_levels)
+        self.assertEqual(router.get_client('preferred')._api_key, 'not-needed')

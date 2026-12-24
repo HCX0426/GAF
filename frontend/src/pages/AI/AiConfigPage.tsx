@@ -210,7 +210,10 @@ export function AiConfigPage() {
     if (preset) {
       form.setFieldValue('api_base', preset.apiBase);
       form.setFieldValue('default_model', preset.defaultModel);
-      form.setFieldValue('available_models', [preset.defaultModel]);
+      // 缺省模型名为空时给 ``[]`` 不给 ``[""]``: magpie 的预填模型名就是空串（目录
+      // 得现拉）。写成 ``[""]`` 后若网关没起、目录没回填，保存就会把一条空模型名存进
+      // ``available_models``。手填标签输入框自己会生成条目，这里空数组不会清掉它。
+      form.setFieldValue('available_models', preset.defaultModel ? [preset.defaultModel] : []);
     }
     // 切走时只撤预填：输入框里还是那串预填值才清空。用户手填过的 key 留着 ——
     // 那是他自己的凭据，不该因为切了一下供应商就没了。

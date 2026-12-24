@@ -218,8 +218,14 @@ class OpenAIClient(BaseLLMClient):
             "max_tokens": max_tokens,
             **kwargs,
         }
+        # ``trust_env=False``: 不吃 ``HTTP_PROXY`` / ``HTTPS_PROXY`` (TD-439)。默认端点是
+        # 本机网关/本机 Ollama, 系统代理会把环回请求劫持成 502, 报错却写成"模型不可用"。
+        # 真要经代理出公网, 就把代理地址直接写进 ``base_url``, 别指望环境变量。
         try:
-            response = requests.post(url, headers=headers, json=payload, timeout=self._timeout)
+            response = requests.post(
+                url, headers=headers, json=payload,
+                timeout=self._timeout, trust_env=False,
+            )
             response.raise_for_status()
             data = response.json()
             content = ""
@@ -268,7 +274,10 @@ class OpenAIClient(BaseLLMClient):
             **kwargs,
         }
         try:
-            response = requests.post(url, headers=headers, json=payload, timeout=self._timeout, stream=True)
+            response = requests.post(
+                url, headers=headers, json=payload,
+                timeout=self._timeout, stream=True, trust_env=False,
+            )
             response.raise_for_status()
             for line in response.iter_lines():
                 if not line:
