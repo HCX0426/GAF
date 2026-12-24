@@ -37,10 +37,10 @@ pytestmark = pytest.mark.unit
 
 
 def test_rules_count_and_ids():
-    """规则表有 7 条规则, ID 为 R1..R7."""
-    assert len(RULES) == 7
+    """规则表有 6 条规则 (R6 已随冻结的 legacy-trae 扫描一起删除)."""
+    assert len(RULES) == 6
     ids = [r.id for r in RULES]
-    assert ids == ["R1", "R2", "R3", "R4", "R5", "R6", "R7"]
+    assert ids == ["R1", "R2", "R3", "R4", "R5", "R7"]
 
 
 def test_match_rules_urls_py():
@@ -71,12 +71,6 @@ def test_match_rules_frontend_api_ts():
     """frontend/src/api/devices.ts (M) 命中 R5."""
     hits = match_rules("frontend/src/api/devices.ts", "M")
     assert any(r.id == "R5" for r in hits)
-
-
-def test_match_rules_new_spec_md():
-    """docs/specs/legacy-trae/new-spec.md (A) 命中 R6."""
-    hits = match_rules("docs/specs/legacy-trae/2026-07-22-spec88-test.md", "A")
-    assert any(r.id == "R6" for r in hits)
 
 
 def test_match_rules_settings_py():

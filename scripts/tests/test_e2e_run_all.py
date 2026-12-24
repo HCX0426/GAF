@@ -1,13 +1,12 @@
 """test_e2e_run_all.py — pytest wrapper around scripts/e2e/run_all.py.
 
-M2.B deliverable: re-export each e2e scenario as a unittest TestCase so
-pytest picks them up. We also add a few negative tests that exercise the
-N91 hook-failure → fix-command mapping by deliberately passing bad
-arguments to ``run_all.py`` and asserting the runner's exit code.
+Re-exports each e2e scenario as a unittest TestCase so pytest picks them up.
 
-This is intentionally a thin wrapper: the scenarios themselves are the
-``@register``-decorated functions inside ``run_all.py``. We invoke them
-directly here rather than re-implementing the logic.
+只有 ``E2EScenarioTests`` 带 ``pytest.mark.e2e``：那 7 条跑真场景，其中 4 条
+（``BROWSER_SCENARIOS``）要起 Chromium，所以整体不进默认档。
+``E2ERunnerTests`` / ``E2ECLITests`` 是 runner 与 CLI 的负路径/子进程用例，
+实测 5 s 内、不需要任何外部服务，所以进默认档——它们原本跟着模块级
+``pytestmark`` 一起被 ``-m "not e2e"`` 排除，等于永不执行。
 """
 from __future__ import annotations
 
@@ -37,11 +36,10 @@ import pytest  # noqa: E402
 
 from scripts.e2e.run_all import BROWSER_SCENARIOS, SCENARIOS, run_all  # noqa: E402
 
-pytestmark = pytest.mark.e2e
-
 REPO = _REPO_ROOT
 
 
+@pytest.mark.e2e
 class E2EScenarioTests(unittest.TestCase):
     """Each scenario should run individually and report OK."""
 

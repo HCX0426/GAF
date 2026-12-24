@@ -33,7 +33,6 @@ repos:
           - bootstrap.sync_docs_index
           - bootstrap.scan_scripts_vs_readme
           - lessons.promote_lessons
-          - governance.sync_spec_index
           # 纯文档校验挪到 pre-push (commit 热路径只留会拦真实回归的检查)
           - hooks.check_yn_matrices_index
           - hooks.check_doc_path_drift
@@ -71,7 +70,6 @@ repos:
           - bootstrap.sync_docs_index
           - bootstrap.scan_scripts_vs_readme
           - lessons.promote_lessons
-          - governance.sync_spec_index
           - hooks.check_yn_matrices_index
           - hooks.check_doc_path_drift
           - hooks.check_section_numbers

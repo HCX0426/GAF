@@ -1,4 +1,4 @@
-"""e2e_smoke_test.py — End-to-end smoke test for sync_ai_memory.py CLI.
+"""e2e_smoke.py — End-to-end smoke test for sync_ai_memory.py CLI.
 
 This script stands up a minimal .ai-memory/ directory, populates one
 lesson, and exercises the most important CLI paths:
@@ -11,6 +11,10 @@ lesson, and exercises the most important CLI paths:
 It's a one-shot smoke test (not part of the 8-case unit suite in
 `test_sync_ai_memory.py`); use it to verify cross-platform behaviour
 on a fresh checkout.
+
+放在 `scripts/` 而不是 `scripts/tests/`：文件里没有 `def test_`，pytest 从来
+收集不到它，却挂着 `pytestmark`（pytest 的模块级标记对非测试模块无效）。真正的
+调用方式是 `python scripts/e2e_smoke.py`，退出码即结论。
 """
 
 from __future__ import annotations
@@ -22,11 +26,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-import pytest
+# 本文件就在 scripts/ 下，所以是 parents[0]；写成 parents[1] 会指到仓根。
+# sync_ai_memory.py 已挪进 scripts/bootstrap/，旧路径拼的是 scripts/sync_ai_memory.py，
+# 两处叠加导致这个冒烟脚本一直跑不起来（can't open file），2026-12-25 修。
+SCRIPTS_DIR = Path(__file__).resolve().parent
+SYNC_AI_MEMORY = SCRIPTS_DIR / "bootstrap" / "sync_ai_memory.py"
 
-SCRIPTS_DIR = Path(__file__).resolve().parents[1]
-
-pytestmark = pytest.mark.e2e
 PY = sys.executable
 
 
@@ -48,7 +53,7 @@ priority: high
 
 def run(*args: str, env: dict | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [PY, str(SCRIPTS_DIR / "sync_ai_memory.py"), *args],
+        [PY, str(SYNC_AI_MEMORY), *args],
         capture_output=True,
         text=True,
         encoding="utf-8",

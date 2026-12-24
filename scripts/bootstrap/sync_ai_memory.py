@@ -773,20 +773,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         if is_nl:
             # 改进 1 (2026-07-16): CJK substring matching is too loose (any 2-char
             # phrase matches many description tokens). Require at least one STRONG
-            # match = a token that exactly equals (case-insensitive) a RAW English
-            # keyword (≥ 3 chars) from the query. We deliberately exclude single
-            # CJK chars from the strong-match set because:
+            # match = a token that exactly equals (case-insensitive) a RAW keyword
+            # from the query. 强匹配集 = 查询里的英文词 (≥ 3 chars) + 查询里的
+            # 连续中文串 (≥ 2 chars)。单个汉字刻意不算强匹配，因为：
             #   (a) `expand_query` synonym-expands them to dozens of unrelated
             #       lesson phrases ("报" → "n105"/"hook"/"pre-commit"), and
             #   (b) some failure-modes description tokens ARE single CJK chars
             #       ("时"/"前"/...), producing spurious exact matches.
-            # Pure-CJK semantic queries therefore fall through to C1 embedding,
-            # which is the intended behavior (embedding handles CJK semantics
-            # far better than char-level fuzzy matching).
+            # 过滤后仍为 0 命中才落到 C1 embedding 补位（语义检索兜底）。
             raw_kws: set[str] = {
                 w.lower()
                 for w in _re_c1.findall(r"[a-zA-Z][a-zA-Z0-9_-]{2,}", args.query)
             }
+            # 查询里连续 ≥ 2 个汉字也是一个强信号：`expand_query` 会把「弹窗」
+            # 展开成十几条同义词，但查询本身这两个字是精确写出来的。只收 ≥ 2 字
+            # 的连续中文串（单个汉字仍是噪声源，见上面 (b)），这样纯中文查询
+            # 不会被一刀切过滤成 0 条再被迫去走 embedding。
+            raw_kws |= {w for w in _re_c1.findall(r"[\u4e00-\u9fff]{2,}", args.query)}
             filtered = []
             for r in results:
                 mks = {str(k).lower() for k in r.get("matched_keywords", [])}
@@ -794,13 +797,19 @@ def main(argv: Optional[List[str]] = None) -> int:
                     filtered.append(r)
             if len(filtered) < len(results):
                 print(
-                    f"# fuzzy {len(results)} 命中, 自然语言 query 要求 ≥ 1 精确英文 token 匹配, "
+                    f"# fuzzy {len(results)} 命中, 自然语言 query 要求 ≥ 1 精确英文 token 或 ≥ 2 字中文匹配, "
                     f"过滤后 {len(filtered)} 命中"
                 )
             results = filtered
         if not results and is_nl:
-            print(f"# fuzzy 0 命中 (过滤后), query 是自然语言 → C1 embedding 补位")
-            results = query_semantic(args.query, top_k=5)
+            # `--root` 指向别的目录时不走 C1：embedding 索引 (PERSIST_DIR_C1)
+            # 和结果路径 (query_semantic 里的 REPO_ROOT_DEFAULT) 都锚在本仓，
+            # 跨根调用会把本仓条目当成目标根的结果打出来。
+            if root == REPO_ROOT_DEFAULT:
+                print("# fuzzy 0 命中 (过滤后), query 是自然语言 → C1 embedding 补位")
+                results = query_semantic(args.query, top_k=5)
+            else:
+                print("# fuzzy 0 命中 (过滤后)；--root 不是本仓根，跳过 C1 embedding (索引只覆盖本仓)")
         if not results:
             print(f"未找到与 {args.query!r} 匹配的 lessons。")
             return 0

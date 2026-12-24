@@ -229,8 +229,8 @@ Run with: `.venv\Scripts\python.exe -m pytest scripts/tests/`.
 | `tests/test_sync_conflict.py`               | `sync_lock.py` concurrent-run safety                                             |
 | `tests/test_sync_lock.py`                   | file-lock backend selection                                                      |
 | `tests/test_layer_benchmark.py`             | benchmark tier measurement                                                       |
-| `tests/test_e2e_run_all.py`                 | e2e runner scenario dispatch                                                     |
-| `e2e_smoke_test.py`                         | e2e smoke harness (独立脚本, 非 pytest 用例)                                     |
+| `tests/test_e2e_run_all.py`                 | e2e runner scenario dispatch (仅 `E2EScenarioTests` 带 e2e 标记, runner/CLI 用例进默认档) |
+| `e2e_smoke.py`                              | `sync_ai_memory.py` CLI 的一次性冒烟脚本 (独立脚本, 非 pytest 用例, 退出码即结论)  |
 | `tests/test_archive_evidence.py`            | `archive_evidence.py` lifecycle (status/archive/prune + dry-run/apply, 13 tests) |
 
 ## Quick Reference

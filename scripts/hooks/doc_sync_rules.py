@@ -8,7 +8,7 @@
 --------
 1. **路径+内容规则** (R1/R2/R5/R7): ``trigger_pattern`` fnmatch glob 匹配
    文件路径 + ``content_keywords`` 扫描 diff 内容 → 检查 ``required_docs`` 同步状态
-2. **状态信号规则** (R3/R4/R6): 基于 git status letter (A/R/D) 触发,
+2. **状态信号规则** (R3/R4): 基于 git status letter (A/R/D) 触发,
    不扫内容、不检查文档同步，仅打印提示
 
 Severity 分级
@@ -107,15 +107,10 @@ RULES: list[DocSyncRule] = [
         required_docs=("docs/standards/api-contract.md",),
         severity="warn",
     ),
-    DocSyncRule(
-        id="R6",
-        description="新增 spec 文件 → sync_spec_index 自动同步",
-        trigger_pattern="docs/specs/legacy-trae/*.md",
-        content_keywords=(),  # 新增即触发
-        required_docs=(),  # governance batch 已有 sync_spec_index 检查
-        severity="info",
-        status_filter="A",
-    ),
+    # R6（新增 spec 文件 → sync_spec_index 自动同步）2026-12-25 删除：
+    # 它只看冻结的 docs/specs/legacy-trae/（2026-09-01 后未动），且要求为空、
+    # severity=info —— 既不会命中，命中也没有动作。配套的 governance batch
+    # 检查同时摘除，见 gaf_governance_batch.py 的说明。
     DocSyncRule(
         id="R7",
         description="backend settings 变更 → 部署设计文档",
@@ -152,7 +147,7 @@ def match_rules(
         if rule.status_filter is not None:
             if status_letter not in rule.status_filter:
                 continue
-            # 状态信号规则: 路径 pattern 仍要匹配 (R3/R6), R4 路径 pattern=None 跳过
+            # 状态信号规则: 路径 pattern 仍要匹配 (R3), R4 路径 pattern=None 跳过
             if rule.trigger_pattern is None:
                 hits.append(rule)
                 continue

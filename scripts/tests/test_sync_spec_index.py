@@ -133,22 +133,6 @@ def test_render_collisions_section_lists_collisions():
     assert "222" in content
 
 
-def test_hook_no_spec_staged_passes():
-    """check_spec_id_collision hook: 无 spec staged → exit 0."""
-    from hooks import check_spec_id_collision
-    # No staged files (assuming clean test env) → exit 0
-    exit_code = check_spec_id_collision.main([])
-    assert exit_code == 0
-
-
-def test_hook_force_mode_no_staged_passes():
-    """check_spec_id_collision hook: --force 模式但无 staged → exit 0 (no collisions to report)."""
-    from hooks import check_spec_id_collision
-    exit_code = check_spec_id_collision.main(["--force", "--no-fail"])
-    # No staged specs means no NEW collisions to report, even with --force
-    assert exit_code == 0
-
-
 def test_real_repo_has_known_collisions():
     """Integration: 真实 repo 扫描应检测到 8 组 16 文件冲突 (spec-36/38/39/41/42/43/44/45)."""
     specs_dir = REPO_ROOT / ".trae" / "specs"

@@ -99,7 +99,10 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("bootstrap.sync_docs_index", "main", ["--check", "--stale-report-only"], "docs/ index"),
     ("hooks.check_path_consistency", "main", [], "path consistency"),
     ("hooks.check_yn_matrices_index", "main", [], "Y/N matrices index"),
-    ("governance.sync_spec_index", "main", ["--check"], "spec index drift"),
+    # 2026-12-25 摘除：governance.sync_spec_index --check 扫的是冻结的
+    # docs/specs/legacy-trae/（85 文件，2026-09-01 后未动），恒报 5 组同号
+    # 多版本 WARN 且恒 exit 0 —— 挂在热路径上只产噪声不产信号。
+    # 新 spec 的冲突仍由 hooks.check_spec_id_collision 对 active/ 拦。
     ("hooks.check_doc_code_sync", "main", [], "doc-code sync"),
     ("hooks.check_doc_path_drift", "main", [], "doc-path-drift"),
     ("hooks.check_section_numbers", "main", [], "section numbers"),

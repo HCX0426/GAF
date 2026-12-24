@@ -338,6 +338,32 @@ class RootParamTests(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_query_cjk_under_other_root_does_not_leak_repo_index(self):
+        """`--query <中文> --root <别处>` 只能返回目标根的结果。
+
+        C1 embedding 的索引与结果路径都锚在本仓根，跨根调用会把本仓条目当成
+        目标根的结果打出来。这里跑一次真实 CLI：目标根里只有一条 lesson，
+        输出必须含它、且不能出现本仓任何条目。
+        """
+        import os
+        import subprocess
+        repo_root = Path(tempfile.mkdtemp(prefix="gaf_test_root_"))
+        try:
+            lessons = repo_root / ".ai-memory" / "lessons"
+            lessons.mkdir(parents=True)
+            (lessons / "popup.md").write_text(SAMPLE_LESSON_YAML, encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPTS_DIR / "bootstrap" / "sync_ai_memory.py"),
+                 "--query", "弹窗", "--root", str(repo_root)],
+                capture_output=True, text=True, encoding="utf-8",
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("popup.md", proc.stdout)
+            self.assertNotIn("semantic-lessons", proc.stdout)
+        finally:
+            shutil.rmtree(repo_root, ignore_errors=True)
+
 
 # ---------------------------------------------------------------------------
 # 7. test_no_yaml_dependency

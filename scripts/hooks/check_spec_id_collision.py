@@ -12,8 +12,9 @@ The hook is a no-op (exit 0) when:
 - No docs/specs/active/*.md file is staged, OR
 - The staged spec's spec_id does not collide with existing ones
 
-Historical collisions (spec-36/38/39/41/42/43/44/45, TD-322 wontfix) are
-NOT blocked — only NEW collisions introduced by this commit are.
+Scope is ``docs/specs/active/`` only — the frozen ``legacy-trae/`` tree is
+never scanned, so its historical same-number specs (kept as read-only
+history) can't collide with anything new.
 
 Usage
 -----
@@ -27,8 +28,8 @@ Exit codes
     1 - new spec_id collision detected (blocks commit unless --no-fail)
     2 - configuration / argument error
 
-TD-322 (spec-84 方案 B, 2026-07-21): TD-322 wontfix — 历史同号多版本保留;
-此 hook 防止新增 spec 冲突 (治本).
+TD-322 (spec-84 方案 B, 2026-07-21): 历史同号多版本留在 legacy-trae/ 不动,
+此 hook 只防 active/ 里的新增冲突.
 """
 # ruff: noqa: I001  # _encoding_safe must stay first; do not reorder imports
 from __future__ import annotations
@@ -58,13 +59,10 @@ from sync_spec_index import (  # noqa: E402
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[2]
 SPECS_PREFIX = "docs/specs/active/"
 
-# TD-322 历史已知 wontfix 冲突 spec_id 列表 (spec-36/38/39/41/42/43/44/45)
-# 这批 spec 在 v8.x 时期产生, 同号多版本 wontfix (不阻塞, 仅记录);
-# hook 仅防止"新增"冲突, 这批历史冲突豁免.
-HISTORICAL_WONTFIX_COLLISIONS: set[str] = {
-    "spec-36", "spec-38", "spec-39", "spec-41",
-    "spec-42", "spec-43", "spec-44", "spec-45",
-}
+# 这里曾有一张 TD-322 的「历史 wontfix 冲突豁免表」(spec-36/38/39/41/42/43/44/45)。
+# 那批同号多版本全在冻结的 docs/specs/legacy-trae/ (85 文件, 2026-09-01 后未动,
+# README 标注只读), 而本 hook 只扫 docs/specs/active/, 表里的 id 永远不会命中
+# ——2026-12-25 删掉, 连带两条只断言「表里那个 id 放行」的空转用例。
 
 
 def _staged_spec_files(repo_root: Path) -> list[Path]:
@@ -158,9 +156,6 @@ def main(argv=None) -> int:
         staged_sid = _extract_spec_id(staged_path)
         if not staged_sid:
             continue  # unable to determine spec_id, skip
-        # Skip historical wontfix collisions (TD-322 documented, not blocking)
-        if staged_sid in HISTORICAL_WONTFIX_COLLISIONS:
-            continue
         # Other files with same spec_id (excluding the staged file itself)
         others = [fn for fn in existing.get(staged_sid, []) if fn != staged_path.name]
         if others:
@@ -178,7 +173,7 @@ def main(argv=None) -> int:
     print("💡 修复方案:", file=sys.stderr)
     print("   - 用 spec-NN-a/b 后缀 (如 spec-83a, spec-83b)", file=sys.stderr)
     print("   - 或用下一个空闲 spec-NN (查 .ai-memory/ref/spec-index.md 找空闲号)", file=sys.stderr)
-    print("   - 历史 spec-36/38/39/41/42/43/44/45 同号多版本 wontfix (TD-322), 新增冲突不允许", file=sys.stderr)
+    print("   - 历史同号多版本只存在于只读的 docs/specs/legacy-trae/, 不参与本检查", file=sys.stderr)
     print("", file=sys.stderr)
     print("   查看索引: python scripts/governance/sync_spec_index.py --check", file=sys.stderr)
     print("   生成索引: python scripts/governance/sync_spec_index.py", file=sys.stderr)

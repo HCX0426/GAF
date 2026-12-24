@@ -6,8 +6,8 @@
 - 警告 (R3/R5/R7): 新增 app / 前端 api 客户端 / settings
   → exit 0 (提示; 原先由 post-commit 钩子自动送进 N167 反思阶段, 该钩子 2026-12-25 已删,
      现在要人看到警告后自己决定补不补文档)
-- 信息 (R6): 新增 spec 文件 → sync_spec_index 自动同步
-  → exit 0
+- R6 已删 (2026-12-25): 只看冻结的 legacy-trae/ 且无动作, 与摘除的
+  governance.sync_spec_index 检查一起下线
 
 工作流
 -------
@@ -18,7 +18,7 @@
    - 条件 1: 文档在本次 staged 列表中
    - 条件 2: 文档最近 commit 在 1 小时内
    任一满足即 PASS
-5. 状态信号规则 (R3/R4/R6): 不扫内容, 直接按 severity 输出
+5. 状态信号规则 (R3/R4): 不扫内容, 直接按 severity 输出
 
 性能预算
 --------

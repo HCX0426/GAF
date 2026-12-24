@@ -197,7 +197,10 @@ def _scan_yn_matrices(root: Path) -> List[Dict[str, object]]:
             )
 
     _scan_dir(yn_dir, "yn-matrices")
-    _scan_dir(yn_dir / "archived-yn-matrices" if yn_dir.exists() else None, "archived-yn-matrices")
+    # 原来写 `if yn_dir.exists() else None`：目录不存在时把 None 传进来，
+    # _scan_dir 第一行 `dir_path.exists()` 就 AttributeError。冒烟脚本在一个
+    # 全新 .ai-memory/ 上跑 --query 必崩。传路径本身即可，_scan_dir 自己会判空。
+    _scan_dir(yn_dir / "archived-yn-matrices", "archived-yn-matrices")
     return records
 
 
