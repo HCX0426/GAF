@@ -16,6 +16,8 @@ back off after a timeout so abandoned threads stay bounded (~1 every
 """
 
 import concurrent.futures
+import queue
+import threading
 
 from asgiref.sync import async_to_sync
 
@@ -33,13 +35,43 @@ def __getattr__(name: str):
     raise AttributeError(name)
 
 
-# Shared workers. max_workers=2 so a wedged broadcast doesn't block a
-# concurrent dispatch; calls queue up but each caller still enforces its
-# own timeout (queued time counts toward it).
-_ASYNC_EXECUTOR = concurrent.futures.ThreadPoolExecutor(
-    max_workers=2,
-    thread_name_prefix="gaf-async-bounded",
-)
+# Shared daemon workers. max_workers=2 so a wedged broadcast doesn't block a
+# concurrent dispatch; calls queue up but each caller still enforces its own
+# timeout (queued time counts toward it).
+#
+# Why a hand-rolled pool instead of ThreadPoolExecutor: ``concurrent.futures``
+# registers ``_python_exit`` with ``threading``, which joins every worker with
+# no timeout. An abandoned (wedged) worker therefore keeps the interpreter
+# alive at exit for as long as the socket hangs -- measured at ~2s per exit on
+# this machine. Daemon threads are skipped by that join, so the process exits
+# immediately and the OS reclaims the thread.
+_WORKERS = 2
+_queue: "queue.SimpleQueue[tuple[concurrent.futures.Future, object]]" = queue.SimpleQueue()
+
+
+def _worker_loop() -> None:
+    while True:
+        future, coro_factory = _queue.get()
+        if not future.set_running_or_notify_cancel():
+            continue
+        try:
+            future.set_result(async_to_sync(coro_factory)())
+        except BaseException as exc:  # noqa: BLE001 - must reach the caller
+            future.set_exception(exc)
+
+
+for _index in range(_WORKERS):
+    threading.Thread(
+        target=_worker_loop,
+        name=f"gaf-async-bounded_{_index}",
+        daemon=True,
+    ).start()
+
+
+def _submit(coro_factory) -> concurrent.futures.Future:
+    future: concurrent.futures.Future = concurrent.futures.Future()
+    _queue.put((future, coro_factory))
+    return future
 
 
 def call_async_with_timeout(coro_factory, timeout: float = 3.0):
@@ -50,7 +82,7 @@ def call_async_with_timeout(coro_factory, timeout: float = 3.0):
     exceeds ``timeout`` — the worker thread is left to hang on its own,
     never blocking the caller. Other exceptions propagate as-is.
     """
-    future = _ASYNC_EXECUTOR.submit(lambda: async_to_sync(coro_factory)())
+    future = _submit(coro_factory)
     try:
         return future.result(timeout=timeout)
     except concurrent.futures.TimeoutError:
