@@ -13,6 +13,8 @@
  * ~80-90 kB English dictionary stays out of the login screen's initial chunk.
  */
 
+import type { ZxcvbnResult } from '@zxcvbn-ts/core';
+
 /** Password strength level labels */
 export type PasswordStrengthLevel = 'very_weak' | 'weak' | 'fair' | 'strong' | 'very_strong';
 
@@ -66,14 +68,14 @@ function formatCrackTime(seconds: number): string {
  * Returns null for an empty password so callers can show the "未输入" state
  * without waiting for the async module.
  */
-let zxcvbnPromise: Promise<{ check: (pw: string, inputs: string[]) => any }> | null = null;
+let zxcvbnPromise: Promise<{ check: (pw: string, inputs: string[]) => ZxcvbnResult }> | null = null;
 
 function getZxcvbn() {
   if (!zxcvbnPromise) {
     zxcvbnPromise = import('@zxcvbn-ts/core').then(async ({ ZxcvbnFactory }) => {
       const { dictionary, translations } = await import('@zxcvbn-ts/language-en');
       const factory = new ZxcvbnFactory({ dictionary, translations });
-      return { check: (pw: string, inputs: string[]) => factory.check(pw, inputs) as any };
+      return { check: (pw: string, inputs: string[]) => factory.check(pw, inputs) };
     });
   }
   return zxcvbnPromise;

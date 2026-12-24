@@ -49,8 +49,16 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 ## 4. 静态检查为什么不在门禁里
 
 **现状**：`ruff` / `mypy` / `prettier` 都不在 commit 热路径，也没有 pre-commit hook。
-兜底靠 CI 的 `backend` job（`ruff check backend/`）与 `frontend` job（`npm run lint`，
-内含 `tsc -b` 与 eslint）。
+兜底靠本地 `gate.py --full` 的 `frontend-lint` 步（`npm run lint`，内含 eslint）与
+`frontend-build` 步（`npm run build`，即 `tsc -b && vite build`）；`ruff check backend/`
+仍只在 CI 的 `cold-install` job 里跑，而那份 CI 已改成手动触发（2026-12-26），
+**日常不产出信号**——`ruff` 的结论请按下方命令手动跑。
+
+**为什么 CI 不再兜底**（2026-12-26）：本仓此前每次 push 都红，而且红在第一个 job——
+`submodules: true` 要克隆私有子模块 `dev-skills`，它引用的 `secrets.DEV_SKILLS_TOKEN`
+从未配置，checkout 直接 fatal，后端四步全部 skipped。一个从没跑完过的 job 不构成保险。
+现在 CI 只剩 `workflow_dispatch`，职责收窄为「干净 Windows 从零装依赖 + 导入冒烟」，
+那是本机 `.venv` 复现不出的失败面；其余判据全部回到本地门禁。
 
 **原因**（2026-12-22 实测，不是推测）：`ruff format --check` 拦下 393 个文件、`ruff check`
 全量 1031 errors、`mypy` 全量 backend 崩溃（INTERNAL ERROR）。此时接进门禁等于每次 commit

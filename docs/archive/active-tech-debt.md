@@ -189,3 +189,17 @@ last_updated: "2026-12-26 (新增 TD-441/442, TD-439 已解决待归档; 现 8 �
 - **上游逐条对齐情况**: 端口读 `settings.json` 的 `port`、缺省 3425；`GET /api/hello` 探活 ≤1s 且失败静默降级；`XDG_CONFIG_HOME/magpie` 优先、否则 `~/.config/magpie`（不用 `%APPDATA%`）；该文件只读；key 预填 `magpie-<应用名>`；网关作为**新增一档**供应商、不替换用户原有供应商；base 归一到 `/v1` 并砍掉精确后缀；免费路由 `group/cheap-first` 当普通模型名用、不抬 `max_tokens`。
 - **实测**: 本机网关在线（`/api/hello` 回 `{"name":"magpie","version":"0.1.7463"}`）；`/v1/models` 返 14 条，首条 `group/cheap-first` 带 `display_name` / `context_window:512000` / `max_output_tokens:128000` / `reasoning_levels` / `modalities`，两个项目读的字段都在；`group/cheap-first` 在 `max_tokens=4096` 下回 200。
 - **刻意未跟的上游新面**（不是欠债，是取舍）：`?kind=image,video,…` 分类（rolecard 侧按用途分档，另记）、`?format=text`、`/v1/models/{id}`、`X-Magpie-Session` / `X-Magpie-Account`、`/v1/magpie/*`（route/quotas/usage/limit）、`/v1/magpie/native/<provider>/<path>`、`POST /v1/magpie/usage/requests`、推理档位（`reasoning_levels`）。理由：两个项目只发 chat 请求、不做多模态与用量台账；要扩时按上游文档加，别自己发明字段。
+
+---
+
+## 核对记录: CI 与本地门禁的职责重划 (2026-12-26)
+
+- **来源**: 用户 2026-12-26「有些冗余, 过时的钩子和CI, 测试都删了…有些github自动触发的冗余流程也不要了」
+- **事实**: `.github/workflows/ci.yml` 的 backend job 从建仓起就没跑完过 —— `submodules: true` 要克隆私有子模块 `dev-skills`, 它引用的 `secrets.DEV_SKILLS_TOKEN` 从未配置（`gh secret list` 为空）, checkout 直接 fatal, 后端四步全部 skipped。同时 frontend job 的 `npm run lint` 有 3 个真实错误（`passwordStrength.ts` 两处 `any`、`LiveAnnotationTab.tsx` 一处无用赋值）, 本机复现同样是红。**结论: 这份 CI 一个月内没有产出过任何信号, 只剩每次 push 烧掉一次 runner。**
+- **已改**:
+  1. 修掉那 3 个 lint 错误（`any` 换成上游导出的 `ZxcvbnResult`; `templateBase64` 改声明无初值）。
+  2. `gate-manifest.json` 补三步前端判据（`frontend-lint` / `frontend-test` / `frontend-build`, 均 `mode: full` 且 `cwd: frontend`）—— 此前前端质量只存在于那份从没跑通的 CI 里, 本地零覆盖。
+  3. `ci.yml` 重写: 触发只剩 `workflow_dispatch`; 删 backend 的 `submodules` 与 `DEV_SKILLS_TOKEN`（拿不到私有仓权限, 这条路本机无解）; job 收窄为 `cold-install`（干净 Windows 从零装依赖 + `compileall` + `import backend, worker` 冒烟）与 `frontend`（`npm ci` + `lint` + `build`）。本地门禁已覆盖的 pytest / vitest 不再在 CI 重复。
+  4. `docs/architecture/cross-cutting/pre-commit-stages.md` §4 同步: 兜底从「CI 的 backend/frontend job」改成「本地 `gate.py --full` 的 `frontend-lint` / `frontend-build` 步」, 并写明 CI 为何不再产出信号。
+- **验证**: `gate.py --manifest gate-manifest.json --full` 六步全过; `npx eslint . --quiet` 零错误; `npx tsc -b` 零错误; `scripts/tests/` 605 passed。
+- **刻意不动**: `.pre-commit-config.yaml` 的三组钩子（commit 热路径 + pre-push 重活）职责已分工清楚; TD-438 记的两组重复钩子仍在待办里, 不在本轮。

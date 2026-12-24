@@ -693,7 +693,7 @@ export function LiveAnnotationTab() {
     const cutY = Math.floor(ann.y);
     const cutW = Math.max(1, Math.floor(ann.width));
     const cutH = Math.max(1, Math.floor(ann.height));
-    let templateBase64 = '';
+    let templateBase64: string;
     try {
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const image = new Image();
