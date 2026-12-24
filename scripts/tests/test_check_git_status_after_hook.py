@@ -215,14 +215,17 @@ class FindGitRootTests(unittest.TestCase):
         found = check_module._find_git_root(nested)
         self.assertEqual(found.resolve(), tmp.resolve())
 
-    def test_find_git_root_no_repo(self):
-        # Use a temp dir with no .git/ — _find_git_root must return None.
-        tmp = Path(tempfile.mkdtemp(prefix="gaf_test_norepo_"))
-        try:
-            found = check_module._find_git_root(tmp)
-            self.assertIsNone(found)
-        finally:
-            force_rmtree(tmp)
+    def test_find_git_root_stops_at_ceiling(self):
+        # 门禁把 TEMP 重定向进仓内 build/tmp/gate-<pid>，所以"mkdtemp 出来的目录里没有
+        # 仓库"只在门禁外成立 —— 门禁里它会一路往上撞见项目根的真 .git，判据两副面孔。
+        # 改成给 _find_git_root 显式传 ceiling：栅栏**内侧**的仓库照常认出来，越过栅栏
+        # 就返回 None。这条断言在门禁内外都对。
+        tmp = _fresh_repo(_shared_repo())
+        nested = tmp / "a" / "b"
+        nested.mkdir(parents=True)
+        self.assertEqual(check_module._find_git_root(nested, ceiling=tmp).resolve(),
+                         tmp.resolve())
+        self.assertIsNone(check_module._find_git_root(nested, ceiling=nested.parent))
 
 
 if __name__ == "__main__":

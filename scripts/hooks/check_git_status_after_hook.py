@@ -103,15 +103,21 @@ class ProblemEntry(NamedTuple):
     path: str  # repo-relative path
 
 
-def _find_git_root(start: Path) -> Path | None:
+def _find_git_root(start: Path, ceiling: Path | None = None) -> Path | None:
     """Walk up from `start` looking for a directory containing `.git/`.
 
-    Returns None if we reach the filesystem root without finding one.
+    Returns None if we reach the filesystem root (or `ceiling`, when given)
+    without finding one. `ceiling` lets callers and tests fence the search the
+    same way git's ``GIT_CEILING_DIRECTORIES`` does: the ceiling directory
+    itself is still searched, its parents are not.
     """
     start = start.resolve()
+    stop = ceiling.resolve() if ceiling is not None else None
     for candidate in (start, *start.parents):
         if (candidate / ".git").exists():
             return candidate
+        if stop is not None and candidate == stop:
+            return None
     return None
 
 
