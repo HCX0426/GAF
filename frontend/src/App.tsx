@@ -76,7 +76,6 @@ const SkillMarketPage = lazy(() => import('@/pages/AI/SkillMarket'));
 const GameProfilesPage = lazy(() => import('@/pages/GameProfiles'));
 // Spec v3 §2.5.2: GameProfile detail page with 6 tabs.
 const GameProfileDetailPage = lazy(() => import('@/pages/GameProfiles/DetailPage'));
-const ApiKeysPage = lazy(() => import('@/pages/System/ApiKeysPage'));
 const FeatureFlagsPage = lazy(() => import('@/pages/System/FeatureFlagsPage'));
 const AuditLogPage = lazy(() => import('@/pages/System/AuditLogPage'));
 const LogCenterPage = lazy(() => import('@/pages/Ops/Logs/LogCenterPage'));
@@ -500,14 +499,6 @@ export default function App() {
                   element={
                     <Lazy>
                       <BackupPage />
-                    </Lazy>
-                  }
-                />
-                <Route
-                  path="system/api-keys"
-                  element={
-                    <Lazy>
-                      <ApiKeysPage />
                     </Lazy>
                   }
                 />

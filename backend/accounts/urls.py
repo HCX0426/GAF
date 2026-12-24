@@ -8,7 +8,6 @@ from accounts.oauth_views import (
     GoogleOAuthView,
 )
 from accounts.views import (
-    APIKeyViewSet,
     AuditLogViewSet,
     ChangePasswordView,
     CheckAdminView,
@@ -45,7 +44,6 @@ router.register(r'users', UserViewSet, basename='user')
 router.register(r'game-accounts', GameAccountViewSet, basename='game-account')
 router.register(r'groups', GameAccountGroupViewSet, basename='account-group')
 router.register(r'rotation-rules', GameAccountRotationViewSet, basename='rotation-rule')
-router.register(r'api-keys', APIKeyViewSet, basename='api-key')
 router.register(r'audit-logs', AuditLogViewSet, basename='audit-log')
 
 urlpatterns = [

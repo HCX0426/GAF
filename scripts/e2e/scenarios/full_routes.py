@@ -92,7 +92,6 @@ ROUTES: list[dict] = [
     # J. 系统
     {"path": "/system/settings", "ids": "J-01/02/03/04", "group": "系统"},
     {"path": "/system/config", "ids": "J-05", "group": "系统"},
-    {"path": "/system/api-keys", "ids": "J-06", "group": "系统"},
     {"path": "/system/backup", "ids": "J-07", "group": "系统"},
     {"path": "/system/feature-flags", "ids": "J-08", "group": "系统"},
     {"path": "/system/audit-log", "ids": "J-09", "group": "系统"},

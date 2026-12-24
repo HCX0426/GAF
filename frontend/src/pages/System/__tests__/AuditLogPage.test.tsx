@@ -10,10 +10,6 @@ import { AuditLogPage } from '@/pages/System/AuditLogPage';
 // Mock accounts API — 返回空列表避免渲染复杂表格
 vi.mock('@/api/accounts', () => ({
   fetchAuditLogs: vi.fn().mockResolvedValue({ results: [], count: 0 }),
-  fetchApiKeys: vi.fn(),
-  createApiKey: vi.fn(),
-  updateApiKey: vi.fn(),
-  deleteApiKey: vi.fn(),
 }));
 
 beforeEach(() => {

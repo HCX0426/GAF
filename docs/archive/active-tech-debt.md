@@ -11,7 +11,7 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 4 项待修 (TD-424 2026-09-01, TD-426/427 2026-09-05, TD-429 覆盖率阈值未生效)
+> **状态**: 🔧 4 项待修 (TD-426/427 2026-09-05, TD-429 覆盖率阈值未生效, TD-432 magpie 接入口径)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -45,21 +45,6 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 - **验证标准**: <how to verify the fix>
 - **何时修**: <when to fix>
 -->
-
----
-
-## TD-424: 对外 API Key 管理无鉴权消费点（僵尸 CRUD） (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P2
-- **登记时间**: 2026-09-01
-- **来源**: 2026-09-01 用户审查"系统 API Key 管理与 AI 模块是否冗余"——评估确认与 `LLMConfig` 用途不同（**不冗余**），但发现 `APIKey` 无生产消费点
-- **症状**: `accounts.APIKey`（[models.py](backend/accounts/models.py#L248)）+ `/system/api-keys` 页面提供完整 CRUD（key_hash/权限/IP 白名单/调用计数/过期），但全仓无任何 middleware / authentication backend / 业务代码消费该密钥做鉴权
-- **根因**: 早期规划"对外 API 开放"能力未完成，CRUD 先行、鉴权接入未落地
-- **影响**: 用户可在界面创建 API key 但无法用其调用任何接口（功能形同虚设）；与 AI 模块 `LLMConfig.api_key` 概念混淆（两者都叫 API Key 但用途不同：对外密钥 vs LLM 服务商密钥）
-- **修复方案**: 已实现 `accounts.APIKeyAuthentication`（[authentication.py](backend/accounts/authentication.py)）— sha256 key_hash 校验 + is_active + 过期 + IP 白名单 + call_count 递增，8 项测试通过；按"暂不对外开放"决策，**尚未接入任何公开端点**
-- **验证标准**: 接入端点后，用创建的 API key 能调用受保护接口且 call_count 递增; 当前鉴权后端单测 8 项通过
-- **何时修**: 对外 API 有开放需求时，把 `APIKeyAuthentication` 加入目标视图的 `authentication_classes`（2026-09-01 已实现功能代码）
 
 ---
 
@@ -116,3 +101,40 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 - **验证标准**: 选 ① 时 `gate.py --full` 里能看到覆盖率步骤、故意降覆盖会判红；
   选 ② 时 `rg -n 'fail_under' pyproject.toml` 为空且文档不再声称「不达标即 commit 失败」
 - **何时修**: 用户决定方向后；优先级 P2（当前不阻塞开发，但会持续误导读数）
+
+---
+
+## TD-432: magpie 网关接入未对齐官方 integrating.md 的三条（XDG_CONFIG_HOME / 只读 settings.json / 目录字段透传） (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P2
+- **登记时间**: 2026-12-25
+- **来源**: 用户要求「配置 LLM 这块两个项目也参考 magpie 的 GitHub 改」。实读官方文档
+  `docs/integrating.md` §1「Talk to the gateway」（https://github.com/yetone/magpie/blob/main/docs/integrating.md ）后逐条比对
+- **已符合的**（不要动）: `backend/settings/views.py` 的 `_magpie_base_url()` 读
+  `settings.json` 的 `port`、缺省 3425；`magpie_models_view()` 先 `GET /api/hello`
+  校验 `name == "magpie"` 再 `GET /v1/models`；请求带 `Bearer magpie-gaf` 让 Usage 按应用名记账；
+  任何一步失败返回 `available=false` 而非报错。这四点与文档一致
+- **症状**: ① `_magpie_base_url()` 只拼 `Path.home()/".config"`，文档要求的
+  `$XDG_CONFIG_HOME/magpie/settings.json` 没走；② `magpie_models_view()` 只取 `id`，
+  文档给的 `display_name` / `context_window` / `max_output_tokens` / `supported_reasoning_levels`
+  全丢了，用户选模型时看不到上下文长度；③ 文档「Read that file, never write it」这条约束
+  在代码与文档里都没有落成显式规矩，后人容易去写 magpie 的配置
+- **根因**: 接入时按「先跑起来」做的最小实现，只补了必需的端口与模型 id，文档里
+  「可选但对用户有用」的字段与路径口径没跟上
+- **影响**: 设了 `XDG_CONFIG_HOME` 的机器读不到真实端口（退回 3425，端口被改过就连不上）；
+  模型下拉只有裸 id，看不出上下文长度；「只读」没有文字约束，存在被后来人违反的风险
+- **修复方案**:
+  ① 抽一个 `magpie_settings_path()`：`XDG_CONFIG_HOME` 有值 → `$XDG_CONFIG_HOME/magpie/settings.json`，
+     否则 `~/.config/magpie/settings.json`（Windows 上 `.config` 就在用户目录下，**不要**改用 `%APPDATA%`）。
+     `_magpie_base_url()` 改为调它
+  ② `magpie_models_view()` 的模型项从 `id` 扩成
+     `{"id", "display_name", "context_window", "max_output_tokens", "owned_by", "reasoning"}`，
+     前端 `AiConfigPage.tsx` 的下拉副标题显示 `display_name` 与上下文长度；
+     **不新增页面、不新增门禁步骤**
+  ③ 在 `docs/standards/backend-conventions.md` 加一条：magpie 的 `settings.json` 只读不写，
+     路径解析统一走 `magpie_settings_path()`，禁止各处自己拼 `Path.home()/".config"`
+- **验证标准**: `XDG_CONFIG_HOME` 指到临时目录并写入 `port: 9999` 时 `_magpie_base_url()` 返回 9999；
+  未设该变量时回落到 `~/.config`；`rg -n 'magpie.*settings\.json' backend/` 里除
+  `magpie_settings_path()` 外无第二处拼接；前端 magpie 档下拉能看到上下文长度
+- **何时修**: 下一个 settings 相关 spec 一并做；优先级 P2（不阻塞使用，影响端口改过与选模型两类机器）

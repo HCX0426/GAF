@@ -152,7 +152,6 @@ db_table: `settings_unattended_strategy`
 | `ConfigManagementPage.tsx` | `/system/config` | 配置管理（动态 schema 表单 + Alas-style 迁移 GUI） |
 | `Notifications.tsx` | `/system/notifications` | 通知中心 + NotificationPreferences + WebhookConfigPanel |
 | `Plugins.tsx` | `/system/plugins` | 插件市场（上传 .gafplugin + 启停 + 沙箱执行） |
-| `ApiKeysPage.tsx` | `/system/api-keys` | API Key CRUD（权限 + IP 白名单 + 过期） |
 | `FeatureFlagsPage.tsx` | `/system/feature-flags` | 功能开关 CRUD（灰度百分比 + 角色白名单） |
 | `AuditLogPage.tsx` | `/system/audit-log` | 审计日志查看器（8 种 action 颜色 + 30+ resource_type i18n） |
 

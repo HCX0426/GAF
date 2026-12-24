@@ -54,21 +54,6 @@ export interface ProgressData {
   estimatedRemainingSeconds: number;
 }
 
-/** API Key model — matches backend APIKeySerializer */
-
-export interface ApiKey {
-  id: number;
-  name: string;
-  permissions: Record<string, unknown>;
-  ip_whitelist: string[];
-  call_count: number;
-  expires_at: string | null;
-  is_active: boolean;
-  created_at: string;
-  key_display?: string;
-  plain_key?: string;
-}
-
 /** Feature Flag model — matches backend FeatureFlagSerializer */
 
 export interface FeatureFlag {

@@ -245,69 +245,6 @@ class GameAccountGroup(models.Model):
         return f'{self.name} ({self.owner.username})'
 
 
-class APIKey(models.Model):
-    """API 密钥模型，存储用户 API 密钥哈希、权限及调用统计。"""
-
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name='api_keys',
-        verbose_name='用户',
-        help_text='API 密钥所属的用户',
-    )
-    key_hash = models.CharField(
-        max_length=255,
-        unique=True,
-        verbose_name='密钥哈希',
-        help_text='API 密钥的哈希值',
-    )
-    name = models.CharField(
-        max_length=255,
-        verbose_name='名称',
-        help_text='API 密钥的显示名称',
-    )
-    permissions = models.JSONField(
-        default=dict,
-        verbose_name='权限',
-        help_text='API 密钥的权限配置',
-    )
-    ip_whitelist = models.JSONField(
-        default=list,
-        verbose_name='IP白名单',
-        help_text='允许调用 API 的 IP 白名单',
-    )
-    call_count = models.IntegerField(
-        default=0,
-        verbose_name='调用次数',
-        help_text='API 密钥累计调用次数',
-    )
-    expires_at = models.DateTimeField(
-        null=True,
-        blank=True,
-        verbose_name='过期时间',
-        help_text='API 密钥的过期时间',
-    )
-    is_active = models.BooleanField(
-        default=True,
-        verbose_name='是否启用',
-        help_text='标记 API 密钥是否启用',
-    )
-    created_at = models.DateTimeField(
-        auto_now_add=True,
-        verbose_name='创建时间',
-        help_text='记录创建的时间戳',
-    )
-
-    class Meta:
-        db_table = 'accounts_apikey'
-        ordering = ['-created_at']
-        verbose_name = 'API密钥'
-        verbose_name_plural = 'API密钥'
-
-    def __str__(self):
-        return f'{self.name} ({self.user})'
-
-
 class LoginHistory(models.Model):
     """登录历史模型，记录用户的登录 IP、UA 和地理位置信息。"""
 

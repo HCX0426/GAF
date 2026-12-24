@@ -1,11 +1,11 @@
 # accounts
 
-用户、游戏账号与认证授权：登录/JWT、API Key、游戏账号凭据加密存储、审计日志。
+用户、游戏账号与认证授权：登录/JWT、游戏账号凭据加密存储、审计日志。
 
 ## 入口
 
 `urls.py` → 挂 `/api/v2/accounts/`。对外 API 全部在 `views.py` + `oauth_views.py`。
-`authentication.py` 是 DRF 的 API Key 认证后端，`permissions.py` 是 `RoleBasedPermission`。
+`permissions.py` 是 `RoleBasedPermission`。
 
 ## 职责
 
@@ -29,7 +29,7 @@
 ## 接口
 
 - REST 前缀 `/api/v2/accounts/`：`users/`、`game-accounts/`、`groups/`、`rotation-rules/`、
-  `api-keys/`、`audit-logs/`；`auth/login|refresh|logout|register|change-password|agent-tokens/`；
+  `audit-logs/`；`auth/login|refresh|logout|register|change-password|agent-tokens/`；
   `auth/2fa/{setup,verify-setup,disable}`、`auth/login-2fa/`、`auth/sessions/`、`login-history/`。
 - 无 Celery 任务（`flush_expired_tokens` 在 `tasks/tasks.py`，只是清 JWT 表）。
 - 管理命令：`seed_data`、`bind_resource_packs`。
@@ -37,10 +37,10 @@
 ## 数据模型
 
 `User`(accounts_user)、`GameAccount`、`GameAccountGroup`(accounts_gameaccount_group)、
-`APIKey`、`LoginHistory`、`UserSession`、`AuditLog`(audit_log)。迁移 21 个。
+`LoginHistory`、`UserSession`、`AuditLog`(audit_log)。迁移 22 个。
 
 ## 测试
 
-`backend/accounts/tests/`（6 个文件，另有 `conftest.py`）：
+`backend/accounts/tests/`（5 个文件，另有 `conftest.py`）：
 
     uv run --no-sync pytest backend/accounts/tests -q

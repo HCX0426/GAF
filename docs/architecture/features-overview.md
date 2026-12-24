@@ -256,7 +256,6 @@ Worker 运行时架构 workers/ app + worker/ 进程目录 双层协同
 | OAuth 登录 | `accounts/auth/oauth/github/` + `accounts/auth/oauth/google/` | OAuth2 |
 | 会话管理 | `accounts/auth/sessions/` (UserSessionViewSet) | 活跃会话踢出 |
 | 登录历史 | `accounts/login-history` | LoginHistory |
-| API Key | `accounts/api-keys` (APIKeyViewSet) | 哈希存储 + IP 白名单 + 权限 JSON |
 | 密码强度 | 前端 zxcvbn | 评分 + 改进建议 |
 
 ### 6.2 游戏账户 `/accounts/game-accounts`
@@ -483,7 +482,7 @@ AI 模块，跨 2 个后端 app: `gaf_ai/` (C-038 重命名, 2026-07-15, 原 `ai
 
 ## 九、系统 (System)
 
-**路由**: `/system/settings` / `/system/config` / `/system/api-keys` / `/system/backup` / `/system/feature-flags` / `/system/audit-log` / `/system/notifications` / `/system/plugins`  **权限**: `settings.view` / `notification.view` / `plugin.view` + 角色 `admin/operator`
+**路由**: `/system/settings` / `/system/config` / `/system/backup` / `/system/feature-flags` / `/system/audit-log` / `/system/notifications` / `/system/plugins`  **权限**: `settings.view` / `notification.view` / `plugin.view` + 角色 `admin/operator`
 
 > **TD-099 fix 3**: `/ops/backup` 迁移到 `/system/backup`（系统级管理功能）；`/system/game-profiles` 已迁至 §二 GameProfiles；`/system/ai-config` + `/system/ai-usage` 已迁至 §八 AI 模块
 
@@ -508,16 +507,7 @@ AI 模块，跨 2 个后端 app: `gaf_ai/` (C-038 重命名, 2026-07-15, 原 `ai
 | 诊断 | `settings/diagnostic` | 配置诊断 |
 | 动态表单 | 前端 ConfigManagementPage | schema 驱动 |
 
-### 9.3 API Key 管理 `/system/api-keys`
-
-| 功能点 | 后端 API | 技术 |
-|--------|---------|------|
-| API Key CRUD | `accounts/api-keys` (APIKeyViewSet) | 哈希存储 |
-| 权限配置 | APIKey.permissions JSON | 细粒度权限 |
-| IP 白名单 | APIKey.ip_whitelist | IP 限制 |
-| 调用统计 | APIKey 调用计数 | 用量追踪 |
-
-### 9.4 备份与恢复 `/system/backup`
+### 9.3 备份与恢复 `/system/backup`
 
 > **TD-099 fix 3**: 从 `/ops/backup` 迁移到 `/system/backup`（系统级管理功能，非运维监控）
 

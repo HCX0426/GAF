@@ -179,7 +179,6 @@ const menuItemConfigs: MenuItemConfig[] = [
       // spec 2026-08-29-services-management-monitor: 服务管理页
       { key: '/system/services', labelKey: 'sidebar.services', permission: 'settings.view', roles: ADMIN_ROLES },
       { key: '/system/config', labelKey: 'sidebar.config', permission: 'settings.view', roles: ADMIN_ROLES },
-      { key: '/system/api-keys', labelKey: 'sidebar.api_keys', permission: 'settings.view', roles: ADMIN_ROLES },
       // TD-099 fix 3: /ops/backup moved to /system/backup (system admin function)
       { key: '/system/backup', labelKey: 'sidebar.backup', permission: 'settings.view', roles: ADMIN_ROLES },
       {
@@ -272,7 +271,6 @@ function getSelectedKey(pathname: string): string {
     '/system/settings',
     '/system/services',
     '/system/config',
-    '/system/api-keys',
     '/system/backup',
     '/system/feature-flags',
     '/system/audit-log',

@@ -22,7 +22,7 @@ last_updated: 2026-07-29
   - `oauth_provider` / `oauth_uid`: 第三方登录标识
   - `totp_secret` / `totp_enabled`: 2FA
   - `must_change_password`: 首次登录强制改密
-- 反向关联：`game_accounts` / `account_groups` / `api_keys` / `login_history` / `sessions` / `audit_logs` / `rotation_rules` / `unattended_sessions`
+- 反向关联：`game_accounts` / `account_groups` / `login_history` / `sessions` / `audit_logs` / `rotation_rules` / `unattended_sessions`
 
 ### 1.2 GameAccount（游戏账户）
 | 字段 | 用途 |
@@ -53,7 +53,6 @@ last_updated: 2026-07-29
 字段：`accounts` (M2M) / `switch_interval_seconds` (默认 10) / `auto_skip_blocked` (默认 True)
 
 ### 1.5 其他模型
-- **APIKey**: `key_hash` / `permissions` / `ip_whitelist` / `expires_at`，明文 key 仅创建时返回
 - **LoginHistory**: `ip_address` / `user_agent` / `location`
 - **UserSession**: `refresh_token_jti` / `device_type` / `last_activity` / `is_active`，支持踢下线
 - **AuditLog**: `action` / `resource_type` / `resource_id` / `details` (JSON)
@@ -94,7 +93,6 @@ last_updated: 2026-07-29
 | `game-accounts/<pk>/bind-resource/` | 绑定资源包 |
 | `groups/` | 分组 CRUD |
 | `rotation-rules/` | 轮换规则 CRUD |
-| `api-keys/` | API Key CRUD（仅 manage） |
 | `login-history/` / `login-history/all/` | 登录历史 |
 | `audit-logs/` | 审计日志只读 |
 

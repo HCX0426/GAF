@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 
-from .models import APIKey, AuditLog, GameAccount, LoginHistory, User
+from .models import AuditLog, GameAccount, LoginHistory, User
 
 
 @admin.register(User)
@@ -28,16 +28,6 @@ class GameAccountAdmin(admin.ModelAdmin):
     list_filter = ('is_active', 'game_profile', 'login_method')
     search_fields = ('game_profile__game_name', 'username', 'server_region')
     readonly_fields = ('created_at', 'updated_at')
-
-
-@admin.register(APIKey)
-class APIKeyAdmin(admin.ModelAdmin):
-    """API 密钥管理后台配置。"""
-
-    list_display = ('id', 'name', 'user', 'call_count', 'expires_at', 'is_active', 'created_at')
-    list_filter = ('is_active',)
-    search_fields = ('name', 'user__username')
-    readonly_fields = ('created_at', 'call_count', 'key_hash')
 
 
 @admin.register(LoginHistory)

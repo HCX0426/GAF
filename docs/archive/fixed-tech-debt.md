@@ -1,7 +1,7 @@
 ---
 summary: 已修复技术债务清单 — ✅ FIXED 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
+last_updated: "2026-12-25 (TD-424 闭环: 删掉僵尸 API Key CRUD)"
 ---
 
 # Fixed Tech Debts
@@ -1050,6 +1050,36 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
     `test_services_api.py` 服务数 5 → 6。
 
 ---
+---
+
+## TD-424: 对外 API Key 管理无鉴权消费点（僵尸 CRUD） (✅ FIXED — 2026-12-25)
+
+- **状态**: ✅ FIXED
+- **优先级**: P2
+- **登记时间**: 2026-09-01
+- **来源**: 2026-09-01 用户审查"系统 API Key 管理与 AI 模块是否冗余"——评估确认与 `LLMConfig` 用途不同（**不冗余**），但发现 `APIKey` 无生产消费点
+- **症状**: `accounts.APIKey` + `/system/api-keys` 页面提供完整 CRUD（key_hash/权限/IP 白名单/调用计数/过期），但全仓无任何 middleware / authentication backend / 业务代码消费该密钥做鉴权
+- **根因**: 早期规划"对外 API 开放"能力未完成，CRUD 先行、鉴权接入未落地
+- **影响**: 用户可在界面创建 API key 但无法用其调用任何接口（功能形同虚设）；与 AI 模块 `LLMConfig.api_key` 概念混淆（两者都叫 API Key 但用途不同：对外密钥 vs LLM 服务商密钥）
+- **定案（2026-12-25）**: 原方案是"等有对外开放需求再接鉴权"，但 GAF 已定为
+  **单机自用、不上公网、无容器/服务器部署**，只有本机 `127.0.0.1` 前端调本机后端、
+  会话走登录态。这个消费点在该形态下**结构性不存在**，留着只是让用户创建一把永远用不了的钥匙。
+  所以不接鉴权，直接删掉整条链。
+- **实施记录**:
+  - 后端：删 `accounts.APIKey` 模型与 `APIKeyAuthentication`（后者零消费点，唯一引用方是被删的测试）；
+    serializer / ViewSet / 路由注册 / admin 同步移除；新增 migration `0022_remove_apikey`（`DeleteModel`）。
+  - 前端：删 `/system/api-keys` 路由与页面组件、`api/accounts.ts` 里四个调用、侧边栏菜单项、
+    四语 i18n（`apiKeys.ts` 整文件 + `sidebar.api_keys`）、手写 `ApiKey` 类型；
+    `api.generated.ts` 里对应的 paths / schemas / operations 一并删除。
+  - e2e 路由探针与测试计划里的该页条目删除；架构/业务/健康文档里的叙述同步删除
+    （从未生效的功能不留"已退役"注）。
+  - **保留**：审计资源枚举 `AuditLog.resource_type="api_key"` 与错误码 `2010/2011`。
+    历史审计行里可能仍有该 resource_type，删枚举会让旧记录渲染失败；这两处是"历史数据
+    的读取契约"，不是活功能。
+- **验证**: `pytest backend/accounts` 90 passed；`pytest backend`（除 accounts 外）无引用断裂；
+  `npx tsc -b` 通过；`makemigrations --check` 无漂移；migration 往返可回滚到 0021。
+- **何时修**: 已修（2026-12-25）
+
 ---
 
 ## TD-431: LLM 端点配置散在 .env 四个前缀里，本机网关要手填五处 (✅ FIXED — 2026-12-24)

@@ -38,10 +38,9 @@ from workers.services import (
 )
 
 from accounts import crypto
-from accounts.models import APIKey, AuditLog, GameAccount, GameAccountGroup, LoginHistory, User, UserSession
+from accounts.models import AuditLog, GameAccount, GameAccountGroup, LoginHistory, User, UserSession
 from accounts.permissions import InitOrAuthenticatedPermission, RoleBasedPermission
 from accounts.serializers import (
-    APIKeySerializer,
     AuditLogSerializer,
     ChangePasswordSerializer,
     CustomTokenObtainPairSerializer,
@@ -1743,44 +1742,6 @@ class GameAccountRotationViewSet(AuditMixin, viewsets.ModelViewSet):
         instance = serializer.save(owner=self.request.user)
         if self.audit_log_create:
             self._log_audit(AuditAction.CREATE, instance)
-
-
-class APIKeyViewSet(AuditMixin, viewsets.ModelViewSet):
-    """API Key management ViewSet for CRUD operations."""
-
-    queryset = APIKey.objects.all().select_related('user')
-    serializer_class = APIKeySerializer
-    permission_classes = [IsAuthenticated, RoleBasedPermission]
-    required_permission = 'manage'
-    filterset_fields = ['is_active']
-    search_fields = ['name', 'user__username']
-    audit_resource_type = AuditResourceType.API_KEY
-
-    def perform_create(self, serializer):
-        """Generate a plain API key, hash it, save the hash, and return the plain key."""
-        # Delegate to AuditMixin.perform_create which calls ModelViewSet
-        # (serializer.save()) and then triggers audit logging.
-        super().perform_create(serializer)
-
-    def _build_audit_details(self, action, instance, *, old_instance=None) -> dict:
-        """Build audit details for API key changes; never log key_hash."""
-        safe_fields = {
-            'name': instance.name,
-            'is_active': instance.is_active,
-        }
-        if action == AuditAction.UPDATE and old_instance is not None:
-            return build_diff_details(
-                before={
-                    'name': old_instance.name,
-                    'is_active': old_instance.is_active,
-                },
-                after=safe_fields,
-            )
-        if action == AuditAction.CREATE:
-            return safe_fields
-        if action == AuditAction.DELETE:
-            return {'name': instance.name}
-        return {}
 
 
 class UserSessionViewSet(AuditMixin, viewsets.GenericViewSet):

@@ -170,39 +170,6 @@ export async function deleteRotationRule(id: number): Promise<void> {
   await client.delete(`/accounts/rotation-rules/${id}/`);
 }
 
-// API Key management
-
-/**
- * Fetch API keys list
- */
-export async function fetchApiKeys(params?: Record<string, unknown>) {
-  const res = await client.get('/accounts/api-keys/', { params });
-  return res.data;
-}
-
-/**
- * Create a new API key
- */
-export async function createApiKey(data: Record<string, unknown>) {
-  const res = await client.post('/accounts/api-keys/', data);
-  return res.data;
-}
-
-/**
- * Update an API key
- */
-export async function updateApiKey(id: number, data: Record<string, unknown>) {
-  const res = await client.put(`/accounts/api-keys/${id}/`, data);
-  return res.data;
-}
-
-/**
- * Delete an API key
- */
-export async function deleteApiKey(id: number): Promise<void> {
-  await client.delete(`/accounts/api-keys/${id}/`);
-}
-
 /**
  * Fetch login history (M4 audit trail)
  * @param params - Optional filters: user (admin only), page, page_size

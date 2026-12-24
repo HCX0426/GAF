@@ -92,7 +92,6 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 status
 | /ops/monitors 事件 tab       |   3   | ✅ M1 已修: 挂载即 loadEvents + P0-P3 四色映射 | ✅ 数据生效              |
 | /resources/annotation      |   2   |    ✅ F8 已修: 选对模板(金币本.png)即显示 2 条标注   | ✅ 数据生效              |
 | /accounts/game-accounts 分组 |   3   |  ✅ F9 已修: 分组 API 归一, 3 组渲染 + 文案矛盾消除  | ✅ 数据生效              |
-| /system/api-keys           |   1   |           ✅ e2e-test-key 渲染          | ✅ 数据生效              |
 
 > R1 时点红项后续已全部修复（M1/F8/F9，详见问题登记）；另 ⑤ 通知行 body 由 M7 修复。
 
@@ -214,7 +213,6 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 status
 | J-03 | 基础设施健康 tab           | —    | 切 tab                                                    | F11 批次已修 checks 结构校验崩溃                                                               |                 ✅ CURR (full\_routes PASS)                |
 | J-04 | 安全设置 2FA             | —    | 启用 2FA 弹窗                                                | 密钥/复制/OTP/取消 可交互                                                                     |                        ✅ CURR (未启用)                       |
 | J-05 | 配置管理                 | —    | /system/config 5 类动态表单                                   | schema 生成正常                                                                          |                           ✅ CURR                          |
-| J-06 | API Key 新建           | —    | /system/api-keys 新建 modal                                | 权限/IP/过期/启停 全可点                                                                      |                           ✅ CURR                          |
 | J-07 | 备份                   | 管理员  | /system/backup 全量备份+恢复                                   | ✅ 真实备份成功+zip 下载; 定时备份入口已加(scheduled\_backup 每日 02:30)                                |                         ✅ CURR-R4                         |
 | J-08 | 功能开关                 | —    | /system/feature-flags 新建(灰度 100→50)                      | 3 条数据+灰度生效                                                                           |                           ✅ CURR                          |
 | J-09 | 审计日志                 | 有记录  | /system/audit-log 筛选+详情抽屉                                | 201 条 11 页；详情 JSON                                                                   |                           ✅ CURR                          |

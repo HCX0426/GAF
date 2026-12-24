@@ -461,7 +461,7 @@ Worker 启动
               /ai/skill-editor, /ai/skill-market, /ai/config, /ai/usage
 ⚙ 系统       /system/settings, /system/services, /system/config,
               /system/notifications, /system/plugins, /system/backup,
-              /system/api-keys, /system/feature-flags, /system/audit-log
+              /system/feature-flags, /system/audit-log
 ```
 
 > **2026-08-30 路由对齐**：`/game-profiles` 为顶层独立模块（v3 §2.5.1 提升）；`/ai/config` 与 `/ai/usage` 从 `/system/*` 迁入 AI 组；`/system/services` 为 2026-08-29 服务管理页（系统页签）；`/system/backup` 归系统组（组件位于 `pages/Ops/Backup`）。
@@ -505,7 +505,7 @@ Worker 启动
 
 | App | 职责 | 关键模型 |
 |-----|------|---------|
-| [accounts](file:///d:/code/GAF/backend/accounts) | 用户/游戏账户/2FA/OAuth/API Key | User, GameAccount, APIKey, LoginHistory, UserSession |
+| [accounts](file:///d:/code/GAF/backend/accounts) | 用户/游戏账户/2FA/OAuth | User, GameAccount, LoginHistory, UserSession |
 | [tasks](file:///d:/code/GAF/backend/tasks) | 任务/执行/调度/标签/文件夹 | Task, TaskExecution, ScheduledTask, TaskVersion, TaskFolder |
 | [pipeline](file:///d:/code/GAF/backend/pipeline) | Pipeline JSON + 录制 + TaskChain 编排 + routine.json 转换 | Pipeline, PipelineSnapshot, TaskChain, TaskChainNode, TaskChainExecution, Recording |
 | [resources](file:///d:/code/GAF/backend/resources) | 资源包/模板/标注 (含唯一 Tag 模型) | ResourcePack, Template, TemplateVersion, TemplateAnnotation, Tag |

@@ -13,7 +13,7 @@ from rest_framework_simplejwt.serializers import (
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts import crypto
-from accounts.models import APIKey, AuditLog, GameAccount, GameAccountGroup, LoginHistory, User, UserSession
+from accounts.models import AuditLog, GameAccount, GameAccountGroup, LoginHistory, User, UserSession
 from gamestate.models import GameProfile
 from resources.serializers import ResourcePackSerializer
 
@@ -653,57 +653,6 @@ class GameAccountGroupSerializer(serializers.ModelSerializer):
             slug = re.sub(r'[^a-z0-9_\u4e00-\u9fff]+', '_', validated_data['name'].lower().strip())
         validated_data['slug'] = slug
         return super().create(validated_data)
-
-
-class APIKeySerializer(serializers.ModelSerializer):
-    """API Key serializer for CRUD operations.
-
-    On create, generates a plain key using secrets.token_urlsafe(32),
-    hashes it with SHA-256 for storage, and returns the plain key in the response.
-    On list/retrieve, the key_hash is masked (first 8 chars + '...').
-    """
-
-    key_display = serializers.SerializerMethodField(read_only=True)
-    plain_key = serializers.CharField(read_only=True, required=False)
-
-    class Meta:
-        model = APIKey
-        fields = [
-            'id', 'name', 'permissions', 'ip_whitelist',
-            'call_count', 'expires_at', 'is_active', 'created_at',
-            'key_display', 'plain_key',
-        ]
-        read_only_fields = ['id', 'created_at']
-
-    @extend_schema_field(OpenApiTypes.STR)
-    def get_key_display(self, obj):
-        """Return a masked version of key_hash (first 8 chars + '...')."""
-        if obj.key_hash:
-            return f"{obj.key_hash[:8]}..."
-        return ''
-
-    def create(self, validated_data):
-        """Generate a plain API key, hash it, and save the hash."""
-        import hashlib
-        import secrets
-
-        plain_key = secrets.token_urlsafe(32)
-        key_hash = hashlib.sha256(plain_key.encode()).hexdigest()
-
-        validated_data['key_hash'] = key_hash
-        validated_data['user'] = self.context['request'].user
-        instance = super().create(validated_data)
-
-        # Attach plain_key to instance for response serialization
-        instance._plain_key = plain_key
-        return instance
-
-    def to_representation(self, instance):
-        """Include plain_key in the response only for newly created instances."""
-        data = super().to_representation(instance)
-        if hasattr(instance, '_plain_key') and instance._plain_key:
-            data['plain_key'] = instance._plain_key
-        return data
 
 
 class AuditLogSerializer(serializers.ModelSerializer):
