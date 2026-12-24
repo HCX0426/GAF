@@ -301,12 +301,16 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 
 - **条数与分流**：见 `docs/architecture/cross-cutting/pre-commit-stages.md` §3。
   原 `sync_skills` 检查已于 2026-12-22 随 `.skills/` 迁移删除。
-- **4 项 `--warn` 降级**（只报警不阻塞）：`check_session_active` / `check_3step_evidence` /
-  `check_claimed_rules` / `check_doc_path_drift`。它们只在 commit 阶段跑，pre-push 不补拦。
+- **commit 热路径无 advisory 项**：2026-12-24 起 `--warn` 降级段已删除——`check_session_active` /
+  `check_3step_evidence` / `check_claimed_rules` 升为硬拦（它们失败就是真问题），
+  `check_doc_path_drift` 连同另两项纯文档校验挪到 pre-push。热路径失败即拒绝 commit。
 - **后端 ruff/mypy 不走 pre-commit**：钩子已摘，原因与手动跑的命令见 `precommit-manifest.json` 的 `_note`。
-- **`dev-skills-precommit-gate` 已于 2026-12-24 摘除**（恒放行 = 零收益），`precommit-manifest.json`
-  保留待补键。`gate.py` 与该 hook 都**不校验**子模块挂载/指针，别当挂载门禁用。
-- **post-commit 四检全是 advisory**（always exit 0，git 限制不能阻断 commit）。
+- **`precommit-manifest.json` 当前是死配置**：`checks: []`、无 `build` 块，消费它的
+  `dev-skills-precommit-gate` 已于 2026-12-24 摘除。文件保留是因为它是 dev-skills 集成契约的一部分
+  （`dev-skills/docs/project-integration.md:120`、`quality-gates/SKILL.md` §7 要求项目根放它），
+  `_note` 里的静态检查口径仍有效；补 `checks` 后按 §7 挂回即可，脚本无需改动。
+  注意 `gate.py` 与它都**不校验**子模块挂载/指针，别当挂载门禁用。
+- **post-commit 四检全是 advisory**（always exit 0，git 限制不能阻断 commit，不构成门禁）。
 
 取舍理由（为什么折叠、为什么两条必须独立、静态检查为什么不在门禁里）见
 `docs/architecture/cross-cutting/pre-commit-stages.md`。
@@ -355,7 +359,7 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 5. 流水线任务诊断: skills/pipeline-task-diagnosis/SKILL.md (GAF 专属)
 6. L3 按需加载: sync_ai_memory.py --query <symptom> + version-compat.md + docs-index.md
 7. 执行: 写代码 + 3 步 evidence + lessons (如新坑)
-8. commit: 按 §3.4 spec 粒度自决 commit (普通 git commit, 不用 gaf-commit.sh wrapper)
+8. commit: 按 §3.4 spec 粒度自决 commit，走 `bash scripts/gaf-commit.sh -m "..."`（session 校验 + 拒绝 `--no-verify`；bash 由 Git for Windows 提供，不在 PATH 时用其绝对路径，用法见 `docs/reference/cli-cheatsheet.md`）
 9. 反思: dev-skills/docs/code-standards.md「任务反思分级清单」(小/中/大分级)
 ```
 

@@ -61,19 +61,12 @@ repos:
           - bootstrap.scan_scripts_vs_readme
           - lessons.promote_lessons
           - governance.sync_spec_index
-          # Gate-4 钩子分级 (2026-08-26): 形式合规类降级为 warn (失败不阻塞 commit)
-          - --warn
-          - bootstrap.check_session_active
-          - hooks.check_3step_evidence
-          - hooks.check_claimed_rules
+          # 纯文档校验挪到 pre-push (commit 热路径只留会拦真实回归的检查)
+          - hooks.check_yn_matrices_index
           - hooks.check_doc_path_drift
+          - hooks.check_section_numbers
 
-      # (TD-377 2026-08-23) The following 7 pre-commit Python hooks were
-      # folded into gaf-governance-batch to reuse one interpreter process:
-      #   gaf-code-rules, gaf-tier-alignment, gaf-auto-archive-specs,
-      #   gaf-b2-evidence, gaf-spec-context, gaf-spec-id-collision,
-      #   gaf-evidence-completeness
-      # They now run inside the single `gaf-governance-batch` hook below.
+      # TD-377 (2026-08-23) 已折叠 7 hook；清单与理由见 pre-commit-stages.md §1。
 
       # === dev-skills pre-commit 骨架：2026-12-24 摘除 ===
       # 原 dev-skills-precommit-gate 恒放行（precommit-manifest.json 的 checks 为
@@ -106,23 +99,26 @@ repos:
         args:
           - --select
           - hooks.check_deps_sync
-          - bootstrap.sync_docs_index
           - bootstrap.scan_scripts_vs_readme
           - lessons.promote_lessons
           - governance.sync_spec_index
+          - hooks.check_yn_matrices_index
+          - hooks.check_doc_path_drift
+          - hooks.check_section_numbers
 
       # === N134 post-commit reflection batch (optimized 2026-07-18, N171) ===
       # Collapsed 2 post-commit hooks into 1 batch hook to avoid pre-commit's
       # ~1s venv activation overhead per hook. Post-commit time: 2.37s → ~1.2s.
       #
       # Runs AFTER the commit is created. Cannot block (git limitation) —
-      # only prints WARNINGS to stderr when a 50+ line commit lacks
-      # reflection evidence with A/B/C classification (project_rules.md §4.6 →
-      # dev-skills/docs/code-standards.md「任务反思分级清单」).
-      # Also runs P4 auto-select Y/N reflection checklist (select_reflection_checks.py),
-      # M2 claimed-rules receipt (check_claimed_rules.py) and M3 diff→lesson search
-      # (match_lessons_by_diff.py — 2026-12-23 merged from gaf-lesson-diff-trigger).
-      # All four checks are advisory (always exit 0).
+      # all four checks below are advisory, 不构成门禁 (always exit 0):
+      #   1. N134 reflection evidence + A/B/C classification
+      #      (分级口径: dev-skills/docs/code-standards.md「任务反思分级清单」)
+      #   2. P4 auto-select Y/N reflection checklist (select_reflection_checks.py)
+      #   3. M2 claimed-rules receipt (check_claimed_rules.py) — 硬门禁在
+      #      pre-commit hot-path 的 `check_claimed_rules.check_unclosed_review`
+      #   4. M3 diff→lesson search (match_lessons_by_diff.py — 2026-12-23 merged
+      #      from gaf-lesson-diff-trigger)
       - id: gaf-post-commit-batch
         name: GAF post-commit batch (reflection + P4 + claimed-rules + M3, single venv)
         entry: python scripts/hooks/gaf_post_commit_batch.py

@@ -8,9 +8,9 @@ last_updated: 2026-12-24
 
 > **本文件只写 GAF 自己的取舍**。hook 清单、stages 划分、条数与分流规则的正文单处定义在：
 > - `.pre-commit-config.yaml` —— 挂载了哪些 hook（事实源，改 hook 只改它）
-> - `scripts/hooks/gaf_governance_batch.py` 的 `CHECKS` —— 24 项检查的权威顺序表
+> - `scripts/hooks/gaf_governance_batch.py` 的 `CHECKS` —— 检查条目的权威顺序表（条数以其 `len(CHECKS)` 为准，本文不抄数字）
 > - `dev-skills/skills/quality-gates/SKILL.md` §1 / §7 / §8 —— 通用分层与档位、pre-commit 接入、CI 增量
-> - `precommit-manifest.json` 的 `_note` —— `dev-skills-precommit-gate` 为什么当前空转
+> - `precommit-manifest.json` 的 `_note` —— 静态检查为什么不在门禁里（文件现状：`checks: []`，消费它的 hook 已摘）
 >
 > 本文不复述以上任何一份。历史上这里抄过三遍 hook 表，三份都漂了（同一份内容在不同位置写得不一样）。
 
@@ -19,6 +19,9 @@ last_updated: 2026-12-24
 pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单 hook ~5-6s 启动开销。
 10 个独立 governance hook 累积 ~60s 纯框架开销，commit 总耗时 71s；折叠为单一
 `gaf-governance-batch`（单 venv + in-process import）后降到 ~7s 量级。
+
+> ⚠️ **以上为 TD-377 折叠前的历史值**（10 hook / ~60s / commit 71s → ~7s），保留只为说明折叠动机。
+> 当前耗时、条数与达标判定见 `docs/reference/performance-baseline.md`「N171 基线 (脚本性能)」，本文不再抄一遍。
 
 **同一条理由也适用于反向决策**：新增检查优先加进 batch 的 `CHECKS`，不要再挂独立 hook。
 
@@ -32,9 +35,13 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 
 ## 3. 检查条数与分流（TD-377 option B）
 
-条数（见页首 `CHECKS` 指针）、`--skip` 与 `--select` 的 id 清单、WARN 分级，事实源是
+条数（见页首 `CHECKS` 指针）、`--skip` 与 `--select` 的 id 清单，事实源是
 `scripts/hooks/gaf_governance_batch.py` 的 `CHECKS` 与 `.pre-commit-config.yaml` 的 `args`，本文不复述。
-分流只记一条取舍：纯 verify 项搬到 pre-push 后失败会阻断 push；tree-modifying regen 见 §2。
+分流只记两条取舍：纯 verify 项搬到 pre-push 后失败会阻断 push；tree-modifying regen 见 §2。
+
+**无 WARN 分级**（2026-12-24）：commit 热路径上的检查全部硬拦。原 `--warn` 降级段已删——
+失败即真问题的三项升为 hard，纯文档校验三项挪到 pre-push。`--warn` 参数机制仍在脚本里，
+但当前没有任何 check 使用它。
 
 ## 4. 静态检查为什么不在门禁里
 

@@ -39,13 +39,13 @@ AI 每次手动跑 5 个 Grep 工具, 既慢又容易漏. 这个脚本把检查�
 Usage
 -----
     # 默认增量模式 (mtime cache hit → 秒过)
-    python scripts/hooks/check_schema_unification.py
+    python scripts/tools/check_schema_unification.py
 
     # 全量扫描 (强制重扫, 忽略 cache)
-    python scripts/hooks/check_schema_unification.py --full
+    python scripts/tools/check_schema_unification.py --full
 
     # warn only (不阻断)
-    python scripts/hooks/check_schema_unification.py --no-fail
+    python scripts/tools/check_schema_unification.py --no-fail
 
 Exit codes
 ----------

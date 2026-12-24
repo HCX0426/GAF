@@ -9,22 +9,30 @@ overhead on every ``git commit`` (observed: 2.37s total, 0.45s actual work).
 This batch script collapses 4 post-commit checks into a single hook
 invocation, reducing post-commit time from ~2.37s to ~1.2s.
 
-Both checks are non-blocking (post-commit hooks run AFTER the commit is
-created and cannot fail it). They only print WARNINGS to stderr to remind
-the developer to run the reflection checklist (N134).
+All 4 checks are **advisory, not gates** (post-commit hooks run AFTER the
+commit is created; git gives them no way to fail it). Nothing here blocks
+anything — the ones that need to block already run as hard checks on the
+pre-commit hot-path (``gaf_governance_batch``). They only print WARNINGS to
+stderr to remind the developer. Do not cite this batch as a gate.
 
-What it runs
-------------
+What it runs (all advisory, none of them a gate)
+-----------------------------------------------
     1. post_commit_reflection_check.py  (N134 evidence + A/B/C classification)
+       advisory — 无硬门禁兜底: 反思分级是自述, 机器无法验证
     2. select_reflection_checks.py --diff HEAD~1  (P4 auto-select Y/N items)
+       advisory — 打印勾选清单供人工用, 输出即用途
     3. check_claimed_rules.py (M2 声称-激活率回执: commit message N## vs diff 证据)
+       硬门禁在 pre-commit: `check_claimed_rules.check_unclosed_review` (M2
+       review-closure, CHECKS 内 hard)。此处只跑回执+写记录, 不重复拦截
     4. lessons.match_lessons_by_diff.py --base HEAD~1 --head HEAD
        (M3 diff→lesson 检索; 2026-12-23 由独立 hook `gaf-lesson-diff-trigger`
-        并入, 使 post-commit 钩子从 2 个减到 1 个)
+         并入, 使 post-commit 钩子从 2 个减到 1 个)
+       advisory — 检索结果供人工判断, 无"必须命中"语义
 
 Exit codes
 ----------
-    Always 0 (post-commit hooks cannot fail a commit).
+    Always 0 (post-commit hooks cannot fail a commit). 4 项全部 advisory,
+    不构成门禁; 需要拦截的检查放 pre-commit hot-path。
 
 Usage
 -----
@@ -125,7 +133,8 @@ def main() -> int:
             print(f"  [SKIP] {display:25} module load failed: {e}")
             continue
         code, elapsed, tail = _run_check_in_process(func, check_args, display)
-        # post-commit hooks are advisory: print status but never fail
+        # 4 项全部 advisory（post-commit 无法阻断 commit）: 打印状态但永不失败。
+        # 需要硬拦的检查在 pre-commit hot-path（gaf_governance_batch）。
         status = "OK" if code == 0 else "WARN"
         print(f"  [{status}] {display:25} {elapsed:5.2f}s  {module_path}")
         if tail and code != 0:
@@ -133,7 +142,10 @@ def main() -> int:
                 print(f"          | {ln}")
 
     total_elapsed = time.monotonic() - total_start
-    print(f"[post-commit-batch] {len(CHECKS)} checks in {total_elapsed:.2f}s (advisory, always exit 0)")
+    print(
+        f"[post-commit-batch] {len(CHECKS)} checks in {total_elapsed:.2f}s "
+        "(all advisory, not a gate; always exit 0)"
+    )
     return 0
 
 

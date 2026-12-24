@@ -1,19 +1,22 @@
-"""check_tech_debt_counts.py — TD-319 pre-commit hook: tech-debt count drift guard.
+"""check_tech_debt_counts.py — TD-319 tech-debt count drift guard (manual only).
+
+不挂在任何钩子上: 曾在 TD-319 里计划作为 pre-commit hook, 但从未进入
+`.pre-commit-config.yaml` 或 `CHECKS`, 因此放在 `scripts/tools/` 而非
+`scripts/hooks/` (后者只放钩子实际调用的检查).
 
 When ``docs/archive/{active-tech-debt,fixed-tech-debt,wontfix-tech-debt}.md``
-are staged for commit, this hook runs ``sync_tech_debt_counts.py --check``
-to verify the tech-debt-README.md overview table still matches the actual
-``^## TD-`` counts. If drift is detected, the commit is blocked with a
-remediation hint.
+are staged, this script runs ``sync_tech_debt_counts.py --check`` to verify
+the tech-debt-README.md overview table still matches the actual ``^## TD-``
+counts. On drift it prints a remediation hint and exits 1.
 
-The hook is a no-op (exit 0) when no tech-debt file is staged, so it does
-not slow down unrelated commits.
+默认只看 staged 的 tech-debt 文件, 无相关暂存时直接 exit 0 (手动跑不耗时);
+``--force`` 强制全量检查.
 
 Usage
 -----
-    python scripts/hooks/check_tech_debt_counts.py            # auto-detect staged
-    python scripts/hooks/check_tech_debt_counts.py --force    # always check
-    python scripts/hooks/check_tech_debt_counts.py --no-fail  # warn only
+    python scripts/tools/check_tech_debt_counts.py            # auto-detect staged
+    python scripts/tools/check_tech_debt_counts.py --force    # always check
+    python scripts/tools/check_tech_debt_counts.py --no-fail  # warn only
 
 Exit codes
 ----------

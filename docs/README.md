@@ -100,9 +100,9 @@ last_updated: YYYY-MM-DD
 - 新建 docs/ 文件 → 加 frontmatter + 重跑 `sync_docs_index.py`
 - 门禁不强制 `doc_last_updated` 字段（规则表只有 R1–R7，无 R8）；`docs-index.md` 的 `doc_last_updated` 由 `sync_docs_index.py` 从 `git log` 现算，与 frontmatter 无关
 - 门禁分两段，职责不同（权威清单见 `scripts/hooks/gaf_governance_batch.py` 的 `CHECKS`，此处不复述命令）：
-  - `pre-commit`（`gaf-governance-batch`）：除 4 项 `--warn` 降级外全部硬拦。这 4 项
-    **只报警不阻塞**——它们靠 review 发现，不靠门禁兜底，且**只在 commit 阶段跑**，
-    pre-push 不重跑，失败不会在推送时补拦。
+  - `pre-commit`（`gaf-governance-batch`）：热路径上的检查**全部硬拦，无 advisory 项**
+    （原 `--warn` 降级段已于 2026-12-24 删除）。纯文档校验（Y/N 矩阵索引 / doc-path-drift /
+    章节号）不在热路径上，挪到 pre-push 补拦。
   - `pre-push`（`gaf-governance-batch-push --select`）：只补跑 commit 阶段用 `--skip`
     让路的重型纯校验，失败即拒绝推送。哪些条目被分流见
     `docs/architecture/cross-cutting/pre-commit-stages.md` §3。

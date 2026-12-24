@@ -10,11 +10,8 @@ This batch script collapses every governance check into a single
 pre-commit hook invocation while preserving per-check status reporting.
 Timing measurements and the hot-path/pre-push split are in
 ``docs/architecture/cross-cutting/pre-commit-stages.md`` §1/§3 (not repeated here).
-The 7 pre-commit Python hooks
-that used to be separate `language: python` entries (auto-archive,
-spec-id-collision, evidence-completeness, B2 evidence, spec-context,
-tier-alignment, code-rules) were folded in under TD-377 (2026-08-23) to
-remove ~7 redundant interpreter cold-starts per commit.
+TD-377 (2026-08-23) 折叠了 7 个原独立的 `language: python` hook；被折叠项
+清单与理由见 ``docs/architecture/cross-cutting/pre-commit-stages.md`` §1。
 
 How it works (v2 — import-based, N171 optimization)
 ----------------------------------------------------
@@ -37,6 +34,11 @@ entry except the heavy pure-verify modules passed via ``--skip``; PRE-PUSH
 cold-path re-runs those via ``--select``. Counts and the id list are derived
 from ``CHECKS`` and the hook ``args`` — see pre-commit-stages.md §3.
 Tree-modifying regen (sync_ai_memory, auto_archive_specs) stays on COMMIT.
+
+No advisory tier (2026-12-24): every check on the commit hot-path is hard —
+a failure blocks the commit. The old ``--warn`` downgrade 段已从
+``.pre-commit-config.yaml`` 删除（3 项升 hard，3 项纯文档校验挪 pre-push）。
+``--warn`` 参数机制仍被 argparse 接受，但当前没有 check 使用它。
 
 What it does NOT run (must stay separate)
 ------------------------------------------
@@ -90,7 +92,6 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("hooks.check_lessons_updated", "main", [], "lessons front-matter"),
     ("hooks.check_spec_consistency", "main", [], "TD-170 [B] specs"),
     # 2026-12-22 迁移：sync_skills 已随 .skills/ 移除（GAF 专属技能分发机制被新框架替代）
-    ("lessons.promote_lessons", "main", ["--dry-run"], "promote lessons"),
     ("lessons.promote_lessons", "main", ["--check-cap"], "active N## cap (v9.2)"),
     ("bootstrap.sync_docs_index", "main", ["--check", "--stale-report-only"], "docs/ index"),
     ("hooks.check_path_consistency", "main", [], "path consistency"),
@@ -102,14 +103,8 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("hooks.check_claimed_rules", "check_unclosed_review", [], "M2 review-closure"),
     ("hooks.check_deps_sync", "main", [], "deps-sync"),
     ("bootstrap.scan_scripts_vs_readme", "main", ["--check"], "scripts-readme"),
-    # --- TD-377 (2026-08-23): fold the 7 separate pre-commit Python hooks
-    #     into this single batch process. Previously each was a distinct
-    #     `language: python` pre-commit entry, spawning its own interpreter
-    #     (~0.3-0.5s cold start each). Consolidating here eliminates that
-    #     redundant process-spawn overhead. gaf-git-status-check (N105) stays
-    #     a separate LAST hook because it must run after all tree-modifying
-    #     hooks. auto-archive runs early-ish (after sync_ai_memory) to keep
-    #     active/ clean before downstream validators.
+    # --- TD-377 已折叠 7 hook（auto-archive/spec-id-collision/evidence-completeness/
+    #     B2-evidence/spec-context/tier-alignment/code-rules），细节见 pre-commit-stages.md §1。
     ("bootstrap.auto_archive_specs", "main", [], "auto-archive specs"),
     ("hooks.check_spec_id_collision", "main", [], "spec-id collision"),
     ("hooks.check_evidence_completeness", "main", [], "evidence completeness"),

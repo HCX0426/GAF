@@ -221,7 +221,7 @@
 | 脚本类型 | 基线 | 实测范围 (近 7 天) | 是否达标 |
 |---------|------|-------------------|:---:|
 | 单 pre-commit hook | < 0.5s | 0.00-0.33s (单 check) | ✅ |
-| governance-batch (13 check) | < 5s | 2.73-6.67s (cache miss 6.67s / cache hit 2.73s, TD-347 修复后) | ✅ (cache hit) / ❌ (cache miss) |
+| governance-batch (15 check, commit 热路径: CHECKS 23 项减去 `--skip` 的 8 项) | < 5s | 2.73-6.67s (cache miss 6.67s / cache hit 2.73s, TD-347 修复后) | ✅ (cache hit) / ❌ (cache miss) |
 | sync_ai_memory | < 1s | 0.03-0.20s (cache hit 0.03s / miss 0.20s) | ✅ |
 | sync_docs_index | < 3s | 0.02-2.84s (cache hit 0.02s / miss 2.84s, TD-347 修复后 cache 不再被 performance-baseline.md 触发失效) | ✅ |
 | check_path_consistency | < 1s | 0.73-1.00s | ✅ (临界, TD-348 待优化) |
