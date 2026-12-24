@@ -1,7 +1,7 @@
 ---
 summary: 已修复技术债务清单 — ✅ FIXED 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-25 (TD-435 闭环: magpie 多协议后缀 + 推理档刻意不做留痕)"
+last_updated: "2026-12-26 (TD-436 闭环: 模块 README 补「不管什么」+ 模块根索引补分派口径)"
 ---
 
 # Fixed Tech Debts
@@ -1295,6 +1295,7 @@ last_updated: "2026-12-25 (TD-435 闭环: magpie 多协议后缀 + 推理档刻�
   `dev-skills/docs/project-integration.md` §6.1 第 4 条。
 
 ## TD-435: LLM 供应商接入只对齐了 magpie 文档的一半 — 推理档与模型类别没透传 (✅ FIXED)
+| [TD-436](#L) | 模块化只落了一半 — 模块 README 缺「不管什么」, 缺模块根索引 (✅ FIXED — 2026-12-26, 18 份 README 补边界节 + 新增 certs/config 两份 + 索引补分派口径) |
 
 - **状态**: ✅ FIXED
 - **优先级**: P3（不影响现有功能，缺的是「网关那边新东西本项目看不见」）
@@ -1320,5 +1321,19 @@ last_updated: "2026-12-25 (TD-435 闭环: magpie 多协议后缀 + 推理档刻�
   - ② **已落地**：`_magpie_model_row` 的 docstring 写明「只拉 chat 是有意的」
     （本项目只发 chat 请求，不传 `?kind=`），以及扩类别时要一起动的两处。
 - **免费路由（同批实测，不需要改代码）**: 网关的 `/v1/models` 返回 14 条，其中 `group/cheap-first`（显示名「免费优先」，`owned_by: opencode-zen-free`）就是免费路由，另有 `opencode-zen-free/*-free` 单项。本项目无模型 id 前缀校验、无计费展示，routing group 直接当普通模型名选即可：`_magpie_base_url()` 归一成 `/v1`、列表能拉到它、`POST /v1/chat/completions` 返回 200。**留意** `max_tokens` 上限在 group 的子模型间不一致，请求值过大可能 400 —— 本项目发默认值，未实测到；真要抬先单发一次确认。
+
+---
+
+## TD-436: 模块化只落了一半 — 模块 README 缺「不管什么」, 缺模块根索引 (✅ FIXED — 2026-12-26)
+
+- **状态**: ✅ FIXED
+- **优先级**: P2（直接决定「一个子代理改一个模块」能不能并行跑起来）
+- **登记时间**: 2026-12-25
+- **来源**: 用户 2026-12-25「能不能之后对两个项目开始模块化，这样加载、优化，一个子代理改一个模块，这样比较快吧」
+- **症状**: 模块 README 的「不管」只有一句散在「职责」末尾，不是独立小节；`certs`、`config` 没有 README；`backend/README.md` 的模块索引把 `config/settings` 写成 `{base,dev,test}.py`（`dev.py` 早已随单环境化删除），也没有「改一个模块只读它的 README」这条分派口径
+- **根因**: 这些 README 是逐个模块随手补的，没有统一模板；当时也没打算按模块分派子代理，所以「读一份就能开工」不是验收条件
+- **修复方案（已执行）**: ① 18 份 app README 把「不管」提升为独立小节「## 不管什么」，各写 2-3 条边界（内容取自各模块 README 已有的「职责 / 依赖 / 数据模型」，不新增判断）；② 新增 `backend/certs/README.md` 与 `backend/config/README.md`，照同一七节模板；③ `backend/README.md` 补「分派口径」一段、修正 `config/settings` 的文件列表、补 `certs` / `tests` 与纯数据目录的归属、新增模块检查清单的第 3 步要求「不管什么不能空」；④ 顺手修正 `accounts` 的测试计数（6 → 5，实测 `backend/accounts/tests/test_*.py`）。**不做**：不按文件数拆模块；不把功能视角（业务流程、时序）写进模块 README，那留在架构总览
+- **验证标准（已核）**: `backend/` 下 20 个模块目录都有 `README.md` 且「## 不管什么」非空（每份 ≥ 2 条）；`backend/README.md` 的模块一览 19 行 = 18 个 app + `backend/tests`；`scripts/hooks/check_doc_path_drift.py` 0 violation
+- **遗留（未做，登记在 `backend/README.md`「已知冗余与重叠」）**: 「数据模型」一节与「接口」有小幅重复表述；`executions` 空壳待合并
 
 ---

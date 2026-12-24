@@ -20,8 +20,8 @@ last_updated: 2026-12-25
 
 | 文件 | 内容 | TD 数量 |
 |:---|:---|:---:|
-| [active-tech-debt.md](active-tech-debt.md) | 🔧 待修/待办/待决 和 🚧 进行中 条目（完整详情） | 3 |
-| [fixed-tech-debt.md](fixed-tech-debt.md) | ✅ FIXED 条目（完整详情） | 163 |
+| [active-tech-debt.md](active-tech-debt.md) | 🔧 待修/待办/待决 和 🚧 进行中 条目（完整详情） | 2 |
+| [fixed-tech-debt.md](fixed-tech-debt.md) | ✅ FIXED 条目（完整详情） | 164 |
 | [wontfix-tech-debt.md](wontfix-tech-debt.md) | ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED 条目（完整详情） | 34 |
 | **合计** | | **200** |
 
