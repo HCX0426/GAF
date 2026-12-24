@@ -11,7 +11,7 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 2 项待修 (TD-426/427 2026-09-05)
+> **状态**: 🔧 3 项待修 (TD-426/427 2026-09-05, TD-433 2026-12-25)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -47,6 +47,31 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
 -->
 
 ---
+
+## TD-433: magpie 网关的「按应用记账」只覆盖探活那一发，真正跑模型时没带网关 key（可观测性）
+
+- **状态**: 🔧 待修
+- **优先级**: P3（不影响功能，只影响 Usage 页的归因）
+- **登记时间**: 2026-12-25
+- **来源**: 用户要求「配置 LLM 这块参考 magpie 官方文档改」。对照 `yetone/magpie` 的
+  `docs/integrating.md` §1「The key names your app」：本机网关接受任意 key，
+  但只有带上 `magpie-<应用名>` 才会在 Usage / Requests / 按 agent 匹配的路由规则里
+  记成本应用的名字；不带则按 `User-Agent` 首词记账，SDK 自己的 UA 会被记成那个 SDK。
+- **症状**: `settings/views.py` 的模型目录探测与 `test_qa_llm_client.py` 的夹具都带
+  `Bearer magpie-gaf`，但用户真正跑问答 / 摘要 / 路由时发出去的那一发是否带同一个 key
+  没有断言覆盖 —— 不带就等于把用量记到 SDK 名下。
+- **根因**: 供应商档位是用户手填的 base_url + key，magpie 这一档没有把
+  `magpie-gaf` 设成缺省 key；`_magpie_model_row()` 与探活是后补的，只覆盖了目录接口。
+- **影响**: Usage 页看不到 GAF 的调用；按 agent 分流的网关规则匹配不到 GAF。
+  单机自用下不影响功能，只是账目与可观测性缺口。
+- **修复方案**: 在供应商目录的 magpie 档把缺省 key 设成 `magpie-gaf`（用户改过则不覆盖）；
+  补一条测试断言「跑模型那一发的 Authorization 是 `Bearer magpie-gaf`」。
+- **验证标准**: 跑一次问答后，magpie Usage 页出现以 `gaf` 归因的记录；
+  新增测试在 `settings/tests/test_llm_provider.py` 或 `gaf_ai/tests/` 里绿。
+- **何时修**: 下一轮 LLM 配置对齐时（低优先，单机自用不阻塞）
+
+---
+
 
 ## TD-426: Agent/worker 命名不统一 — 协议层与 worker 进程内部仍叫 Agent (🔧 待修)
 
