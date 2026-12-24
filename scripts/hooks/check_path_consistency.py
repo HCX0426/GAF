@@ -245,7 +245,7 @@ def _check_cache_valid(repo_root: Path) -> tuple[bool, int, int, int]:
 # `.pre-commit-config.yaml` / `ci.yml` 的 scripts/ 引用子目录全部正确）。
 #
 # `.ps1` / `.sh` 刻意**不**纳入：补扫实测新增 10 个 error，全部是
-# `gaf_init.ps1` / `gaf_services.ps1` / `setup-dev-env.ps1` 里的 conda / venv
+# `gaf_init.ps1` / `setup-dev-env.ps1` 里的 conda / venv
 # **安装位置探测候选**（`D:\code\environment\conda\Miniconda3` 等）。这些绝对
 # 路径是「逐个 Test-Path 试」的候选表，不是「指向本仓某文件的字面量」，正是
 # KNOWN_EXTERNAL_PATH_RE 记录的那类合法例外；为它们再放宽正则会把真正该报的
@@ -811,9 +811,10 @@ def main() -> int:
     args = parser.parse_args()
 
     repo_root = Path(args.root).resolve()
-    # Check for a stable GAF marker file. gaf_init.sh stays at scripts/ top level
-    # (not moved during the scripts/ reorg) and is the canonical entry point.
-    if not (repo_root / "scripts" / "gaf_init.sh").exists():
+    # Check for a stable GAF marker file. gate-manifest.json sits at the repo
+    # root and is the canonical root definition for every dev-skills gate script,
+    # so it is also the most reliable "is this a GAF checkout" probe.
+    if not (repo_root / "gate-manifest.json").exists():
         print(f"ERROR: {repo_root} does not look like a GAF checkout", file=sys.stderr)
         return 2
 

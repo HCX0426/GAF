@@ -8,7 +8,7 @@ Coverage:
 - @audit_action decorator (success path)
 - @audit_action decorator (failure path — no log written on exception)
 - build_diff_details helper (before/after shape + sensitive redaction)
-- get_client_ip (X-Forwarded-For / REMOTE_ADDR / neither)
+- get_client_ip (REMOTE_ADDR / neither / ignores X-Forwarded-For)
 - filter_sensitive_fields (default deny-list + caller-supplied extras)
 - AuditResourceType.all_values (sanity: 25+ values, all lowercase slugs)
 """
@@ -371,15 +371,25 @@ class TestBuildDiffDetails:
 
 
 class TestGetClientIp:
-    def test_x_forwarded_for_first_ip(self):
-        request = MagicMock()
-        request.META = {"HTTP_X_FORWARDED_FOR": "1.2.3.4, 10.0.0.1, 192.168.1.1"}
-        assert get_client_ip(request) == "1.2.3.4"
-
-    def test_remote_addr_fallback(self):
+    def test_reads_remote_addr(self):
         request = MagicMock()
         request.META = {"REMOTE_ADDR": "192.168.1.100"}
         assert get_client_ip(request) == "192.168.1.100"
+
+    def test_ignores_x_forwarded_for(self):
+        # Single-machine install: no proxy, so a client-supplied header must
+        # not be able to forge the IP recorded in the audit log.
+        request = MagicMock()
+        request.META = {
+            "HTTP_X_FORWARDED_FOR": "1.2.3.4, 10.0.0.1",
+            "REMOTE_ADDR": "192.168.1.100",
+        }
+        assert get_client_ip(request) == "192.168.1.100"
+
+    def test_x_forwarded_for_alone_returns_none(self):
+        request = MagicMock()
+        request.META = {"HTTP_X_FORWARDED_FOR": "1.2.3.4"}
+        assert get_client_ip(request) is None
 
     def test_returns_none_when_nothing_set(self):
         request = MagicMock()
@@ -390,7 +400,7 @@ class TestGetClientIp:
         # Construct an overly-long string to verify the 39-char cap.
         long_ip = "x" * 100
         request = MagicMock()
-        request.META = {"HTTP_X_FORWARDED_FOR": long_ip}
+        request.META = {"REMOTE_ADDR": long_ip}
         result = get_client_ip(request)
         assert len(result) == 39
 

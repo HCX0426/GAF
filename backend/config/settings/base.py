@@ -10,9 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 load_dotenv(BASE_DIR.parent / ".env")
 
-SECRET_KEY = os.getenv(
-    "SECRET_KEY", "django-insecure-gaf-dev-change-me-in-production"
-)
+SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-gaf-dev-change-me")
 # 单机安装形态: 只有「本机是否开着调试」一个开关, 没有 dev/prod 两套环境.
 # DEBUG=True 时 daphne 会把静态文件与调试页一起交出去; 关掉即为正式运行.
 # .env.example 默认 DEBUG=True (本机自用), 换机器装时按需改.

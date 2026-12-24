@@ -12,8 +12,9 @@ This module centralizes:
    callers can import action constants without reaching into the model
    (avoids a circular import with ``accounts.models``).
 
-3. ``get_client_ip`` — single source of truth for client-IP extraction,
-   honoring ``X-Forwarded-For`` for reverse-proxy deployments.
+3. ``get_client_ip`` — single source of truth for client-IP extraction.
+   GAF is a single-machine install (no reverse proxy), so the client is
+   whatever ``REMOTE_ADDR`` says.
 
 4. ``SENSITIVE_FIELD_NAMES`` — deny-list used by ``AuditMixin`` when
    building ``details`` JSON payloads. Fields matching these names
@@ -135,23 +136,19 @@ SENSITIVE_FIELD_NAMES: frozenset[str] = frozenset({
 def get_client_ip(request: Any) -> str | None:
     """Extract the client IP from a Django request.
 
-    Honors ``X-Forwarded-For`` (first IP in the chain) when present so
-    deployments behind nginx/Cloudflare still record the real client IP.
-    Falls back to ``REMOTE_ADDR``. Returns ``None`` when neither is set
-    (e.g. in some test environments).
+    Reads ``REMOTE_ADDR`` only: GAF runs as a single-machine install with
+    the browser talking to daphne directly, so there is no proxy in front
+    to trust an ``X-Forwarded-For`` chain from (a client-supplied header
+    would let any caller forge the IP written into the audit log).
+    Returns ``None`` when the value is absent (e.g. some test setups).
 
     The function accepts any object with a ``META`` dict-like attribute
     so it works with both DRF ``Request`` and plain Django ``HttpRequest``.
     """
     meta = getattr(request, "META", None) or {}
-    xff = meta.get("HTTP_X_FORWARDED_FOR")
-    if xff:
-        # First IP in the comma-separated list is the original client.
-        # Truncate to 39 chars (IPv6 max) to satisfy GenericIPAddressField.
-        first = xff.split(",")[0].strip()
-        return first[:39] if first else None
     remote = meta.get("REMOTE_ADDR")
     if remote:
+        # Truncate to 39 chars (IPv6 max) to satisfy GenericIPAddressField.
         return remote[:39]
     return None
 

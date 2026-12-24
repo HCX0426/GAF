@@ -519,7 +519,7 @@ multi 模式下 DeviceSerializer 额外返回:
 | `resource_type` | str(64) | 资源类型 (见 §16.2 取值表) |
 | `resource_id` | str(128) | 资源 ID (通常 pk; bulk 操作为空字符串) |
 | `details` | JSONField | 操作详情 (敏感字段自动 redact, 见 §16.3) |
-| `ip_address` | str(39) null | 客户端 IP (X-Forwarded-For 第一 IP → REMOTE_ADDR) |
+| `ip_address` | str(39) null | 客户端 IP (取 `REMOTE_ADDR`；单机直连，不信任 `X-Forwarded-For`) |
 | `created_at` | datetime | 操作时间 |
 
 ### 16.2 `resource_type` 合法取值 (与前端 i18n 一一对应)

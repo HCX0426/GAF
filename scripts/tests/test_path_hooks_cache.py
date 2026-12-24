@@ -69,16 +69,18 @@ def _run_path_consistency(repo_root: Path) -> int:
 
 
 def _make_temp_repo(files: dict | None = None) -> Path:
-    """Create a temporary repo with .git/ + scripts/gaf_init.sh + .ai-memory/ structure.
+    """Create a temporary repo with .git/ + gate-manifest.json + .ai-memory/ structure.
 
     files: {relative_path: content} for files to create.
     """
     tmp = Path(tempfile.mkdtemp(prefix="gaf_test_path_hooks_cache_"))
     # .git/ marker (check_doc_path_drift requires .git/)
     (tmp / ".git").mkdir(parents=True, exist_ok=True)
-    # scripts/gaf_init.sh marker (check_path_consistency requires it)
+    # gate-manifest.json marker (check_path_consistency requires it)
+    (tmp / "gate-manifest.json").write_text(
+        '{"version": 1, "checks": []}\n', encoding="utf-8"
+    )
     (tmp / "scripts").mkdir(parents=True, exist_ok=True)
-    (tmp / "scripts" / "gaf_init.sh").write_text("#!/bin/bash\n# stub\n", encoding="utf-8")
     # .ai-memory/ for cache file storage
     (tmp / ".ai-memory").mkdir(parents=True, exist_ok=True)
     # .gitignore (check_path_consistency reads it)
