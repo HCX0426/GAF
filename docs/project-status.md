@@ -19,7 +19,7 @@ last_updated: 2026-12-24
 |:---|:---:|:---|
 | 🔧 **活跃待办** | 4 | TD-424 / TD-426 / TD-427 / TD-429 → [active-tech-debt.md](archive/active-tech-debt.md) |
 | ✅ **已完成项目** | 114 | [查看详情](#已完成项目) |
-| ✅ **已修复技术债务** | 157 | 数字口径以 [archive/tech-debt-README.md](archive/tech-debt-README.md) 为准（`sync_tech_debt_counts.py` 维护） |
+| ✅ **已修复技术债务** | 159 | 数字口径以 [archive/tech-debt-README.md](archive/tech-debt-README.md) 为准（`sync_tech_debt_counts.py` 维护） |
 | ❌ **WONTFIX/INVALIDATED** | 34 | [查看详情](#技术债务) |
 | 📋 **活跃 Spec / Plan** | 1 | `docs/specs/active/2026-08-31-ai-tab-agent-learning-spec.md`（Phase 2/3 待实施） |
 | 🗂️ **归档 Spec** | 57 | `docs/specs/archived/` |
