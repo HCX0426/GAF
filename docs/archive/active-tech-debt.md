@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (TD-436 闭环移入 fixed; 仅剩 TD-426/427 两项)"
+last_updated: "2026-12-26 (新增 TD-437/438; 现 4 项活跃: TD-426/427/437/438)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-26 (TD-436 闭环移入 fixed; 仅剩 TD-426/427 两项)"
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 2 项待办 (TD-426/427)
+> **状态**: 🔧 4 项待办 (TD-426/427/437/438)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -74,6 +74,48 @@ last_updated: "2026-12-26 (TD-436 闭环移入 fixed; 仅剩 TD-426/427 两项)"
 - **修复方案**: 删除 task 21/23（及 24/25 如需），保留 task 22（已补定义）；需用户确认这些占位任务不再需要
 - **验证标准**: tasks 表无空定义任务（`task_definition` 非空或已删除）
 - **何时修**: 用户确认后清理（低优先）
+
+---
+
+## TD-437: 10 个超大测试文件待按场景拆分 (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P3（不影响功能，纯可维护性）
+- **登记时间**: 2026-12-26
+- **来源**: 文档/规则清洗时顺带盘点测试规模，发现 10 个文件单文件 ≥1000 行
+- **症状**: 单文件测试体量过大，按行数降序（2026-12-26 实测）：
+  - `backend/scheduler/tests/test_scheduler.py` — 3002 行
+  - `worker/tests/test_pipeline_engine.py` — 2603 行
+  - `backend/gaf_ai/tests/test_agent.py` — 2534 行
+  - `backend/protocol/tests/test_protocol.py` — 1780 行
+  - `worker/tests/test_node_fail_diagnostics.py` — 1428 行
+  - `backend/gaf_ai/tests/test_views.py` — 1308 行
+  - `worker/tests/test_ldopengl.py` — 1276 行
+  - `backend/gaf_ai/tests/test_llm.py` — 1113 行
+  - `backend/pipeline/tests/test_views.py` — 1062 行
+  - `worker/tests/test_structured_logger.py` — 1000 行
+- **根因**: 长期增量追加用例，未按场景拆分文件；单文件混了多个被测单元的用例
+- **影响**: 定位/审阅成本高；改一处要翻大文件；并行跑 pytest 时单文件成为粒度上限
+- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；先拆行数最大的 `test_scheduler.py`
+- **验证标准**: 拆分后各文件 < 1000 行；`uv run --no-sync pytest <目录> -n 4 -q` 用例总数与拆分前一致、全绿
+- **何时修**: 按行数降序，下次改动对应模块时顺带拆该文件
+
+---
+
+## TD-438: 两组重复钩子待合并 (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P3（不影响功能，纯去重）
+- **登记时间**: 2026-12-26
+- **来源**: 文档/规则清洗时核对 `scripts/hooks/` 清单，发现两组钩子职责重叠
+- **症状**: 两组钩子各守一半重叠判据：
+  - `check_3step_evidence.py`（302 行）vs `check_evidence_completeness.py`（252 行）— 都在校验证据链完整性
+  - `check_big_change_hook.py`（118 行）vs `check_spec_context.py`（355 行）— 都在校验大改动是否带 spec/context
+- **根因**: 不同时期各自加钩子，后来者未合并前者判据
+- **影响**: 同一改动被两套规则各判一次，口径不一致时结论互相打脸；维护要改两处
+- **修复方案**: 每组保留判据更全的那个（证据组取 `check_3step_evidence`、spec 组取 `check_spec_context`），把另一组的独有判据并进去后删掉被合并的钩子，同步改 `.pre-commit-config.yaml` / `gaf_governance_batch.py` CHECKS
+- **验证标准**: 两组各只剩 1 个钩子；门禁总数与合并前一致（被并判据不丢）；pre-commit 热路径全绿
+- **何时修**: 下次改门禁配置时顺带合并
 
 ---
 

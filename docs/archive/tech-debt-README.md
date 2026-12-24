@@ -20,10 +20,10 @@ last_updated: 2026-12-25
 
 | 文件 | 内容 | TD 数量 |
 |:---|:---|:---:|
-| [active-tech-debt.md](active-tech-debt.md) | 🔧 待修/待办/待决 和 🚧 进行中 条目（完整详情） | 2 |
+| [active-tech-debt.md](active-tech-debt.md) | 🔧 待修/待办/待决 和 🚧 进行中 条目（完整详情） | 4 |
 | [fixed-tech-debt.md](fixed-tech-debt.md) | ✅ FIXED 条目（完整详情） | 164 |
 | [wontfix-tech-debt.md](wontfix-tech-debt.md) | ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED 条目（完整详情） | 34 |
-| **合计** | | **200** |
+| **合计** | | **202** |
 
 > **注**: 上表四个数字由 `scripts/governance/sync_tech_debt_counts.py` 维护（`--check` 校验一致，不一致会报错）。计数口径：active/wontfix 数 `## TD-` 标题，fixed 数索引表行。不要手改数字，也不要在此记历史快照——快照会过期并与表格打架。
 
