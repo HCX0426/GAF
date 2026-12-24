@@ -201,7 +201,7 @@ created_by: AI|user
 每次 AI 任务开工前必跑：
 
 ```powershell
-pwsh scripts/gaf_init.ps1          # 步骤序列见脚本头部 docstring（env → dep → sync → 挂载校验 → L1/L2 → AI 入口 → session）
+pwsh scripts/gaf_init.ps1          # 默认 --fast; 步骤序列与实现细节以脚本头部 docstring 为准（本节不抄步骤表，避免两处漂移）
 ```
 
 开工后，按 [`AGENTS.md`](../AGENTS.md) 与 `dev-skills/AGENTS.md` 的分工路由任务。

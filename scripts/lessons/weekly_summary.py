@@ -1,6 +1,6 @@
 """weekly_summary.py — M2.E 每周汇总: 扫 .trash/.e2e-failures.log + ops/why-skipped.md → 提议转 lessons/失败模式
 
-按 spec/tasks.md §3.5.3 实施: 每周跑一次汇总本周失败场景, 统计高频 + 提议提升到 lessons/ 或 failure-modes.
+M2.E 落地: 每周跑一次汇总本周失败场景, 统计高频 + 提议提升到 lessons/ 或 failure-modes.
 
 Usage:
     python scripts/lessons/weekly_summary.py           # 汇总当前 + 输出建议
@@ -134,7 +134,8 @@ solution: |
   AI MUST investigate recurring failure:
   1. Re-run the failing scenario with --strict and capture the traceback
   2. Read ops/why-skipped.md for the latest triage hint
-  3. Apply the fix per the N91 mapping table or spec/tasks.md §<relevant>
+  3. Apply the fix per the N91 hook-failure mapping table
+     (.ai-memory/meta/yn-matrices/archived-yn-matrices/_workflow-reflection.md §N91)
   4. Re-run the full suite to confirm green
 related_files:
   - .ai-memory/ops/why-skipped.md

@@ -1,5 +1,5 @@
 ---
-summary: GAF 月度健康检查指南 — 共 19 类可执行检查项，月度跑其中 18 类 71 项（G 类与 C1/H1/I1/N1 已迁自动，映射见下方迁移说明）
+summary: GAF 月度健康检查指南 — 共 19 类可执行检查项 83 项，月度跑 71 项（已迁自动的类别与映射见下方迁移说明，此处不复述）
 applies_to: [backend, frontend, worker, project]
 last_updated: 2026-12-24
 ---
