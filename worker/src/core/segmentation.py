@@ -1,4 +1,4 @@
-"""AI 智能抠图/分割模块：支持 SAM 和 U²-Net 模型"""
+"""AI 智能抠图/分割模块：支持 SAM 与 U²-Net 显著性近似"""
 
 from __future__ import annotations
 
@@ -20,12 +20,14 @@ except ImportError:
 
 try:
     import cv2
-    if hasattr(cv2, 'dnn_superres'):
+    # 探测依据是 u2net 路径实际调用的 cv2 API（threshold / findContours / boundingRect），
+    # 标准 opencv-python 就有；此前按 contrib 专属的 dnn_superres 判断，会把标准环境误判不可用。
+    if all(hasattr(cv2, name) for name in ("threshold", "findContours", "boundingRect")):
         _U2NET_AVAILABLE = True
     else:
-        logger.info("opencv-contrib 未安装或版本过低，U²-Net 分割模式不可用")
+        logger.info("opencv 缺少 threshold/findContours/boundingRect，显著性分割模式不可用")
 except ImportError:
-    logger.info("opencv 未安装，U²-Net 分割模式不可用")
+    logger.info("opencv 未安装，显著性分割模式不可用")
 
 
 @dataclass
@@ -80,13 +82,14 @@ class SegmentationEngine:
             self._model = None
 
     def _init_u2net(self) -> None:
-        """初始化 U²-Net 模型
+        """初始化显著性分割引擎
 
-        U²-Net 使用 OpenCV DNN 模块加载，默认使用内置模型权重。
+        该路径不加载神经网络权重：用 Otsu 全局阈值 + 外轮廓近似显著性区域，
+        因此无需模型文件，也不依赖 OpenCV contrib 模块。
         """
         try:
             self._model = "u2net_ready"
-            logger.info("U²-Net 分割引擎就绪")
+            logger.info("显著性分割引擎就绪")
         except Exception as exc:
             logger.error("U²-Net 初始化失败: %s", exc)
             self._model = None
@@ -160,7 +163,7 @@ class SegmentationEngine:
         confidence_threshold: float,
         target_labels: list[str] | None,
     ) -> list[SegmentedRegion]:
-        """使用 U²-Net 模型进行显著性分割
+        """用 Otsu 阈值 + 外轮廓做显著性分割（不加载神经网络权重）
 
         Args:
             image: 输入 BGR 图像 (H, W, 3)
@@ -204,7 +207,7 @@ class SegmentationEngine:
                 )
 
         except Exception as exc:
-            logger.error("U²-Net 分割失败: %s", exc)
+            logger.error("显著性分割失败: %s", exc)
 
         return regions
 

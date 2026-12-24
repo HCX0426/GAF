@@ -17,8 +17,8 @@ pytestmark = pytest.mark.unit
 
 @pytest.fixture
 def u2net_engine():
-    """Engine in u2net mode. _U2NET_AVAILABLE is True in the gaf env, so
-    the engine initializes its internal marker and is ready to segment."""
+    """Engine in u2net mode. _U2NET_AVAILABLE is True in the gaf env
+    (standard opencv-python suffices), so the engine is ready to segment."""
     return SegmentationEngine(mode="u2net")
 
 
@@ -53,7 +53,7 @@ class TestSegmentationEngineInit:
     """Verify initialization across modes."""
 
     def test_init_u2net_is_available(self, u2net_engine):
-        # Real env has cv2 + dnn_superres, so u2net engine is available
+        # Real env has cv2.findContours/threshold (standard opencv-python), so u2net is available
         assert u2net_engine.is_available is True
         assert u2net_engine.mode == "u2net"
 
