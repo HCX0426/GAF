@@ -434,8 +434,13 @@ urlpatterns = [
 |------|------|------|--------|
 | `/api/v2/ai/usage-stats/` | GET | LLM 用量统计 (`?days=`) | `LLMUsageLog` |
 | `/api/v2/ai/agent-evaluation/` | GET | Agent 评测指标 (会话/完成率/延迟/token/工具调用) | `AgentSession.trajectory` |
+| `/api/v2/settings/llm/magpie-models/` | GET | 本机 magpie 网关的模型目录; 返回 `{available, base_url, models[], reason}` | `GET 127.0.0.1:<port>/v1/models` |
 
 > `agent-evaluation` 由 Phase 2 LangGraph 轨迹落库驱动，前端 `AIUsageDashboard` 消费。
+>
+> `magpie-models` 先 `GET /api/hello` 确认对端 `name=="magpie"` 才拉模型列表；
+> 端口读 `~/.config/magpie/settings.json` 的 `port`（缺失退回 3425）。
+> 网关没起是常态，一律返回 200 + `available=false`，前端据此退回手动填模型，**不阻塞保存**。
 
 ## 14. 禁止清单
 

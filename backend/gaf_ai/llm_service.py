@@ -281,13 +281,31 @@ def get_router_info() -> dict[str, Any]:
 
     Used by monitoring / admin endpoints to expose which fallback
     levels are configured and which level last succeeded.
+
+    另带 TD-430 的降级读数: ``last_degradation`` 是最近一次降级的结构化记录,
+    ``needs_action`` 表示这档故障不会自己好 (欠费/鉴权), ``action_hint`` 是给人看的一句话。
     """
     router = _get_llm_router()
+    last_degradation = getattr(router, "last_degradation", None)
+    needs_action = bool(last_degradation) and last_degradation.get("reason") in ("auth", "quota")
     return {
         "levels_configured": list(router._clients.keys()) if hasattr(router, '_clients') else [],
         "last_successful_level": router.last_successful_level,
         "cache_key": _router_cache_key,
+        "last_degradation": last_degradation,
+        "needs_action": needs_action,
+        "action_hint": _llm_action_hint(last_degradation, router.last_successful_level),
     }
+
+
+def _llm_action_hint(last_degradation: dict | None, current_level: str | None) -> str | None:
+    """把降级读数翻成一句处置文案; 无需处置时返回 None。"""
+    if not last_degradation or last_degradation.get("reason") not in ("auth", "quota"):
+        return None
+    where = f"当前走 {current_level} 层" if current_level else "当前无可用层"
+    if last_degradation["reason"] == "quota":
+        return f"{last_degradation['from_level']} 层额度已耗尽, {where}, 请充值或换 key"
+    return f"{last_degradation['from_level']} 层鉴权失败 (key 无效或过期), {where}, 请更新 key"
 
 
 def call_llm(

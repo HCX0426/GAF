@@ -8,6 +8,8 @@ Covers Phase 1 of the AI-tab learning spec:
 - serializer exposes ``api_key_masked`` and never returns the raw key
 """
 
+from unittest import mock
+
 from django.test import TestCase, override_settings
 from gaf_ai import llm_service
 from rest_framework import status
@@ -183,3 +185,48 @@ class TestLLMProviderMultiRow(TestCase):
         finally:
             crypto_mod._fernet = None
             crypto_mod._encryption_key_checked = False
+
+
+class TestMagpieModelsEndpoint(TestCase):
+    """本机 magpie 网关模型目录 (TD-431 ②): 任何失败都退回 available=false, 不 500。"""
+
+    url = '/api/v2/settings/llm/magpie-models/'
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(user=AdminUserFactory())
+
+    @staticmethod
+    def _resp(payload, status_code=200):
+        r = mock.Mock()
+        r.status_code = status_code
+        r.json.return_value = payload
+        r.raise_for_status.return_value = None
+        return r
+
+    def test_returns_model_ids_when_magpie_alive(self):
+        """hello 认出 magpie 后拉 /v1/models, id 原样回传 (含路由分组名)。"""
+        hello = self._resp({'name': 'magpie'})
+        models = self._resp({'data': [{'id': 'openai/gpt-4o'}, {'id': 'deepseek-chat'}, {'nope': 1}]})
+        with mock.patch('requests.get', side_effect=[hello, models]) as get:
+            body = _unwrap(self.client.get(self.url))
+        self.assertTrue(body['available'])
+        self.assertEqual(body['models'], ['openai/gpt-4o', 'deepseek-chat'])
+        self.assertEqual(get.call_args_list[1].kwargs['headers']['Authorization'], 'Bearer magpie-gaf')
+
+    def test_unreachable_returns_unavailable_not_error(self):
+        """网关没起是常态: 200 + available=false, 前端据此退回手动输入。"""
+        with mock.patch('requests.get', side_effect=ConnectionError('refused')):
+            res = self.client.get(self.url)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        body = _unwrap(res)
+        self.assertFalse(body['available'])
+        self.assertEqual(body['models'], [])
+        self.assertEqual(body['reason'], 'unreachable')
+
+    def test_port_taken_by_other_service_is_rejected(self):
+        """端口被别的东西占着 (hello 不叫 magpie) 时不当作网关用。"""
+        with mock.patch('requests.get', return_value=self._resp({'name': 'something-else'})):
+            body = _unwrap(self.client.get(self.url))
+        self.assertFalse(body['available'])
+        self.assertEqual(body['reason'], 'not_magpie')

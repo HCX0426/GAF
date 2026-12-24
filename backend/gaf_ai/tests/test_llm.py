@@ -990,3 +990,124 @@ class TestVisionCapabilityRouting(SimpleTestCase):
         tool_names = [t.name for t in tools]
         self.assertNotIn('get_screenshot_base64', tool_names)
         self.assertEqual(len(tools), 5)
+
+# ── TD-430: 降级链可观测 ─────────────────────────────────────────
+class LLMRouterDegradationTraceTest(SimpleTestCase):
+    """降级必须留痕: 结构化字段 + 原因分档 + 恢复时记「已切回」。
+
+    覆盖 backend/gaf_ai/llm_router.py 的 _record_degradation / _note_success
+    与 base_client.classify_llm_failure 的口径。
+    """
+
+    def _quota_error(self):
+        return LLMAPIError('402 Payment Required', status_code=402, reason='quota')
+
+    def test_degradation_records_structured_fields(self):
+        """preferred 402 → 一条含 from/to/reason/status_code 的记录。"""
+        router = LLMRouter()
+        router.register('preferred', FakeLLMClient(raises=self._quota_error()))
+        router.register('backup', FakeLLMClient(route_name='backup', content='from-backup'))
+
+        with self.assertLogs('gaf_ai.llm_router', level='WARNING') as logs:
+            router.chat(messages=[])
+
+        self.assertEqual(router.last_degradation['from_level'], 'preferred')
+        self.assertEqual(router.last_degradation['to_level'], 'backup')
+        self.assertEqual(router.last_degradation['reason'], 'quota')
+        self.assertEqual(router.last_degradation['status_code'], 402)
+        self.assertIn('reason=quota', logs.output[0])
+        self.assertIn('from_level=preferred', logs.output[0])
+
+    def test_reason_classification_by_status_code(self):
+        """401/403 → auth, 402/429 → quota, 超时/连接 → transport。"""
+        cases = [
+            (LLMAPIError('unauthorized', status_code=401), 'auth'),
+            (LLMAPIError('forbidden', status_code=403), 'auth'),
+            (LLMAPIError('payment', status_code=402), 'quota'),
+            (LLMAPIError('rate limit', status_code=429), 'quota'),
+            (LLMTimeoutError('timed out'), 'transport'),
+            (ConnectionError('refused'), 'transport'),
+            (LLMAPIError('boom'), 'other'),
+        ]
+        for exc, expected in cases:
+            with self.subTest(exc=type(exc).__name__, expected=expected):
+                router = LLMRouter()
+                router.register('preferred', FakeLLMClient(raises=exc))
+                router.register('backup', FakeLLMClient(route_name='backup'))
+                router.chat(messages=[])
+                self.assertEqual(router.last_degradation['reason'], expected)
+
+    def test_other_levels_failing_also_recorded(self):
+        """后备层再往下掉也要记 (from_level 不是 preferred 时同样留痕)。"""
+        router = LLMRouter()
+        router.register('preferred', FakeLLMClient(raises=LLMTimeoutError('slow')))
+        router.register('backup', FakeLLMClient(raises=LLMAPIError('bad key', status_code=403)))
+        router.register('local', FakeLLMClient(raises=LLMAPIError('quota', status_code=402)))
+        router.register('offline', OfflineClient())
+
+        result = router.chat(messages=[])
+
+        self.assertEqual(result['route'], 'offline')
+        # 最后一条降级记录来自 local → offline
+        self.assertEqual(router.last_degradation['from_level'], 'local')
+        self.assertEqual(router.last_degradation['to_level'], 'offline')
+
+    def test_recovery_logged_once_when_preferred_recovers(self):
+        """首选层恢复后首次成功记一条「已切回」, 之后不再重复记。"""
+        router = LLMRouter()
+        preferred = FakeLLMClient(raises=self._quota_error())
+        router.register('preferred', preferred)
+        router.register('backup', FakeLLMClient(route_name='backup', content='from-backup'))
+
+        router.chat(messages=[])
+        self.assertEqual(router.last_successful_level, 'backup')
+
+        # 首选层恢复
+        preferred._raises = None
+        with self.assertLogs('gaf_ai.llm_router', level='INFO') as logs:
+            router.chat(messages=[])
+        self.assertTrue(any('已切回' in line for line in logs.output), logs.output)
+
+        # 之后每次成功都还会打「request handled by」, 但「已切回」只应出现一次
+        with self.assertLogs('gaf_ai.llm_router', level='INFO') as logs2:
+            router.chat(messages=[])
+        self.assertFalse(any('已切回' in line for line in logs2.output), logs2.output)
+
+    def test_no_degradation_recorded_on_first_try_success(self):
+        """首选层一次成功时不应有降级记录。"""
+        router = LLMRouter()
+        router.register('preferred', FakeLLMClient(route_name='preferred'))
+        router.chat(messages=[])
+        self.assertIsNone(router.last_degradation)
+
+    def test_stream_degradation_also_recorded(self):
+        """stream_chat 的降级同样留痕。"""
+        router = LLMRouter()
+        router.register('preferred', FakeLLMClient(raises=LLMAPIError('quota', status_code=429)))
+        router.register('backup', FakeLLMClient(route_name='backup', stream_chunks=['c']))
+
+        chunks = list(router.stream_chat(messages=[]))
+
+        self.assertEqual(chunks, ['c'])
+        self.assertEqual(router.last_degradation['reason'], 'quota')
+        self.assertEqual(router.last_degradation['status_code'], 429)
+
+
+class LLMRouterInfoTest(SimpleTestCase):
+    """get_router_info() 暴露的降级读数 (服务页读这个)。"""
+
+    def test_info_has_degradation_fields(self):
+        from gaf_ai.llm_service import _llm_action_hint
+
+        hint = _llm_action_hint(
+            {'from_level': 'preferred', 'to_level': 'local', 'reason': 'quota'}, 'local',
+        )
+        self.assertIn('额度', hint)
+        self.assertIn('local', hint)
+        self.assertIsNone(_llm_action_hint(None, 'preferred'))
+        self.assertIsNone(_llm_action_hint(
+            {'from_level': 'preferred', 'to_level': 'backup', 'reason': 'transport'}, 'backup',
+        ))
+        self.assertIn('鉴权', _llm_action_hint(
+            {'from_level': 'preferred', 'to_level': 'backup', 'reason': 'auth'}, 'backup',
+        ))

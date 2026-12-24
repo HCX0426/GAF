@@ -71,14 +71,14 @@ class TestServicesListAPI(ServiceApiBase):
     """GET /api/v2/monitors/services/"""
 
     def test_returns_200_with_empty_state(self):
-        """无快照时返回 200 + daemon 未运行 + services 5 项占位。"""
+        """无快照时返回 200 + daemon 未运行 + services 6 项占位 (含 LLM 降级读数)。"""
         res = self.client.get('/api/v2/monitors/services/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         body = _unwrap(res)
         self.assertFalse(body['daemon']['running'])
-        self.assertEqual(len(body['services']), 5)
+        self.assertEqual(len(body['services']), 6)
         names = [s['name'] for s in body['services']]
-        self.assertEqual(names, ['redis', 'backend', 'worker', 'frontend', 'daemon'])
+        self.assertEqual(names, ['redis', 'backend', 'worker', 'frontend', 'daemon', 'llm'])
 
     def test_returns_snapshot_fields_when_present(self):
         """快照存在时返回 healthy/detail/process/log_errors 数据。"""
@@ -107,7 +107,7 @@ class TestServicesListAPI(ServiceApiBase):
         (self.debug_root / 'health-status.json').write_text('{not-json', encoding='utf-8')
         res = self.client.get('/api/v2/monitors/services/')
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(_unwrap(res)['services']), 5)
+        self.assertEqual(len(_unwrap(res)['services']), 6)
 
     def test_requires_auth(self):
         """未认证 → 401/403。"""

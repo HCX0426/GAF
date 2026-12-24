@@ -437,6 +437,57 @@ _DAEMON_PID_FILE = _DEBUG_ROOT / "gaf_daemon.pid"
 SERVICE_ORDER = ["redis", "backend", "worker", "frontend"]
 
 
+def _llm_service_row() -> dict:
+    """LLM 降级链的一行健康读数 (TD-430)。
+
+    首选层欠费/鉴权失败时 ``healthy`` 为 False 且 ``degraded`` 为 True —— 前端据此标黄
+    （而不是标红: 调用其实还在正常返回, 只是走的不是你以为的那一档）。
+    """
+    row = {
+        'name': 'llm',
+        'healthy': True,
+        'detail': None,
+        'ts': None,
+        'running': None,
+        'pid': None,
+        'port': None,
+        'restart_count': None,
+        'error_count': None,
+        'latest_error': None,
+        'log_files': [],
+        'degraded': False,
+        'degraded_from': None,
+        'degraded_to': None,
+        'degraded_reason': None,
+    }
+    try:
+        from gaf_ai.llm_service import get_router_info
+
+        info = get_router_info()
+    except Exception as exc:  # 配置坏掉不该让整个服务页 500
+        logger.warning("读取 LLM 路由信息失败: %s", exc)
+        row['detail'] = f'LLM 配置读取失败: {exc}'
+        return row
+
+    current = info.get('last_successful_level')
+    degradation = info.get('last_degradation') or {}
+    if info.get('needs_action'):
+        row['healthy'] = False
+        row['degraded'] = True
+        row['degraded_from'] = degradation.get('from_level')
+        row['degraded_to'] = degradation.get('to_level')
+        row['degraded_reason'] = degradation.get('reason')
+        row['detail'] = info.get('action_hint')
+        row['latest_error'] = info.get('action_hint')
+        row['ts'] = degradation.get('at')
+    elif degradation:
+        # 传输类故障会自己好, 不算需要处置 —— 只在 detail 里留一句
+        row['detail'] = f"上次降级: {degradation.get('from_level')} → {degradation.get('to_level')}"
+    else:
+        row['detail'] = f'当前走 {current} 层' if current else '尚未调用'
+    return row
+
+
 @extend_schema(
     tags=['monitors'],
     summary='Service management status list (health + process + log errors)',
@@ -511,6 +562,9 @@ def services_view(request):
         'latest_error': None,
         'log_files': [],
     })
+
+    # LLM 降级读数 (TD-430): 不新增服务, 复用这份列表 —— 欠费/鉴权失败时该行标黄。
+    services.append(_llm_service_row())
 
     return Response({
         'updatedAt': updated_at,

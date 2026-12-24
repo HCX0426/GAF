@@ -57,6 +57,47 @@ _DEFAULT_ALLOWED_LLM_HOSTS = frozenset({
 _BLOCKED_HOST_SUFFIXES = (".internal", ".local", "metadata.google.internal", "instance-data")
 
 
+# ── 端点归一 (TD-431) ────────────────────────────────────────────────────
+# 客户端拼 URL 时统一按 base + "/chat/completions" 拼, 所以 base_url 只应保留到
+# /v1 为止。用户经常直接把文档里的整条端点粘进来, 于是拼成 …/v1/chat/completions/chat/completions。
+# 这里把已知的三种端点后缀剥掉 —— 只匹配 OpenAI 兼容协议的三个精确后缀,
+# 其余路径一字不动 (自建网关常有 /v1/proxy/llm 这类自定义前缀, 剥掉就错了)。
+_LLM_ENDPOINT_SUFFIXES = ("/chat/completions", "/responses", "/completions")
+
+
+def normalize_llm_base_url(base_url):
+    """把「整条端点」归一成 base_url。纯字符串处理, 不触网。
+
+    http://127.0.0.1:3425/v1/chat/completions → http://127.0.0.1:3425/v1
+    http://127.0.0.1:3425/v1/responses        → http://127.0.0.1:3425/v1
+    http://127.0.0.1:3425/v1                  → 原样 (只去尾斜杠)
+    """
+    if not base_url or not isinstance(base_url, str):
+        return base_url
+    url = base_url.strip().rstrip("/")
+    for suffix in _LLM_ENDPOINT_SUFFIXES:
+        if url.endswith(suffix):
+            url = url[: -len(suffix)].rstrip("/")
+            break
+    return url
+
+
+def _http_error_reason(status_code):
+    """HTTP 状态码 → 降级原因档 (口径见 base_client.classify_llm_failure)。"""
+    if status_code in (401, 403):
+        return "auth"
+    if status_code in (402, 429):
+        return "quota"
+    return "other"
+
+
+def _generic_error_reason(exc):
+    """非 HTTPError 的异常 → 原因档: 连接类算 transport, 解析类等算 other。"""
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return "transport"
+    return "other"
+
+
 def _llm_allowed_hosts() -> set:
     """白名单 = 默认本机项 + GAF_LLM_ALLOWED_HOSTS (逗号或 os.pathsep 分隔)。"""
     raw = os.getenv("GAF_LLM_ALLOWED_HOSTS", "")
@@ -133,8 +174,10 @@ class OpenAIClient(BaseLLMClient):
         self._provider = provider
         self._timeout = timeout
         config = MODEL_CONFIGS.get(provider, MODEL_CONFIGS["custom"])
+        # 端点归一先于校验: 用户填的可能是整条端点, 归一后再判断主机是否可出站
+        normalized = normalize_llm_base_url(base_url or config["base_url"])
         # SSRF 防护: base_url 出自管理员配置/环境变量, 出站请求前先校验
-        self._base_url = _validate_llm_base_url(base_url or config["base_url"])
+        self._base_url = _validate_llm_base_url(normalized)
         self._model = model or config["default_model"]
         self._chat_endpoint = config["chat_endpoint"]
 
@@ -187,10 +230,16 @@ class OpenAIClient(BaseLLMClient):
         except requests.exceptions.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else "unknown"
             logger.error("LLM API HTTP 错误: %s", exc)
-            raise LLMAPIError(f"LLM API 错误: {status}") from exc
+            raise LLMAPIError(
+                f"LLM API 错误: {status}",
+                status_code=status if isinstance(status, int) else None,
+                reason=_http_error_reason(status),
+            ) from exc
         except Exception as exc:
             logger.error("LLM API 调用异常: %s", exc)
-            raise LLMAPIError(f"LLM 调用失败: {exc}") from exc
+            raise LLMAPIError(
+                f"LLM 调用失败: {exc}", reason=_generic_error_reason(exc),
+            ) from exc
 
     def stream_chat(self, messages, model=None, temperature=0.7, max_tokens=4096, **kwargs):
         url = f"{self._base_url}{self._chat_endpoint}"
@@ -232,10 +281,16 @@ class OpenAIClient(BaseLLMClient):
         except requests.exceptions.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else "unknown"
             logger.error("LLM 流式 HTTP 错误: %s", exc)
-            raise LLMAPIError(f"LLM API 错误: {status}") from exc
+            raise LLMAPIError(
+                f"LLM API 错误: {status}",
+                status_code=status if isinstance(status, int) else None,
+                reason=_http_error_reason(status),
+            ) from exc
         except Exception as exc:
             logger.error("LLM 流式调用异常: %s", exc)
-            raise LLMAPIError(f"LLM 流式调用失败: {exc}") from exc
+            raise LLMAPIError(
+                f"LLM 流式调用失败: {exc}", reason=_generic_error_reason(exc),
+            ) from exc
 
     def chat_stream(self, *args, **kwargs):
         return self.stream_chat(*args, **kwargs)

@@ -14,6 +14,7 @@ from settings.views import (
     config_generator_view,
     config_migration_view,
     generate_diagnostic,
+    magpie_models_view,
     unattended_strategy_view,
     wait_when_background_view,
 )
@@ -38,4 +39,5 @@ urlpatterns = [
     path('cleanup/', cleanup_view, name='cleanup'),
     path('config-generator/', config_generator_view, name='config-generator'),
     path('config-migration/', config_migration_view, name='config-migration'),
+    path('llm/magpie-models/', magpie_models_view, name='llm-magpie-models'),
 ]

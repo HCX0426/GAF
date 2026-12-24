@@ -358,3 +358,79 @@ class OpenAIClientPropertiesTest(SimpleTestCase):
     def test_timeout_stored(self):
         client = OpenAIClient(api_key='sk-x', provider='custom', timeout=60)
         self.assertEqual(client._timeout, 60)
+
+class NormalizeBaseUrlTest(SimpleTestCase):
+    """TD-431: 端点归一 —— 整条端点粘进来也要能用。"""
+
+    def test_strips_known_endpoint_suffixes(self):
+        from gaf_ai.qa_llm_client import normalize_llm_base_url
+
+        cases = {
+            'http://127.0.0.1:3425/v1/chat/completions': 'http://127.0.0.1:3425/v1',
+            'http://127.0.0.1:3425/v1/responses': 'http://127.0.0.1:3425/v1',
+            'http://127.0.0.1:3425/v1/completions': 'http://127.0.0.1:3425/v1',
+            'https://api.deepseek.com/chat/completions': 'https://api.deepseek.com',
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_llm_base_url(raw), expected)
+
+    def test_keeps_base_and_custom_paths_untouched(self):
+        """base 原样保留; 自定义路径不动 (自建网关常有 /v1/proxy/llm 这类前缀)。"""
+        from gaf_ai.qa_llm_client import normalize_llm_base_url
+
+        for raw in (
+            'http://127.0.0.1:3425/v1',
+            'http://127.0.0.1:3425/v1/proxy/llm',
+            'https://open.bigmodel.cn/api/paas/v4',
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_llm_base_url(raw), raw)
+
+    def test_strips_trailing_slash_and_handles_empty(self):
+        from gaf_ai.qa_llm_client import normalize_llm_base_url
+
+        self.assertEqual(normalize_llm_base_url('http://127.0.0.1:3425/v1/'), 'http://127.0.0.1:3425/v1')
+        self.assertEqual(
+            normalize_llm_base_url('http://127.0.0.1:3425/v1/chat/completions/'),
+            'http://127.0.0.1:3425/v1',
+        )
+        self.assertEqual(normalize_llm_base_url(''), '')
+        self.assertIsNone(normalize_llm_base_url(None))
+
+    def test_client_normalizes_before_use(self):
+        """构造客户端时归一, 请求 URL 不会拼成 …/chat/completions/chat/completions。"""
+        client = OpenAIClient(
+            api_key='magpie-gaf',
+            provider='custom',
+            base_url='http://127.0.0.1:3425/v1/chat/completions',
+            model='gpt-4o-mini',
+        )
+        self.assertEqual(client.base_url, 'http://127.0.0.1:3425/v1')
+
+
+class HttpErrorReasonTest(SimpleTestCase):
+    """TD-430 输入侧: HTTP 错误带出结构化 status_code / reason。"""
+
+    def test_failure_reasons_are_classified(self):
+        """402/429 → quota; 401/403 → auth; 超时 → transport (三种处置各不相同)。"""
+        client = OpenAIClient(
+            api_key='sk-test', provider='custom',
+            base_url='https://fake.api/v1', model='m', timeout=5,
+        )
+        cases = [
+            ('402', _mock_response({}, status_code=402), None, LLMAPIError, 'quota', 402),
+            ('429', _mock_response({}, status_code=429), None, LLMAPIError, 'quota', 429),
+            ('401', _mock_response({}, status_code=401), None, LLMAPIError, 'auth', 401),
+            ('403', _mock_response({}, status_code=403), None, LLMAPIError, 'auth', 403),
+            ('timeout', None, requests.exceptions.Timeout(), LLMTimeoutError, 'transport', None),
+        ]
+        for name, resp, side_effect, exc_type, expected, status_code in cases:
+            with (
+                self.subTest(name),
+                patch('requests.post', return_value=resp, side_effect=side_effect),
+                self.assertRaises(exc_type) as ctx,
+            ):
+                client.chat([{'role': 'user', 'content': 'hi'}])
+            self.assertEqual(ctx.exception.reason, expected)
+            self.assertEqual(getattr(ctx.exception, 'status_code', None), status_code)

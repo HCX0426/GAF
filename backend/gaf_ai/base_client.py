@@ -103,8 +103,41 @@ class BaseLLMClient(ABC):
 # ── Exceptions ─────────────────────────────────────────────────
 
 class LLMAPIError(Exception):
-    """LLM API 调用错误"""
+    """LLM API 调用错误。
+
+    ``status_code`` / ``reason`` 供降级链做可观测: 上层据此区分
+    「要充值」和「要重试」, 而不是把所有失败都当成一类。
+    """
+
+    def __init__(self, message="", status_code=None, reason=None):
+        super().__init__(message)
+        self.status_code = status_code
+        self.reason = reason
 
 
 class LLMTimeoutError(LLMAPIError):
     """LLM API 超时错误"""
+
+    def __init__(self, message="", status_code=None):
+        super().__init__(message, status_code=status_code, reason="transport")
+
+
+def classify_llm_failure(exc: BaseException) -> str:
+    """把一次失败归到三档原因之一: ``auth`` / ``quota`` / ``transport`` / ``other``。
+
+    ``auth``(401/403) 与 ``quota``(402/429) 是「不会自己好」的故障, 需要人处理;
+    ``transport``(超时/连接断) 通常重试即可。其余统一 ``other``。
+    """
+    reason = getattr(exc, "reason", None)
+    if reason:
+        return reason
+    status_code = getattr(exc, "status_code", None)
+    if status_code in (401, 403):
+        return "auth"
+    if status_code in (402, 429):
+        return "quota"
+    if isinstance(exc, (LLMTimeoutError,)) or type(exc).__name__ in (
+        "Timeout", "ConnectTimeout", "ReadTimeout", "ConnectionError",
+    ):
+        return "transport"
+    return "other"

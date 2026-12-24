@@ -11,7 +11,7 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 3 项待修 (TD-424 2026-09-01, TD-426/427 2026-09-05)
+> **状态**: 🔧 4 项待修 (TD-424 2026-09-01, TD-426/427 2026-09-05, TD-429 覆盖率阈值未生效)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -119,9 +119,9 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 
 ---
 
-## TD-430: LLM 首选层欠费 402，但降级链静默吞掉、界面无信号 (🔧 待修)
+## TD-430: LLM 首选层欠费 402，但降级链静默吞掉、界面无信号 (✅ 已修)
 
-- **状态**: 🔧 待修
+- **状态**: ✅ 已修
 - **优先级**: P1
 - **登记时间**: 2026-12-24
 - **来源**: 按用户要求「配置 LLM 参考 magpie 的 GitHub 改」做本机实测时撞见
@@ -142,12 +142,30 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 - **验证标准**: 把首选层 key 改成必然 402 的假值，跑一次对话——服务页出现黄色降级提示，
   日志里 `reason=quota` 而非泛化的异常；改回可用 key 后再跑一次，出现「已切回」。
 - **何时修**: 与 TD-431 同批做（两者都改 LLM 配置面，合成一次改动）。
+- **实施记录**:
+  - `backend/gaf_ai/base_client.py`：`LLMAPIError` 带出 `status_code` / `reason`；
+    新增 `classify_llm_failure()` 按 401/403 → `auth`、402/429 → `quota`、
+    超时/连接 → `transport` 分档。
+  - `backend/gaf_ai/qa_llm_client.py`：4 处 `except` 改抛带结构化字段的 `LLMAPIError`，
+    降级链不再只能看到「这一档失败了」。
+  - `backend/gaf_ai/llm_router.py`：`_record_degradation()` 每降一档记一条
+    `from_level/to_level/reason/status_code`；`_note_success()` 在首选层恢复后
+    首次成功记一条「已切回」（只记一次）。`chat()` 与 `stream_chat()` 共用同一路径。
+  - `backend/gaf_ai/llm_service.py`：`get_router_info()` 增 `last_degradation` /
+    `needs_action` / `action_hint`；只有 `quota` 与 `auth` 需要人工处置。
+  - `backend/monitors/views.py`：`_llm_service_row()` 把 LLM 链作为服务页的一行；
+    `needs_action` 时 `degraded=true`。
+  - 前端：`ServicesPage.tsx` 对 `degraded` 行标黄 + 「已降级 X → Y」标签 + 处置文案
+    （不标红——调用其实还在正常返回）。
+  - 验证：`test_llm.py` 新增 7 条（结构化字段 / 原因分档 / 后备层继续降档 /
+    恢复记一次 / 无降级时不记 / stream 同样留痕 / action_hint），
+    `test_services_api.py` 服务数 5 → 6。
 
 ---
 
-## TD-431: LLM 端点配置散在 .env 四个前缀里，本机网关要手填五处 (🔧 待修)
+## TD-431: LLM 端点配置散在 .env 四个前缀里，本机网关要手填五处 (✅ 已修)
 
-- **状态**: 🔧 待修
+- **状态**: ✅ 已修
 - **优先级**: P2
 - **登记时间**: 2026-12-24
 - **来源**: 用户要求「两个项目都参考 magpie 的 GitHub 改 LLM 配置」后的对照
@@ -178,6 +196,21 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
   magpie 关掉时降级链按原样走 backup/local，不报「找不到网关」。
 - **何时修**: 与 TD-430 同批。**契约字段不动**——`gate.py` 的声明式字段与本条无关，
   改的是 GAF 自己的 `.env` 解析层。
+- **实施记录**:
+  - `backend/gaf_ai/qa_llm_client.py`：新增 `normalize_llm_base_url()`（纯字符串，
+    无网络），只剥 `/v1/chat/completions`、`/v1/responses`、`/v1/completions`
+    三个精确后缀，其余路径一字不动；`OpenAIClient.__init__` 改为先归一后校验。
+  - `backend/gaf_ai/agent/llm_adapter.py`：三处 `ChatOpenAI(base_url=...)` 同样过归一。
+  - `backend/settings/views.py` + `urls.py`：`GET /api/v2/settings/llm/magpie-models/`
+    先 `GET /api/hello` 认 `name=="magpie"`，再带 `Bearer magpie-gaf` 拉 `/v1/models`；
+    端口读 `~/.config/magpie/settings.json` 的 `port`，缺失或坏文件退回 3425。
+    任何失败返回 `available=false` + 200，前端退回手动输入，不阻塞保存。
+  - 前端：`AiConfigPage.tsx` 的 `PROVIDER_PRESETS` 加 `magpie` 一条（与 openai/ollama 等并列，
+    **不替换用户自己的供应商**）；选中时自动填 `magpie-gaf` 并现拉模型列表；
+    拉不到就保留原 tags 输入框。i18n 四种语言各补两条文案。
+  - 验证：`test_qa_llm_client.py` 新增 7 条（剥三后缀 / 自定义路径不动 / 去尾斜杠 /
+    客户端构造后 `base_url` 已归一 / 402→quota / 401→auth / 超时→transport）；
+    `test_llm_provider.py` 新增 3 条端点用例（可用 / 端口无人 / 端口被非 magpie 占用）。
 
 ---
 

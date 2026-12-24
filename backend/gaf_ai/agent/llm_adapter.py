@@ -23,6 +23,10 @@ def build_agent_llm() -> ChatOpenAI:
     """
     from gaf_ai.llm_service import _get_llm_config, _settings_get
 
+    # ChatOpenAI 也按 base_url + "/chat/completions" 拼, 与 OpenAIClient 同理,
+    # 整条端点粘进来会拼重 —— 走同一个归一函数, 避免两条路径口径分叉 (TD-431)
+    from gaf_ai.qa_llm_client import normalize_llm_base_url
+
     clients: list[ChatOpenAI] = []
 
     # Level 1: preferred (DB config)
@@ -31,7 +35,7 @@ def build_agent_llm() -> ChatOpenAI:
         clients.append(ChatOpenAI(
             model=config.default_model or 'gpt-4o-mini',
             api_key=config.api_key,
-            base_url=config.api_base or None,
+            base_url=normalize_llm_base_url(config.api_base) or None,
             temperature=0.3,
             max_tokens=1024,
         ))
@@ -43,7 +47,7 @@ def build_agent_llm() -> ChatOpenAI:
         clients.append(ChatOpenAI(
             model=_settings_get('LLM_BACKUP_MODEL') or 'gpt-4o-mini',
             api_key=backup_key,
-            base_url=_settings_get('LLM_BACKUP_BASE_URL') or None,
+            base_url=normalize_llm_base_url(_settings_get('LLM_BACKUP_BASE_URL')) or None,
             temperature=0.3,
             max_tokens=1024,
         ))
@@ -57,7 +61,7 @@ def build_agent_llm() -> ChatOpenAI:
         clients.append(ChatOpenAI(
             model=_settings_get('LLM_LOCAL_MODEL') or 'qwen2.5',
             api_key=_settings_get('LLM_LOCAL_API_KEY') or 'not-needed',
-            base_url=local_base,
+            base_url=normalize_llm_base_url(local_base),
             temperature=0.3,
             max_tokens=1024,
         ))

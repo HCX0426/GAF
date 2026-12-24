@@ -314,6 +314,68 @@ def unattended_strategy_view(request):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+MAGPIE_DEFAULT_PORT = 3425
+
+
+def _magpie_base_url() -> str:
+    """本机 magpie 网关的 OpenAI 兼容 base。
+
+    端口读 ``~/.config/magpie/settings.json`` 的 ``port``; 该字段本机实测不存在,
+    网关固定在 3425, 因此读不到就用 3425 兜底。路径按 home 拼, 不写死绝对路径。
+    """
+    port = MAGPIE_DEFAULT_PORT
+    try:
+        settings_file = Path.home() / ".config" / "magpie" / "settings.json"
+        if settings_file.exists():
+            raw = json.loads(settings_file.read_text(encoding="utf-8"))
+            port = int(raw.get("port") or port)
+    except (OSError, ValueError, TypeError) as exc:
+        logger.debug("读取 magpie settings.json 失败, 用默认端口: %s", exc)
+    return f"http://127.0.0.1:{port}"
+
+
+@extend_schema(
+    tags=['settings'],
+    summary='List models exposed by the local magpie gateway',
+    responses={200: OpenApiTypes.OBJECT},
+)
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, RoleBasedPermission])
+@require_permission("manage")
+def magpie_models_view(request):
+    """本机 magpie 网关的模型目录 (TD-431)。
+
+    GET /api/v2/settings/llm/magpie-models/
+
+    先用 ``GET /api/hello`` 确认对端确实是 magpie (而不是占着端口的别的东西),
+    再从 ``GET /v1/models`` 拉 id 列表。任何一步失败都返回 ``available=false`` 而不是报错 ——
+    前端据此退回手动输入, 不能因为网关没起就阻塞保存。
+    """
+    import requests
+
+    base = _magpie_base_url()
+    result = {"available": False, "base_url": f"{base}/v1", "models": [], "reason": None}
+    try:
+        hello = requests.get(f"{base}/api/hello", timeout=3)
+        hello.raise_for_status()
+        if (hello.json() or {}).get("name") != "magpie":
+            result["reason"] = "not_magpie"
+            return Response(result)
+        resp = requests.get(
+            f"{base}/v1/models",
+            headers={"Authorization": "Bearer magpie-gaf"},
+            timeout=3,
+        )
+        resp.raise_for_status()
+        data = resp.json() or {}
+        models = [m.get("id") for m in data.get("data", []) if m.get("id")]
+        result.update({"available": True, "models": models})
+    except Exception as exc:  # 网关没起是常态, 不是错误
+        logger.info("magpie 网关不可用, 前端退回手动填模型: %s", exc)
+        result["reason"] = "unreachable"
+    return Response(result)
+
+
 @extend_schema(
     tags=['settings'],
     summary='Agent debug mode singleton upsert',

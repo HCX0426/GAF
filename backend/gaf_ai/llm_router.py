@@ -45,15 +45,20 @@ Usage
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Any
 
 from gaf_ai.base_client import (
     BaseLLMClient,
     LLMAPIError,
     LLMTimeoutError,
+    classify_llm_failure,
 )
 
 logger = logging.getLogger(__name__)
+
+# 「不会自己好」的原因档 —— 这两档要在健康检查里标黄并给处置文案 (TD-430)
+ACTIONABLE_REASONS = frozenset({"auth", "quota"})
 
 
 # ── Custom exceptions ──────────────────────────────────────────
@@ -132,6 +137,11 @@ class LLMRouter:
         self._clients: dict[str, BaseLLMClient] = {}
         # Track which level last succeeded (for monitoring / debugging).
         self._last_successful_level: str | None = None
+        # 最近一次降级的结构化记录 (TD-430): 谁降到谁、为什么、HTTP 状态码。
+        # 只留最近一条 —— 健康检查只需要「当前是不是在降级档上」。
+        self._last_degradation: dict[str, Any] | None = None
+        # 降级后是否还没见到首选层恢复; 用来只记一次「已切回」。
+        self._pending_recovery = False
 
     # ── Public properties ──────────────────────────────────────
     @property
@@ -148,6 +158,56 @@ class LLMRouter:
     def last_successful_level(self) -> str | None:
         """Level that last returned a successful response (None if no call yet)."""
         return self._last_successful_level
+
+    @property
+    def last_degradation(self) -> dict[str, Any] | None:
+        """最近一次降级的结构化记录 (None 表示从未降级)。"""
+        return self._last_degradation
+
+    def _next_level_after(self, level: str) -> str | None:
+        """返回 chain 里 ``level`` 之后第一个已注册的层级, 没有则 None。"""
+        try:
+            start = self._levels.index(level) + 1
+        except ValueError:
+            return None
+        for candidate in self._levels[start:]:
+            if candidate in self._clients:
+                return candidate
+        return None
+
+    def _record_degradation(self, level: str, exc: BaseException, stream: bool = False) -> None:
+        """记一次降级: 一条结构化日志 + 供健康检查读的 last_degradation (TD-430)。
+
+        reason 分档让「要充值」(quota/auth) 与「要重试」(transport) 不再混为一谈。
+        """
+        to_level = self._next_level_after(level)
+        reason = classify_llm_failure(exc)
+        status_code = getattr(exc, "status_code", None)
+        self._last_degradation = {
+            "from_level": level,
+            "to_level": to_level,
+            "reason": reason,
+            "status_code": status_code,
+            "at": datetime.now().isoformat(timespec="seconds"),
+        }
+        if level == self._levels[0]:
+            # 首选层失败才算「降级」; 后备层再往下掉只是继续兜底
+            self._pending_recovery = True
+        logger.warning(
+            "LLMRouter%s: degraded from_level=%s to_level=%s reason=%s status_code=%s detail=%s",
+            ".stream" if stream else "", level, to_level, reason, status_code, exc,
+        )
+
+    def _note_success(self, level: str) -> None:
+        """成功路径: 若刚从降级档回到首选层, 记一条「已切回」(TD-430 ③)。"""
+        if self._pending_recovery and level == self._levels[0]:
+            self._pending_recovery = False
+            logger.info(
+                "LLMRouter: 已切回 preferred 层 (此前降级至 %s, 原因 %s)",
+                self._last_successful_level,
+                (self._last_degradation or {}).get("reason"),
+            )
+        self._last_successful_level = level
 
     # ── Public API ─────────────────────────────────────────────
     def register(self, level: str, client: BaseLLMClient) -> None:
@@ -227,7 +287,7 @@ class LLMRouter:
                 )
                 # Tag the response with the route level for monitoring.
                 response["route"] = level
-                self._last_successful_level = level
+                self._note_success(level)
                 if level != "offline":
                     logger.info("LLMRouter: request handled by %s level", level)
                 else:
@@ -237,17 +297,12 @@ class LLMRouter:
                 return response
             except (LLMAPIError, LLMTimeoutError) as exc:
                 errors.append(f"{level}: {type(exc).__name__}: {exc}")
-                logger.warning(
-                    "LLMRouter: %s level failed: %s; trying next level",
-                    level, exc,
-                )
+                self._record_degradation(level, exc)
                 continue
             except Exception as exc:  # noqa: BLE001 — defensive: unknown client bugs
                 errors.append(f"{level}: {type(exc).__name__}: {exc}")
-                logger.exception(
-                    "LLMRouter: %s level raised unexpected error: %s",
-                    level, exc,
-                )
+                self._record_degradation(level, exc)
+                logger.exception("LLMRouter: %s level raised unexpected error", level)
                 continue
 
         # All registered levels failed (including offline, which shouldn't
@@ -302,27 +357,22 @@ class LLMRouter:
                     first_chunk = next(gen)
                 except StopIteration:
                     # Empty stream — treat as success (rare but possible).
-                    self._last_successful_level = level
+                    self._note_success(level)
                     return
 
-                self._last_successful_level = level
+                self._note_success(level)
                 yield first_chunk
                 # Yield the rest.
                 yield from gen
                 return
             except (LLMAPIError, LLMTimeoutError) as exc:
                 errors.append(f"{level}: {type(exc).__name__}: {exc}")
-                logger.warning(
-                    "LLMRouter.stream: %s level failed: %s; trying next level",
-                    level, exc,
-                )
+                self._record_degradation(level, exc, stream=True)
                 continue
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{level}: {type(exc).__name__}: {exc}")
-                logger.exception(
-                    "LLMRouter.stream: %s level raised unexpected error: %s",
-                    level, exc,
-                )
+                self._record_degradation(level, exc, stream=True)
+                logger.exception("LLMRouter.stream: %s level raised unexpected error", level)
                 continue
 
         raise LLMAllClientsFailedError(
