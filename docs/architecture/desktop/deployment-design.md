@@ -107,6 +107,11 @@ Windows 兼容层，底层同样委托 GafDaemon。两者都确保唯一实例 �
 | worker | — | `python -m src`，执行设备控制与 Pipeline |
 | frontend | `:5173` | Vite dev server |
 
+backend 的 `INSTALLED_APPS` 注册的是 `config.apps.LazyDaphneConfig` 而不是裸 `"daphne"`：
+上游 `daphne/apps.py` 在导入时就会 `import daphne.server`，把 twisted 拖进每个进程
+（migrate、pytest、worker 都吃这份开销）。这个 config 保留 app label 与 `daphne.E001`
+检查，`runserver` 仍是 daphne 命令、WS 路由不变，只是把 server 导入推迟到真正起服务时。
+
 ### 2.2 进程内定时调度（不需要 celery worker / beat）
 
 `backend/gaf_core/inproc_scheduler.py` 在 backend 进程内按 `backend/config/celery.py`
