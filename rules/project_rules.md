@@ -82,7 +82,7 @@
 ### 3.3 pre-commit 失败处理（强制）
 - 预存错误当场处理（修复或登记 `docs/archive/active-tech-debt.md`）；修 bug 时检查同类问题其他文件 + 上下游链路归一化评估
 - GAF Python hooks 必须 `language: python`（managed venv；`language: system` 会让 `python` 落到 Windows Store stub，exit 9009）；`language: system` 只用于调外部 CLI 的 lint hook（eslint 等）
-- **静态检查当前未进门禁**：原因与手动跑的命令以 `precommit-manifest.json` 的 `_note` 为准，此处不复述
+- **静态检查当前未进门禁**：原因与手动跑的命令见 `docs/architecture/cross-cutting/pre-commit-stages.md` §4，此处不复述
 
 ### 3.4 提交纪律（GAF 粒度）
 - 按 spec 粒度提交：同一 spec 全部阶段完成后 1 次 commit；各阶段只 add 不 commit；**spec 完成即 commit（自决不问用户），commit 后停下等用户再开下一 spec**——"完成即提交 vs 完成后停下"唯一定义

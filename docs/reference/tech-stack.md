@@ -304,12 +304,11 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 - **commit 热路径无 advisory 项**：2026-12-24 起 `--warn` 降级段已删除——`check_session_active` /
   `check_3step_evidence` / `check_claimed_rules` 升为硬拦（它们失败就是真问题），
   `check_doc_path_drift` 连同另两项纯文档校验挪到 pre-push。热路径失败即拒绝 commit。
-- **后端 ruff/mypy 不走 pre-commit**：钩子已摘，原因与手动跑的命令见 `precommit-manifest.json` 的 `_note`。
-- **`precommit-manifest.json` 当前是死配置**：`checks: []`、无 `build` 块，消费它的
-  `dev-skills-precommit-gate` 已于 2026-12-24 摘除。文件保留是因为它是 dev-skills 集成契约的一部分
-  （`dev-skills/docs/project-integration.md:120`、`quality-gates/SKILL.md` §7 要求项目根放它），
-  `_note` 里的静态检查口径仍有效；补 `checks` 后按 §7 挂回即可，脚本无需改动。
-  注意 `gate.py` 与它都**不校验**子模块挂载/指针，别当挂载门禁用。
+- **后端 ruff/mypy 不走 pre-commit**：钩子已摘，原因、手动跑的命令与接回方式见
+  `docs/architecture/cross-cutting/pre-commit-stages.md` §4。
+- **本仓没有 `precommit-manifest.json`**：2026-12-24 删除了这份空壳（`checks: []`、无 `build`）
+  与消费它的空转 hook；需要静态检查门禁时按 §4 重建。注意 `gate.py` 与它都**不校验**
+  子模块挂载/指针，别当挂载门禁用。
 - **post-commit 四检全是 advisory**（always exit 0，git 限制不能阻断 commit，不构成门禁）。
 
 取舍理由（为什么折叠、为什么两条必须独立、静态检查为什么不在门禁里）见

@@ -33,7 +33,6 @@ scripts/
 ├── governance/            # Doc-health dimensions + spec / cheatsheet tooling
 ├── refactor/              # Large-file split template (TD-365)
 ├── e2e/                   # E2E test runner + scenarios
-├── security/              # Sensitive-file audit
 ├── services/              # Service health probes (imported by gaf_daemon.py)
 └── tests/                 # Unit tests (collected by pytest)
 ```
@@ -215,7 +214,7 @@ mounted individually:
 | `scan_hardcoded_chinese.py`          | Scans source for hardcoded Chinese strings (i18n leak detection).                                                                                                                                                                                                                                                                  | `python scripts/scan_hardcoded_chinese.py`                                                                           | Manual (i18n audit)                              |
 | `sync_brown_dust_pipelines_to_db.py` | Syncs `resources/<game>/tasks/*.json` pipeline definitions into DB tasks (`task_definition` + `execution_mode='pipeline'`). tasks/ is the single source (pipelines/ retired, N191).                                                                                                                                                | `python scripts/sync_brown_dust_pipelines_to_db.py` / `--game <g>` / `--dry-run`                                     | Manual (after tasks/ JSON edits)                 |
 | `smoke_bd2_get_email.py`             | Real-device smoke test: runs BrownDust-II get\_email pipeline against the live game window; verifies auto-discover + end-to-end execution + structured JSONL.                                                                                                                                                                      | `.venv\Scripts\python.exe scripts/smoke_bd2_get_email.py`                                                             | Manual (real-device verification, N196 workflow) |
-| `security/check_sensitive_files.py`  | Security audit: detects sensitive files (.env, credentials) staged/tracked in git.                                                                                                                                                                                                                                                                         | `python scripts/security/check_sensitive_files.py`                                                                   | Manual only - not wired |
+| `dev-skills/scripts/scan-secrets.py` | 凭据扫描（通用层，2026-12-24 取代原 `security/check_sensitive_files.py`，那份从未接进门禁）。规则与白名单在仓库根 `scan-secrets.json`。全仓扫描约 16s，所以不进 commit 热路径。                                                                                                                                                                             | `python dev-skills/scripts/scan-secrets.py --root .`                                                                 | Manual (凭据排查 / 提交前自查)                   |
 
 ## Unit Tests (`scripts/tests/`)
 

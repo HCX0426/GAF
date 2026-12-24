@@ -1,4 +1,0 @@
-{
-  "_note": "pre-commit 门禁清单（口径单处定义，由 dev-skills/scripts/precommit-gate.py 消费）。A 组暂未启用（checks 为空）：2026-12-22 实测 ruff format --check 会拦下 393 个文件、ruff check 全量 1031 errors、mypy 全量 backend 崩溃（INTERNAL ERROR），此时启用等于每次 commit 都失败，反而诱导 --no-verify。代码规整后按 dev-skills/skills/quality-gates/SKILL.md §7 的 checks 条目格式补上即可生效，脚本无需改动。B 组不配 build：GAF 前端产物目录已被 .gitignore 忽略，无「产物提交进仓」的重建需求；缺 build 时脚本静默跳过。2026-12-24：空转的 dev-skills-precommit-gate 已从 .pre-commit-config.yaml 摘除（恒放行、零收益）；本文件保留，补键后按 quality-gates SKILL.md §7 把 hook 挂回即可。",
-  "checks": []
-}

@@ -77,6 +77,8 @@ SKIP_DIRS = frozenset(
         "archive",
         ".trash",
         ".cache",
+        # 通用层子模块: 旧路径规则只对本仓重构生效, 扫进 dev-skills 会误报别人的文档
+        "dev-skills",
     }
 )
 

@@ -246,6 +246,8 @@ SKIP_DIRS = frozenset(
         "archive",  # archived one-off helpers are not subject to active checks
         ".trash",  # spec-13 Phase 4: temp scripts, not subject to active checks
         ".ai-memory",  # AI memory store (lessons/specs/meta) is prose, not project code; absolute paths there are legitimate examples, not constant-able literals
+        "dev-skills",  # 通用层子模块: 其文档由 dev-skills 自己的 check-path-consistency 负责,
+        # 项目侧扫描它只会制造与本仓改动无关的假红, 且本仓无法修复(修了会被指针覆盖)
     }
 )
 

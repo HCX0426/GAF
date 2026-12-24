@@ -10,7 +10,7 @@ last_updated: 2026-12-24
 > - `.pre-commit-config.yaml` —— 挂载了哪些 hook（事实源，改 hook 只改它）
 > - `scripts/hooks/gaf_governance_batch.py` 的 `CHECKS` —— 检查条目的权威顺序表（条数以其 `len(CHECKS)` 为准，本文不抄数字）
 > - `dev-skills/skills/quality-gates/SKILL.md` §1 / §7 / §8 —— 通用分层与档位、pre-commit 接入、CI 增量
-> - `precommit-manifest.json` 的 `_note` —— 静态检查为什么不在门禁里（文件现状：`checks: []`，消费它的 hook 已摘）
+> - 本文 §4 —— 静态检查（ruff / mypy / prettier）为什么不在门禁里
 >
 > 本文不复述以上任何一份。历史上这里抄过三遍 hook 表，三份都漂了（同一份内容在不同位置写得不一样）。
 
@@ -49,9 +49,26 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 
 ## 4. 静态检查为什么不在门禁里
 
-原因、当前状态、手动跑的命令与补键挂回的格式，单处定义在 `precommit-manifest.json` 的
-`_note`，本文不复述。GAF 侧只补一句兜底关系：静态检查目前靠 CI 的 `lint-backend` /
-`typecheck` job 兜底。
+**现状**：`ruff` / `mypy` / `prettier` 都不在 commit 热路径，也没有 pre-commit hook。
+兜底靠 CI 的 `lint-backend` / `typecheck` job。
+
+**原因**（2026-12-22 实测，不是推测）：`ruff format --check` 拦下 393 个文件、`ruff check`
+全量 1031 errors、`mypy` 全量 backend 崩溃（INTERNAL ERROR）。此时接进门禁等于每次 commit
+都失败，反而诱导 `--no-verify`。
+
+**手动跑**：
+
+```bash
+uv run --no-sync ruff check backend scripts
+uv run --no-sync mypy backend
+npx --prefix frontend prettier --check "frontend/src/**/*.{ts,tsx,css}"
+```
+
+**要接回门禁时**：不要重挂独立 hook（§1 的启动开销），在 `gaf-governance-batch.py` 的
+`CHECKS` 里加条目；通用层的 `precommit-gate.py` 走 `precommit-manifest.json` 的 `checks`
+格式，见 `dev-skills/skills/quality-gates/SKILL.md` §7。GAF 现在**没有**这个文件——它是空壳
+（`checks: []`、无 `build`），已于 2026-12-24 连同消费它的空转 hook 一起删除，需要时按 §7
+重建即可，脚本侧无需改动。
 
 ## 5. 故障排查
 

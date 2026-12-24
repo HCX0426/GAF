@@ -15,5 +15,5 @@
 
 ## 事实源
 - 代码/测试/配置是事实源、文档最小化口径 → `dev-skills/docs/code-standards.md`「代码是事实源，文档最小化」
-- 门禁步骤：`gate-manifest.json`（fast/full）与 `precommit-manifest.json`（提交前）。
+- 门禁步骤：`gate-manifest.json`（fast/full）；静态检查不在门禁里，见 `docs/architecture/cross-cutting/pre-commit-stages.md` §4。
 - 架构与规范：`docs/architecture/`、`docs/standards/`；文档导航 `docs/README.md`。

@@ -16,8 +16,8 @@ repos:
       #     gaf-lesson-diff-trigger（并入 gaf-post-commit-batch）,
       #     gaf-skip-rate（数据源 .gaf_audit.log 随 --no-verify 禁用停止写入，
       #     钩子恒通过 = 空转）,
-      #     dev-skills-precommit-gate（消费 precommit-manifest.json，但 A 组
-      #     checks: [] 且 B 组无 build，恒定放行 = 空转）.
+      #     dev-skills-precommit-gate（清单 checks 为空且无 build 块，恒定放行
+      #     = 空转；清单文件也一并删了，要接回按 pre-commit-stages.md §4）.
       #   ⚠ 本清单以文件里实际的 - id / stages 为准，改 hook 时同步这里；
       #     正文说明见 docs/architecture/cross-cutting/pre-commit-stages.md
       #
@@ -69,9 +69,9 @@ repos:
       # TD-377 (2026-08-23) 已折叠 7 hook；清单与理由见 pre-commit-stages.md §1。
 
       # === dev-skills pre-commit 骨架：2026-12-24 摘除 ===
-      # 原 dev-skills-precommit-gate 恒放行（precommit-manifest.json 的 checks 为
-      # 空、无 build 块），每 commit 白花时间且制造「有门禁」的错觉。
-      # 摘除原因与补键挂回格式见 precommit-manifest.json 的 `_note`。
+      # 原 dev-skills-precommit-gate 恒放行（清单 checks 为空、无 build 块），
+      # 每 commit 白花时间且制造「有门禁」的错觉。摘除原因与接回方式见
+      # docs/architecture/cross-cutting/pre-commit-stages.md §4。
       # 必须排在 gaf-git-status-check 之前（后者是 N105 回滚守卫，永远最后）。
 
       # 🆕 v8.4 N105: hook-induced rollback guard.
