@@ -212,7 +212,6 @@ class N91HookMappingTests(unittest.TestCase):
         # (ruff 由 CI ci.yml 直接跑), 只剩 eslint 一个 manual hook.
         hooks = (
             "gaf-governance-batch", "gaf-git-status-check",
-            "dev-skills-precommit-gate",
             "gaf-post-commit-batch", "gaf-governance-batch-push", "eslint",
         )
         # The N150 §7 matrices reference the N91 hook-ID mapping table
