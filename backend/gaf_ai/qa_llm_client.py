@@ -60,9 +60,20 @@ _BLOCKED_HOST_SUFFIXES = (".internal", ".local", "metadata.google.internal", "in
 # ── 端点归一 (TD-431) ────────────────────────────────────────────────────
 # 客户端拼 URL 时统一按 base + "/chat/completions" 拼, 所以 base_url 只应保留到
 # /v1 为止。用户经常直接把文档里的整条端点粘进来, 于是拼成 …/v1/chat/completions/chat/completions。
-# 这里把已知的三种端点后缀剥掉 —— 只匹配 OpenAI 兼容协议的三个精确后缀,
-# 其余路径一字不动 (自建网关常有 /v1/proxy/llm 这类自定义前缀, 剥掉就错了)。
-_LLM_ENDPOINT_SUFFIXES = ("/chat/completions", "/responses", "/completions")
+# 这里把已知的端点后缀剥掉 —— 只匹配精确后缀, 其余路径一字不动
+# (自建网关常有 /v1/proxy/llm 这类自定义前缀, 剥掉就错了)。
+# 本机网关是多协议的: Anthropic 走 /v1/messages, Gemini 走 :generateContent,
+# 用户会从文档里照抄这两族地址, 一并认。长后缀在前 (count_tokens 不能被 /messages 截半)。
+# 一律小写 —— 下面拿 url.lower() 比, 写 :generateContent 永远匹配不上。
+_LLM_ENDPOINT_SUFFIXES = (
+    "/chat/completions",
+    "/responses",
+    "/completions",
+    "/messages/count_tokens",
+    "/messages",
+    ":streamgeneratecontent",
+    ":generatecontent",
+)
 
 
 def normalize_llm_base_url(base_url):
@@ -75,8 +86,9 @@ def normalize_llm_base_url(base_url):
     if not base_url or not isinstance(base_url, str):
         return base_url
     url = base_url.strip().rstrip("/")
+    lowered = url.lower()
     for suffix in _LLM_ENDPOINT_SUFFIXES:
-        if url.endswith(suffix):
+        if lowered.endswith(suffix):
             url = url[: -len(suffix)].rstrip("/")
             break
     return url

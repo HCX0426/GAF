@@ -370,6 +370,14 @@ class NormalizeBaseUrlTest(SimpleTestCase):
             'http://127.0.0.1:3425/v1/responses': 'http://127.0.0.1:3425/v1',
             'http://127.0.0.1:3425/v1/completions': 'http://127.0.0.1:3425/v1',
             'https://api.deepseek.com/chat/completions': 'https://api.deepseek.com',
+            # 本机网关是多协议的: 用户会从文档里照抄 Anthropic / Gemini 的整条地址。
+            # 只裁尾巴, 不推断 base 该不该带 /v1 —— 那由用户在 URL 里写。
+            'https://api.anthropic.com/v1/messages': 'https://api.anthropic.com/v1',
+            'https://api.anthropic.com/v1/messages/count_tokens': 'https://api.anthropic.com/v1',
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent':
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro',
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent':
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro',
         }
         for raw, expected in cases.items():
             with self.subTest(raw=raw):

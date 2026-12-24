@@ -105,6 +105,8 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
 - **修复方案**: ① `_magpie_model_row` 增加 `reasoning_levels`（字符串列表）与 `supported_reasoning_levels`（原形状）两项透传，前端下拉副标题显示「可推理：low/medium/high」；② `?kind=` 的取舍写进 `_magpie_model_row` 上方的 docstring（「只拉 chat，因为本项目只发 chat 请求」），不留无声省略；③ `normalize_llm_base_url` 的后缀表按文档补 `/messages`、`/messages/count_tokens`、`:generateContent` 与 `:streamGenerateContent`，仍只做精确后缀匹配，其余一字不动。**不做** `X-Magpie-Session` / `/v1/magpie/route` / quotas：本项目不消费路由追溯，属网关自己的活
 - **验证标准**: `backend/settings/tests/test_llm_provider.py` 补三条：推理档字段透传、缺字段不塞空值、Anthropic/Gemini 后缀归一；`backend/gaf_ai/tests/test_qa_llm_client.py` 的归一化表补两行
 - **何时修**: 下一轮碰 LLM 配置时接修（不动则零风险：现有三条对齐已让网关可用）
+- **进度（2026-12-25）**: ③ 已落地 —— `normalize_llm_base_url` 的后缀表补了 Anthropic（`/messages`、`/messages/count_tokens`）与 Gemini（`:generateContent`、`:streamGenerateContent`）两族，长后缀在前、一律小写（比较的是 `url.lower()`）。`test_qa_llm_client.py` 的归一化表补了四行。①② 仍待修。
+- **免费路由（同批实测，不需要改代码）**: 网关的 `/v1/models` 返回 14 条，其中 `group/cheap-first`（显示名「免费优先」，`owned_by: opencode-zen-free`）就是免费路由，另有 `opencode-zen-free/*-free` 单项。本项目无模型 id 前缀校验、无计费展示，routing group 直接当普通模型名选即可：`_magpie_base_url()` 归一成 `/v1`、列表能拉到它、`POST /v1/chat/completions` 返回 200。**留意** `max_tokens` 上限在 group 的子模型间不一致，请求值过大可能 400 —— 本项目发默认值，未实测到；真要抬先单发一次确认。
 
 ---
 
