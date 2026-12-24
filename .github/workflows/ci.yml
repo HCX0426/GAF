@@ -1,24 +1,54 @@
 name: GAF CI
 
+# 单机自用形态：CI 只做「本地也能跑、但需要独立机器复验」的两件事——
+# Python 侧 ruff + 全量门禁，前端侧 lint + 测试 + 构建。
+# 刻意没有的部分（删掉的原因见 docs/architecture/cross-cutting/pre-commit-stages.md §4）：
+#   - 每周定时 e2e：同一 job 在 push 时已跑，定时只是重复触发源
+#   - Playwright E2E：单机自用，本地 `npx playwright test` 随时可跑
+#   - check-prod-config：prod 设置形态已随「取消服务器部署」移除，脚本也已不存在
+#   - 拆分 job：test-backend / test-agent / test-scripts 三条命令与
+#     gate-manifest.json 的三步逐字相同，由门禁统一跑，不在此复制
+#   - typecheck-frontend：`npm run build` 本身就是 `tsc -b && vite build`
 on:
   push:
     branches: [main]
-    # 纯文档改动不触发 CI；README.md 故意不忽略
-    # （门面文件改动仍要跑，防入口链接/说明失真）。
     paths-ignore:
       - "docs/**"
   pull_request:
     branches: [main]
     paths-ignore:
       - "docs/**"
-  # TD-327 spec-92: weekly e2e regression (每周一 03:00 UTC = 周一 11:00 北京时间)
-  schedule:
-    - cron: '0 3 * * 1'
-  # 手动触发支持 (用于 ad-hoc e2e 验证)
   workflow_dispatch:
 
 jobs:
-  lint-frontend:
+  backend:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # dev-skills 是私有子模块：需在 Settings -> Secrets 配 DEV_SKILLS_TOKEN
+          # （对该私有仓有读权限），否则 checkout 会明确失败——故意不做静默跳过，
+          # 门禁没跑到就不能算绿。
+          submodules: true
+          token: ${{ secrets.DEV_SKILLS_TOKEN || github.token }}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked --extra dev --extra worker
+      - name: Lint with ruff
+        shell: pwsh
+        run: uv run --no-sync ruff check backend/
+      # `--full`：manifest 里只有 syntax-check 是 fast 档，`--ci`（默认 fast 档）
+      # 等于只跑一次 compileall——2026-12-24 前这条 job 一直是空转。
+      - name: Full gate (backend + worker + scripts pytest)
+        shell: pwsh
+        run: uv run --no-sync python dev-skills/scripts/gate.py --manifest gate-manifest.json --full
+
+  frontend:
     runs-on: windows-latest
     defaults:
       run:
@@ -32,225 +62,8 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
-
-  lint-backend:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - name: Install dependencies
-        run: uv sync --locked --extra dev --extra worker
-      - name: Lint with ruff
-        shell: pwsh
-        run: |
-          uv run --no-sync ruff check backend/
-
-  # CI 直接调用 dev-skills/scripts/gate.py，命令不在此复制。
-  # `--ci` 与 fast 层等价（syntax-check 等）；只有判定为大重构时才需要另跑
-  # `--full`（pytest 全量，已由下面 test-backend / test-agent / test-scripts
-  # 三个 job 覆盖，不在此重复）。
-  # dev-skills 是私有子模块：需在仓库 Settings → Secrets 配 DEV_SKILLS_TOKEN
-  # （对该私有仓有读权限的 token），否则 checkout 子模块会明确失败——
-  # 故意不做静默跳过，门禁没跑到就不能算绿。
-  dev-skills-gate:
-    runs-on: windows-latest
-    env:
-      PYTHONIOENCODING: utf-8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: true
-          token: ${{ secrets.DEV_SKILLS_TOKEN || github.token }}
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - name: Install dependencies
-        run: uv sync --locked --extra dev --extra worker
-      - name: Run dev-skills fast gate
-        shell: pwsh
-        run: |
-          uv run --no-sync python dev-skills/scripts/gate.py --manifest gate-manifest.json --ci
-
-  test-backend:
-    needs: lint-backend
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - name: Install dependencies
-        run: uv sync --locked --extra dev --extra worker
-      - name: Run tests with pytest
-        shell: pwsh
-        run: |
-          uv run --no-sync pytest backend/ -n 4 --maxfail=20 -q
-
-  # P0-2/D2 (评审 2026-09-05): 校验 prod 设置可导入（whitenoise 等 prod
-  # 专有依赖已在 pyproject 基础依赖中，uv sync 一次装齐）。
-  check-prod-config:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - name: Install dependencies
-        run: uv sync --locked --extra dev --extra worker
-      - name: Verify prod settings importable
-        shell: pwsh
-        run: |
-          uv run --no-sync python ../scripts/check_prod_settings.py
-
-  test-frontend:
-    needs: lint-frontend
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install dependencies
-        run: npm ci
-      - name: Run unit tests
+      - name: Unit tests
         run: npm run test
-
-  test-agent:
-    needs: lint-backend
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - name: Install dependencies
-        run: uv sync --locked --extra dev --extra worker
-      - name: Run agent tests with pytest
-        shell: pwsh
-        run: |
-          uv run --no-sync pytest worker/tests/ -n 4 --maxfail=20 -q
-
-  test-scripts:
-    needs: lint-backend
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - name: Install dependencies
-        run: uv sync --locked --extra dev --extra worker
-      - name: Run scripts tests with pytest
-        shell: pwsh
-        run: |
-          uv run --no-sync pytest scripts/tests/ -n 4 --maxfail=10 -q
-
-  typecheck-frontend:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install dependencies
-        run: npm ci
-      - name: Type check
-        # P0-3b (B2): `tsc --noEmit` was a no-op here (root tsconfig has
-        # files:[]). `tsc -b` walks the project references and is a real check.
-        run: npx tsc -b
-
-  # P0-4 (B3): gate the production build itself — type-check passing does not
-  # imply vite build passes. playwright-e2e now depends on this job.
-  build-frontend:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install dependencies
-        run: npm ci
+      # 构建本身含 `tsc -b`，故不再单设 typecheck job。
       - name: Build (tsc -b && vite build)
         run: npm run build
-
-  # TD-333: Playwright E2E job (前端真实浏览器 E2E, 区别于 e2e-weekly 的 Python 脚本式)
-  playwright-e2e:
-    needs: [typecheck-frontend, build-frontend]
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install dependencies
-        run: npm ci
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-      - name: Run Playwright tests
-        run: npx playwright test
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: frontend/playwright-report
-          retention-days: 30
-          if-no-files-found: ignore
-
-  # TD-327 spec-92: weekly e2e regression job
-  # 跑 scripts/e2e/run_all.py (非 --strict, 允许部分失败), artifact 上传失败日志
-  # 触发: weekly schedule (周一 03:00 UTC) + workflow_dispatch (手动)
-  # 注意: push/PR 也会触发本 job (on.push/pull_request), 但 e2e 耗时 ~22s 可接受
-  e2e-weekly:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - name: Install dependencies
-        run: uv sync --locked --extra dev --extra worker
-      - name: Run e2e scenarios
-        shell: pwsh
-        run: |
-          uv run --no-sync python scripts/e2e/run_all.py
-      - name: Upload e2e failure logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-failure-logs
-          path: |
-            .trash/.e2e-failures.log
-            .ai-memory/ops/why-skipped.md
-          retention-days: 30
-          if-no-files-found: ignore
-      - name: Notify on failure
-        if: failure()
-        shell: pwsh
-        run: |
-          Write-Host "::error::e2e-weekly job failed. Check e2e-failure-logs artifact for details."
-          Write-Host "::error::Local repro: python scripts/e2e/run_all.py"

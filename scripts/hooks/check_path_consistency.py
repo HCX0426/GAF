@@ -125,11 +125,11 @@ def _build_mtime_manifest(repo_root: Path) -> dict[str, str]:
         manifest[self_rel] = _file_signature(self_path)
     except (OSError, ValueError):
         pass
-    # Files auto-written by governance-batch itself (not user edits).
-    # Excluding prevents N+1 cache miss: batch end → auto-write → next batch cache miss.
-    # performance-baseline.md is a timestamp log; its content doesn't affect hook results.
+    # performance-baseline.md is a frozen timestamp log (governance-batch no longer
+    # appends to it); its content doesn't affect hook results, so scanning it only
+    # costs time.
     AUTO_WRITTEN_PATHS = frozenset({
-        "docs/reference/performance-baseline.md",  # _append_performance_baseline in gaf_governance_batch.py
+        "docs/reference/performance-baseline.md",  # frozen historical log, not a rule input
     })
     root_str = str(repo_root)
     # +1 drops the separator that follows the root, so the slice is the
@@ -308,7 +308,6 @@ KNOWN_SCRIPTS: dict[str, str] = {
     "check_yn_matrices_index.py": "scripts/hooks/",
     "check_path_consistency.py": "scripts/hooks/",
     # scripts/ (root)
-    "select_reflection_checks.py": "scripts/",
     "check_big_change.py": "scripts/",
     "gaf_init.sh": "scripts/",
     "gaf-commit.sh": "scripts/",

@@ -495,7 +495,8 @@ cd D:\code\GAF
 git log --oneline -30
 ```
 - 检查最近 30 个 commit 的 message 是否合规（格式与纪律见 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」，本表不复述）
-- type 枚举以 `.github/workflows/pr-check.yml` 的 PR title 正则为准（本表不复述）
+- type 枚举：`feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`，可带 `(scope)`、可带 `!`
+  （原出处是 PR title 校验工作流，那份 2026-12-25 已随 CI 收窄删除，枚举落在 `rules/project_rules.md` §3.4）
 - ❌ 不规范的 commit 超过 3 个需标注
 
 ### H4. 未 push 的 commit

@@ -104,11 +104,11 @@ CACHE_FILE_BASENAMES = frozenset({
     "sync-state.json",  # sync_ai_memory runtime state (.gitignored, auto-written every run)
 })
 
-#: Files auto-written by governance-batch itself (not user edits).
-#: Excluding prevents an N+1 cache miss: batch end → auto-write → next batch miss.
-#: performance-baseline.md is a timestamp log; its content doesn't affect hook results.
+#: Files excluded from the drift scan because their content doesn't affect hook
+#: results. performance-baseline.md is a frozen timestamp log (governance-batch no
+#: longer appends to it); scanning it only costs time and re-detects its own rows.
 AUTO_WRITTEN_PATHS = frozenset({
-    "docs/reference/performance-baseline.md",  # _append_performance_baseline in gaf_governance_batch.py
+    "docs/reference/performance-baseline.md",  # frozen historical log, not a rule input
 })
 
 #: Directories whose entire contents are appended by audit scripts after each run
@@ -394,7 +394,6 @@ WHITELIST_FRAGMENTS = [
     "scripts/hooks/check_doc_path_drift.py",
     # docstring/注释中的旧路径示例 (作为说明, 非真实路径):
     "scripts/hooks/check_3step_evidence.py",  # docstring 含 <date>-<task> 格式说明
-    "scripts/hooks/post_commit_reflection_check.py",  # docstring 说明
     # governance 检查器代码 (含 `", "` 路径列表分隔符, 非真实路径引用):
     "scripts/governance/check_dimensions/d1_overlap.py",
     "scripts/governance/check_dimensions/d5_frontmatter.py",

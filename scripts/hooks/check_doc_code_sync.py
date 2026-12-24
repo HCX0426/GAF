@@ -4,7 +4,8 @@
 - 硬阻断 (R1/R2/R4): urls.py / models.py 字段 / 模块重命名删除
   → exit 1 (除非 commit message 含 [skip-doc-sync])
 - 警告 (R3/R5/R7): 新增 app / 前端 api 客户端 / settings
-  → exit 0 (N167 反思阶段强制确认)
+  → exit 0 (提示; 原先由 post-commit 钩子自动送进 N167 反思阶段, 该钩子 2026-12-25 已删,
+     现在要人看到警告后自己决定补不补文档)
 - 信息 (R6): 新增 spec 文件 → sync_spec_index 自动同步
   → exit 0
 
@@ -29,7 +30,9 @@
 跳过机制
 --------
 - commit message 含 ``[skip-doc-sync]`` → 跳过所有硬阻断 (仍打印 WARN)
-- 跳过记录写入 ``.cache/doc_sync_skips.json``, N167 反思阶段强制确认
+- 跳过记录写入 ``.cache/doc_sync_skips.json``, 供事后查账用。**注意**: 原先读这份记录的
+  post-commit 钩子 2026-12-25 已随钩子收窄删除, 所以它不再被自动消费 —— 跳过与否要靠
+  提交者自己在提交信息里说清理由
 
 Usage
 -----
@@ -281,7 +284,7 @@ def _format_hard_fail(rule: DocSyncRule, filepath: str) -> list[str]:
         lines.append("  → 请确认全仓库引用已同步")
     lines.extend([
         f"  → 或在 commit message 加 {SKIP_TOKEN} 跳过",
-        f"  → 跳过将记录到 .cache/doc_sync_skips.json, N167 反思阶段强制确认",
+        f"  → 跳过会记录到 .cache/doc_sync_skips.json（供事后查账，无人自动消费）",
     ])
     return lines
 
@@ -294,9 +297,9 @@ def _format_warn(rule: DocSyncRule, filepath: str) -> list[str]:
     ]
     if rule.required_docs:
         for doc in rule.required_docs:
-            lines.append(f"  → 请在 N167 反思阶段确认 {doc} 是否需更新")
+            lines.append(f"  → 请确认 {doc} 是否需更新")
     else:
-        lines.append("  → 请在 N167 反思阶段确认是否需补文档")
+        lines.append("  → 请确认是否需补文档")
     return lines
 
 

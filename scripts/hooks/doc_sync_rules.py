@@ -14,7 +14,8 @@
 Severity 分级
 -------------
 - ``hard``  : 硬阻断，exit 1 (除非 commit message 含 [skip-doc-sync])
-- ``warn``  : 警告，exit 0 (N167 反思阶段强制确认)
+- ``warn``  : 警告，exit 0 (留给人当场确认；原先由 post-commit 钩子自动进 N167 反思阶段，
+             那个钩子 2026-12-25 已删 —— 现在是提示，不是自动流转)
 - ``info``  : 仅信息提示，不计入 fail/warn
 
 设计参考: ``scripts/hooks/check_path_consistency.py`` (KNOWN_SCRIPTS 数据驱动)

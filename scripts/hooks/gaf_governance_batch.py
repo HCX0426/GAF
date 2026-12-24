@@ -198,13 +198,10 @@ def _run_check_in_process(
     return passed, elapsed, tail
 
 
-# Retention cap for the auto-appended timing table. Older rows are dropped from
-# the working file; git history keeps them.
-_BASELINE_MAX_ROWS = 200
-
-
-#: 本趟结果落在 `.cache/`（.gitignore 已忽略），由 post-commit batch 读走再写基线。
-#: 用文件而不是 stdout：post-commit 是另一个进程，两个 hook 之间没有共享变量。
+#: 本趟结果落在 `.cache/`（.gitignore 已忽略），供人工排查热路径耗时。
+#: 2026-12-24 起不再写回 tracked 的性能基线表：写 tracked 文件就得自己
+#: `git add` 修索引，否则 MM 状态让 pre-commit 判定「hook 改了文件」而拦下这一笔
+#: —— 那是个自我实现的循环。基线只保留在 git 历史与 `.cache/` 里。
 _LAST_RUN_CACHE = Path(".cache/governance-last-run.json")
 
 
@@ -235,130 +232,6 @@ def _record_last_run(
         cache_path.write_text(payload, encoding="utf-8")
     except OSError:
         pass
-
-
-def _baseline_row_is_new(
-    rows: list[str], batch_pass: int, batch_total: int, notes: str
-) -> bool:
-    """True when this run adds information over the last recorded run.
-
-    A repeated "all pass" with the same pass/total count is noise; a change in
-    outcome (new failure set, different counts) is always worth a row.
-    """
-    if not rows:
-        return True
-    if not notes.startswith("all pass"):
-        return True
-    last = rows[-1]
-    cells = [c.strip() for c in last.strip().strip("|").split("|")]
-    if len(cells) < 5:
-        return True
-    last_pass, last_total, last_notes = cells[1], cells[2], cells[4]
-    if last_notes != "all pass":
-        return True
-    return not (last_pass == str(batch_pass) and last_total == str(batch_total))
-
-
-def _append_performance_baseline(
-    repo_root: Path,
-    batch_pass: int,
-    batch_total: int,
-    elapsed_s: float,
-    failures: list[str],
-) -> None:
-    """Append a row to docs/reference/performance-baseline.md (Wave 3 — N171/N173).
-
-    spec-2026-07-26-ai-governance-execution-rate-fix Wave 3: governance-batch
-    完成时自动 append (timestamp + pass/total + elapsed + notes). 失败时也
-    append (notes 字段标 "FAILED: <failures>").
-
-    Idempotent: if the file does not exist, no-op (sync_docs_index will create
-    it on next run; for first-time setup, see docs/reference/performance-baseline.md
-    template in spec §5 Wave 3).
-    """
-    baseline_path = repo_root / "docs" / "reference" / "performance-baseline.md"
-    if not baseline_path.is_file():
-        # File missing — skip auto-append (avoid creating partial file)
-        return
-
-    timestamp = datetime.datetime.now(datetime.UTC).astimezone().isoformat(timespec="seconds")
-    notes = f"FAILED: {', '.join(failures)}" if failures else "all pass"
-    # Escape pipes in notes to avoid breaking the markdown table
-    notes_escaped = notes.replace("|", "\\|")
-
-    new_row = f"| {timestamp} | {batch_pass} | {batch_total} | {elapsed_s:.2f} | {notes_escaped} |\n"
-
-    # Find the "## governance-batch 耗时记录" section and append after the last table row.
-    # Strategy: read file, find the section header, find the table header + separator,
-    # then insert the new row after the last data row (before the next blank line or section).
-    try:
-        content = baseline_path.read_text(encoding="utf-8")
-    except (UnicodeDecodeError, OSError):
-        return
-
-    section_marker = "## governance-batch 耗时记录"
-    section_idx = content.find(section_marker)
-    if section_idx == -1:
-        # Section missing — skip (don't silently create partial structure)
-        return
-
-    # Find the table header line (| timestamp | batch_pass | ...)
-    table_header_marker = "| timestamp | batch_pass |"
-    header_idx = content.find(table_header_marker, section_idx)
-    if header_idx == -1:
-        return
-
-    # Find the separator line (|---|---|...) after the header
-    sep_idx = content.find("|---", header_idx)
-    if sep_idx == -1:
-        return
-
-    # Find the end of the separator line
-    sep_end_idx = content.find("\n", sep_idx)
-    if sep_end_idx == -1:
-        return
-
-    # Find the next blank line or section header after the separator — that's the
-    # boundary of the table.
-    table_start = sep_end_idx + 1
-    rest = content[table_start:]
-    rows: list[str] = []
-    consumed = 0
-    for ln in rest.splitlines(keepends=True):
-        stripped = ln.strip()
-        if not stripped or stripped.startswith("#"):
-            # Blank line or next section header — table ends here
-            break
-        if not ln.lstrip().startswith("|"):
-            break
-        rows.append(ln)
-        consumed += len(ln)
-
-    # Noise filter: a successful run with an identical pass/total signature as the
-    # last recorded success adds no trend information, but it does leave the
-    # working tree modified after every commit (the baseline file is tracked, so
-    # each commit produced a stray "M docs/reference/performance-baseline.md").
-    # Only append when the outcome differs from the last row; failed runs always
-    # append so regressions stay visible.
-    if not _baseline_row_is_new(rows, batch_pass, batch_total, notes_escaped):
-        return
-
-    # Retention: keep the most recent _BASELINE_MAX_ROWS rows. The table used to
-    # grow without bound (1100+ rows, 71 KB) and this file became the largest
-    # document in docs/. Dropped rows stay in git history.
-    rows.append(new_row)
-    if len(rows) > _BASELINE_MAX_ROWS:
-        rows = rows[-_BASELINE_MAX_ROWS:]
-
-    new_content = content[:table_start] + "".join(rows) + content[table_start + consumed:]
-    try:
-        baseline_path.write_text(new_content, encoding="utf-8")
-    except OSError:
-        pass
-    # 2026-12-24 起本函数由 post-commit batch 调用（见 gaf_post_commit_batch.py），
-    # 不再在 pre-commit 热路径写盘 —— 从前这里写完还要 `git add` 一次把索引改回
-    # 原样，那是"hook 改了 tracked 文件、再自己修索引"的循环；commit 之后写就
-    # 没有这个问题，索引早已冻结。
 
 
 def main() -> int:
@@ -425,11 +298,9 @@ def main() -> int:
         f"in {total_elapsed:.2f}s"
     )
 
-    # Wave 3 的耗时记录已挪到 post-commit batch（见 gaf_post_commit_batch.py）：
-    # 在 commit 之前写 tracked 文件，就得自己 `git add` 修索引，否则 MM 状态让
-    # pre-commit 判定「hook 改了文件」而拦下这一笔 —— 那是个自我实现的循环。
-    # 这里只把本趟结果落进被忽略的 `.cache/`，post-commit 读它再写基线文件。
-    # pre-push 那一趟是 commit 之后的另一次运行，记它的数会让基线出重复行。
+    # 只把本趟结果落进被忽略的 `.cache/`；不写任何 tracked 文件
+    # （写 tracked 就得自己 `git add` 修索引，那是个自我实现的循环）。
+    # pre-push 那一趟是同一批检查的另一次运行，跳过以免覆盖热路径读数。
     if not args.select and not args.skip:
         _record_last_run(root, len(checks) - len(failures), len(checks), total_elapsed, failures)
 

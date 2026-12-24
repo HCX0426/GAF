@@ -89,7 +89,8 @@
 - 分段提交（>500 行/跨模块/DB 迁移/API 契约）保证回滚精度
 - commit 前必本地验证（lint + test + sync 或显式标注已知问题）
 - message 格式与「不带凭据 / 空 commit」的通用纪律见 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」；
-  type 枚举以 `.github/workflows/pr-check.yml` 的 PR title 正则为准（本文件不复述）
+  type 枚举：`feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert`，可带 `(scope)`、可带 `!`
+  （原出处是 PR title 校验工作流，那份工作流 2026-12-25 已随 CI 收窄删除，枚举落在本行）
 - ❌ message 写 N## 声称（M2 核验 diff 证据，无证据阻塞）
 - **N176**: 一次对话内多 spec 合并 1 次 commit；hash 回填 spec 文件；message 含所有 spec 名
 - **TD-380 元数据 commit 收敛**: 每 spec ≤1 条 metadata commit — 归档+hash 回填+状态表更新+active 副本移除合为 1 条 `docs(sXX): archive + hash backfill + features record` commit（紧邻功能 commit 后）；禁止拆多条 docs commit；`auto_archive_specs.py` 仅检查不自动提交

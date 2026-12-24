@@ -304,7 +304,7 @@ review_scope: 全仓（backend 17 app / frontend / worker / desktop / scripts / 
 | **D4**（collectstatic 吞错） | ✅ | `backend/Dockerfile` 移除 `\|\| true`，collectstatic 失败即构建失败 | — |
 | P0-6（HTTPS/安全头） | ✅ 部分 | `gaf.conf` 加 `server_tokens off` + `X-Frame-Options`/`X-Content-Type-Options`/`Referrer-Policy`（不依赖 TLS 即生效）；**TLS 启用仍需证书，保持注释** | — |
 | **D6**（HSTS 激进默认） | ✅ | `prod.py`：`SECURE_HSTS_PRELOAD` 默认改 **False**（env 可覆盖；preload 入浏览器内置列表后不可逆），`INCLUDE_SUBDOMAINS` 亦改 env 可覆盖；`SECURE_PROXY_SSL_HEADER` 原已有 | ruff ✅ |
-| **P0-2**（CI 校验 prod 配置） | ✅ | 新增 `check-prod-config` job（装 whitenoise 后跑校验脚本）+ `scripts/check_prod_settings.py`（django.setup 后逐个 import 中间件与静态存储）。**本地实测**：未装 whitenoise 时 `FAIL: ModuleNotFoundError`（退出 1，成功复现 D2 漂移），安装后 `prod settings OK: 13 middleware`（退出 0） | 实测 ✅ |
+| **P0-2**（CI 校验 prod 配置） | ⛔ 已撤回 | 当时新增 `check-prod-config` job + `scripts/check_prod_settings.py`（django.setup 后逐个 import 中间件与静态存储），本地实测可复现 D2 漂移。**2026-12-25 随「取消服务器部署」整段移除**：prod 设置形态已不存在，脚本与 job 一并删除，历史记录保留在本行 | — |
 | **D8**（新发现，本轮实测暴露） | ✅ | **Django 5.1 已移除 `STATICFILES_STORAGE`**，prod.py 原写法在 5.2.15 下被静默忽略 → WhiteNoise CompressedManifest 存储自升级 5.2 起从未生效（又一处"配置加载成功"假象）。改用 `STORAGES` dict（`django.conf.global_settings.STORAGES` 为底）；注意裸机更新代码后必须跑 `collectstatic` | check 脚本实测 `staticfiles backend = whitenoise...Manifest` ✅ |
 
 > **httpOnly Cookie（S6 正解）维持远期**：多账号切换依赖客户端持有各账号 refresh token（`tokenStore.saveAccount`），浏览器 cookie 每路径只能持一个 refresh —— 贸然实现会直接破坏多账号功能；做默认关闭的 feature flag 又属投机性死代码。sessionStorage 迁移已消除 30 天持久窃取窗口（S6 的核心危害），故正解方案待多账号认证重设计时一并处理。

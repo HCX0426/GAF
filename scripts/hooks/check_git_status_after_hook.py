@@ -85,26 +85,6 @@ AUTO_MAINTAINED_PATHS = {
     ".ai-memory/meta/auto-kb/error-codes.md",
 }
 
-# HOOK_MAINTAINED_PATHS — files that pre-commit hooks are *expected* to
-# modify during their run, and therefore must NOT trigger N105 MM-state
-# guard. Without this whitelist, the hook-induced write creates an
-# infinite loop:
-#   1. pre-commit hook writes file → working tree modified
-#   2. user `git add`s the file → enters MM state
-#   3. N105 hook detects MM → blocks commit
-#   4. user re-runs `git add` + `git commit` → step 1 again (loop)
-# Files here are skipped by scan_problems() in ALL modes (--all and
-# --auto-only), since the hook write is by design.
-#
-# N190 (2026-07-26): added `docs/reference/performance-baseline.md` —
-# governance-batch's `_append_performance_baseline()` writes a new row
-# every pre-commit run (spec-2026-07-26-ai-governance-execution-rate-fix
-# Wave 3), causing the MM loop. Root-cause fix (replaces --no-verify
-# workaround).
-HOOK_MAINTAINED_PATHS = {
-    "docs/reference/performance-baseline.md",
-}
-
 # Combination of staged (X) and work-tree (Y) status codes that
 # indicate a hook-induced mismatch. Index/status letters follow
 # `git status --porcelain` semantics.
@@ -196,12 +176,6 @@ def scan_problems(
     `AUTO_MAINTAINED_PATHS`; this is the cheap mode that catches
     the canonical N105 case without false-positives on the
     developer's own staged+uncommitted work.
-
-    Files in `HOOK_MAINTAINED_PATHS` are always skipped (both --all
-    and --auto-only modes) — these are files that pre-commit hooks
-    are expected to modify during their run, so MM state is by design
-    and must not block the commit (N190 root-cause fix for the
-    governance-batch ↔ N105 infinite loop).
     """
     problems: list[ProblemEntry] = []
     for line in _git_status_porcelain(repo_root):
@@ -209,10 +183,6 @@ def scan_problems(
         if entry is None:
             continue
         if entry.status not in PROBLEMATIC_COMBOS:
-            continue
-        # N190: skip files that hooks are expected to modify (e.g.
-        # governance-batch writes performance-baseline.md every run).
-        if entry.path in HOOK_MAINTAINED_PATHS:
             continue
         if auto_only and entry.path not in AUTO_MAINTAINED_PATHS:
             continue

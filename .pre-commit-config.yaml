@@ -1,4 +1,4 @@
-default_install_hook_types: [pre-commit, pre-push, post-commit]
+default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
 fail_fast: false
 
@@ -9,14 +9,8 @@ repos:
       # 单处定义在 docs/architecture/cross-cutting/pre-commit-stages.md §1/§3/§4；
       # 本文件只以实际的 - id / stages 为准。
 
-      - id: eslint
-        name: ESLint (frontend, staged only — N110 fix, manual stage — M2.D)
-        entry: npx --prefix frontend eslint --no-warn-ignored
-        language: system
-        files: ^frontend/.*\.(ts|tsx|js|jsx)$
-        pass_filenames: true
-        types: [file]
-        stages: [manual]
+      # 2026-12-24 摘除 eslint：stages: [manual] 永不自动触发，等于死钩子；
+      # 前端 lint 已由 CI 的 frontend job（npm run lint）覆盖。
 
       # 用 language: python 让 pre-commit 建托管虚拟环境（language: system 会撞 Windows Store 占位符）。
       # CHECKS 清单与冷热分流见 pre-commit-stages.md §3。
@@ -78,24 +72,3 @@ repos:
           - hooks.check_yn_matrices_index
           - hooks.check_doc_path_drift
           - hooks.check_section_numbers
-
-      # === N134 post-commit reflection batch (optimized 2026-07-18, N171) ===
-      # Collapsed 2 post-commit hooks into 1 batch hook to avoid pre-commit's
-      # ~1s venv activation overhead per hook. Post-commit time: 2.37s → ~1.2s.
-      #
-      # Runs AFTER the commit is created. Cannot block (git limitation) —
-      # all four checks below are advisory, 不构成门禁 (always exit 0):
-      #   1. N134 reflection evidence + A/B/C classification
-      #      (分级口径: dev-skills/docs/code-standards.md「任务反思分级清单」)
-      #   2. P4 auto-select Y/N reflection checklist (select_reflection_checks.py)
-      #   3. M2 claimed-rules receipt (check_claimed_rules.py) — 硬门禁在
-      #      pre-commit hot-path 的 `check_claimed_rules.check_unclosed_review`
-      #   4. M3 diff→lesson search (match_lessons_by_diff.py — 2026-12-23 merged
-      #      from gaf-lesson-diff-trigger)
-      - id: gaf-post-commit-batch
-        name: GAF post-commit batch (reflection + P4 + claimed-rules + M3, single venv)
-        entry: python scripts/hooks/gaf_post_commit_batch.py
-        language: python
-        pass_filenames: false
-        always_run: true
-        stages: [post-commit]

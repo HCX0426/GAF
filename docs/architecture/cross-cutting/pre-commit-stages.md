@@ -49,7 +49,8 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 ## 4. 静态检查为什么不在门禁里
 
 **现状**：`ruff` / `mypy` / `prettier` 都不在 commit 热路径，也没有 pre-commit hook。
-兜底靠 CI 的 `lint-backend` / `typecheck` job。
+兜底靠 CI 的 `backend` job（`ruff check backend/`）与 `frontend` job（`npm run lint`，
+内含 `tsc -b` 与 eslint）。
 
 **原因**（2026-12-22 实测，不是推测）：`ruff format --check` 拦下 393 个文件、`ruff check`
 全量 1031 errors、`mypy` 全量 backend 崩溃（INTERNAL ERROR）。此时接进门禁等于每次 commit
@@ -76,7 +77,7 @@ npx --prefix frontend prettier --check "frontend/src/**/*.{ts,tsx,css}"
 | `InvalidConfigError: ... line 9, column 7` | `stages` 写在 repo 顶层而非 hook 内 | 删除顶层 `stages:`, 移到每个 hook 的 `stages:` 字段 |
 | `Executable mypy not found` | mypy 未装 (钩子已摘, 只在本地手动跑时出现) | `uv sync` 装齐 dev 依赖后重跑 |
 | ruff 报历史错误 | 老 backend 代码 | 跑 `ruff check --fix` 自动修, 剩余 `# noqa` 注释 |
-| `pre-commit run` 跳过某些 hook | 该 hook 在 manual stage (现在只剩 eslint) | 加 `--hook-stage manual`, 见 `.pre-commit-config.yaml` 的 `stages` |
+| `pre-commit run` 跳过某些 hook | 该 hook 挂在别的 stage（现在只有 `pre-push` 的两条） | 加 `--hook-stage pre-push`，见 `.pre-commit-config.yaml` 的 `stages` |
 | pre-commit commit 超时 | N111 反模式 | 加 `wait_ms_before_async=30000` (N119 规则) |
 
 ## 6. 反模式家族
