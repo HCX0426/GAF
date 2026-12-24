@@ -165,4 +165,35 @@ describe('AiConfigPage', () => {
     expect((deleteBtns[1] as HTMLButtonElement).disabled).toBe(false);
     expect(deleteLlmProviderConfig).not.toHaveBeenCalled();
   });
+
+  it('新增 Provider 时选"本机网关"预填 magpie-gaf, 用量才会归到本应用名下', async () => {
+    // 网关接受任意 key; 只有带 magpie-<app-id> 时 Usage/Requests 才按本应用归因,
+    // 不带则落到 SDK 自己的 UA 上. 这条钉住预填, 免得日后改成空 key 静默丢归因.
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText('OpenAI')).toBeDefined();
+    });
+    fireEvent.click(screen.getByText('添加 Provider'));
+    await waitFor(() => {
+      expect(screen.getByText('默认模型')).toBeDefined();
+    });
+
+    const providerSelect = document.querySelector('#provider') as HTMLElement;
+    expect(providerSelect).toBeTruthy();
+    fireEvent.mouseDown(providerSelect);
+
+    const option = await waitFor(() => {
+      const found = Array.from(document.querySelectorAll('.ant-select-item-option')).find((el) =>
+        el.textContent?.includes('magpie'),
+      );
+      expect(found).toBeDefined();
+      return found as HTMLElement;
+    });
+    fireEvent.click(option);
+
+    await waitFor(() => {
+      const keyInput = document.querySelector('#api_key') as HTMLInputElement;
+      expect(keyInput.value).toBe('magpie-gaf');
+    });
+  });
 });

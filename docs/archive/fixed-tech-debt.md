@@ -1,7 +1,7 @@
 ---
 summary: 已修复技术债务清单 — ✅ FIXED 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
+last_updated: "2026-12-25 (TD-433 闭环: magpie 网关 key 预填)"
 ---
 
 # Fixed Tech Debts
@@ -177,6 +177,7 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
 | [TD-430](#L) | LLM 首选层欠费 402，但降级链静默吞掉、界面无信号 (✅ FIXED — 2026-12-24) |
 | [TD-431](#L) | LLM 端点配置散在 .env 四个前缀里，本机网关要手填五处 (✅ FIXED — 2026-12-24) |
 | [TD-432](#L) | magpie 网关接入对齐官方 integrating.md —— XDG 路径 / 目录字段透传 / 只读约定 (✅ FIXED — 2026-12-25) |
+| [TD-433](#L) | magpie 跑模型那一发没带网关 key, Usage 归因落到 SDK 名 (✅ FIXED — 2026-12-25, 前端选 magpie 预填 magpie-gaf + 回归用例) |
 
 ## TD-423: LLM 多服务商 Provider 配置缺失 + AI 页签分组混乱 (✅ FIXED — 2026-09-01)
 
@@ -1260,3 +1261,34 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
   未设该变量时回落到 `~/.config`；`rg -n 'magpie.*settings\.json' backend/` 里除
   `magpie_settings_path()` 外无第二处拼接；前端 magpie 档下拉能看到上下文长度
 - **何时修**: 下一个 settings 相关 spec 一并做；优先级 P2（不阻塞使用，影响端口改过与选模型两类机器）
+
+---
+
+## TD-433: magpie 接入对齐官方文档的最后两步 — 跑模型那一发没带网关 key（可观测性） (✅ FIXED — 2026-12-25)
+
+- **状态**: ✅ FIXED
+- **优先级**: P3（不影响功能，只影响 Usage 页的归因）
+- **登记时间**: 2026-12-25
+- **来源**: 用户要求「配置 LLM 这块参考 magpie 官方文档改」。对照 `yetone/magpie` 的
+  `docs/integrating.md` §1「The key names your app」：本机网关接受任意 key，
+  但只有带上 `magpie-<应用名>` 才会在 Usage / Requests / 按 agent 匹配的路由规则里
+  记成本应用的名字；不带则按 `User-Agent` 首词记账，SDK 自己的 UA 会被记成那个 SDK。
+- **症状**: `settings/views.py` 的模型目录探测与 `test_qa_llm_client.py` 的夹具都带
+  `Bearer magpie-gaf`，但用户真正跑问答 / 摘要 / 路由时发出去的那一发是否带同一个 key
+  没有断言覆盖 —— 不带就等于把用量记到 SDK 名下。
+- **根因**: 供应商档位是用户手填的 base_url + key，magpie 这一档没有把
+  `magpie-gaf` 设成缺省 key；`_magpie_model_row()` 与探活是后补的，只覆盖了目录接口。
+- **影响**: Usage 页看不到 GAF 的调用；按 agent 分流的网关规则匹配不到 GAF。
+  单机自用下不影响功能，只是账目与可观测性缺口。
+- **修复方案**: 在供应商目录的 magpie 档把缺省 key 设成 `magpie-gaf`（用户改过则不覆盖）；
+  补一条测试断言「跑模型那一发的 Authorization 是 `Bearer magpie-gaf`」。
+- **验证标准**: 跑一次问答后，magpie Usage 页出现以 `gaf` 归因的记录；
+  新增测试在 `settings/tests/test_llm_provider.py` 或 `gaf_ai/tests/` 里绿。
+- **何时修**: 已修（2026-12-25）
+- **修复（2026-12-25）**: 前端在供应商下拉选中 `magpie` 时把 `api_key` 预填成
+  `magpie-gaf`（`AiConfigPage.tsx` 的 `handleProviderChange`），用户不必手抄；
+  补 `AiConfigPage.test.tsx` 的回归用例钉住这条预填，日后改成空 key 会当场红。
+- **同批已做（2026-12-25）**: 探活与拉目录的超时从 3s 收到 1s（`_MAGPIE_TIMEOUT_S`）。
+  这两发都在设置页首屏同步跑，3s 卡顿用户能感觉到。补了
+  `test_probe_timeouts_are_under_one_second` 钉住上限。口径见
+  `dev-skills/docs/project-integration.md` §6.1 第 4 条。
