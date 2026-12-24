@@ -117,14 +117,17 @@ Agent 执行完成 → WebSocket task.result 帧
     → 前端轮询/WebSocket 状态推送
 ```
 
-### 2.4 开发模式 vs 生产模式
+### 2.4 运行形态（单机唯一形态）
 
-| 维度 | 开发模式 (GAF_CELERY_MODE=eager) | 生产模式 (默认) |
-|------|----------------------------------|----------------|
-| 任务队列 | APScheduler 内嵌 (无独立进程) | Celery Worker + Beat |
-| 启动顺序 | 3 步: Redis → Backend → Agent + Frontend 并行 | 6 步: Redis → Backend → Worker → Beat → Agent → Frontend |
-| 启动脚本 | `scripts/gaf_services.ps1` | 手动部署 (预留) |
-| 进程数 | 4 (redis + daphne + agent + vite) | 7 (同上 + worker + beat + monitor) |
+本项目只支持单机安装，不再区分开发/生产两套部署面（容器、systemd、nginx 已移除）。
+
+| 维度 | 单机形态 |
+|------|---------|
+| 任务队列 | `GAF_CELERY_MODE=eager`：任务在调用线程同步执行，无 broker 往返 |
+| 定时任务 | `gaf_core.inproc_scheduler` 内嵌在 Backend 进程，直接读 `beat_schedule`（16 条） |
+| 启动顺序 | 3 步: Redis → Backend → Agent + Frontend 并行 |
+| 启动脚本 | `scripts/gaf_daemon.py`（`start` / `stop` / `status`） |
+| 进程数 | 4 (redis + daphne + agent + vite) |
 
 ## 2.5 TaskChain 节点派发归一化 (B1, 2026-08-27)
 
@@ -155,13 +158,13 @@ TaskChain execute → TaskChainExecution(PENDING) → dispatch_chain_node
 
 ### 3.1 启动顺序 (开发模式)
 
-> 开发模式使用 `GAF_CELERY_MODE=eager`，Celery Worker 和 Beat 被 APScheduler 替代，无需独立启动。详见 `scripts/gaf_services.ps1`。
+> 单机形态使用 `GAF_CELERY_MODE=eager`：不需要 Celery Worker，也不需要 Celery Beat，定时任务由 `gaf_core.inproc_scheduler` 在 Backend 进程内驱动。详见 `scripts/gaf_daemon.py`。
 
 ```
 ① Redis ────────────────┐
                          │
 ② Backend (Daphne) ─────┤
-  └─ APScheduler 内嵌     │
+  └─ 进程内调度器         │
                          │
 ③ Agent ────────────────┤
                          │
@@ -267,7 +270,7 @@ python scripts/gaf_daemon.py stop
 服务崩溃 → 守护进程检测到端口未监听 → 自动重启服务 → 恢复正常
 ```
 
-**注意**: 开发模式下 APScheduler 内嵌在 Daphne 进程中，Daphne 崩溃后 APScheduler 也随之不可用，需重启整个服务栈。`gaf_daemon.py` 会自动检测并重启 Daphne。
+**注意**: 进程内调度器跑在 Daphne 进程里，Daphne 崩溃后定时任务也随之停止，需重启整个服务栈。`gaf_daemon.py` 会自动检测端口未监听并重启 Daphne，调度器随 `AppConfig.ready()` 一起恢复。
 
 ### 4.3 场景三：进程重复
 
@@ -485,11 +488,11 @@ python scripts/gaf_daemon.py stop
 
 ### 6.4 已知限制
 
-- Redis 崩溃后，开发模式 (APScheduler) 需重启 Daphne 进程，生产模式 (Celery) 需重启 Worker/Beat
+- Redis 崩溃后需重启 Daphne 进程（Backend 依赖 Channel Layer，重连后调度器线程随进程恢复）
 - `retry_pending_executions` 最大重试 5 次，超过后需人工介入
-- `gaf_daemon.py` 已内置 monitor 模式，`scripts/gaf_services.ps1` 不再需要外部 wrapper
+- `gaf_daemon.py` 已内置 monitor 模式，不需要外部 wrapper
 - 多 Agent 场景下，concurrency controller 跨进程状态不同步（N197 已跳过设备绑定场景）
-- 开发模式下 APScheduler 内嵌在 Daphne 进程中，Daphne 崩溃后 APScheduler 随即不可用
+- 进程内调度器跑在 Daphne 进程中，Daphne 崩溃后定时任务随即停止
 
 ---
 

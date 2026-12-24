@@ -396,7 +396,7 @@ Worker 启动
    设备 B 完成 → 分配账户 E
 ```
 
-> **调度链路详见**: [dispatch-flow.md](../architecture/cross-cutting/dispatch-flow.md) — 从执行创建到 Worker 执行的完整链路, 含 Celery 调度、服务协调、异常恢复机制。
+> **调度链路详见**: [dispatch-flow.md](../architecture/cross-cutting/dispatch-flow.md) — 从执行创建到 Worker 执行的完整链路, 含任务调度、服务协调、异常恢复机制。
 
 ### 5.3 执行组合公式
 
@@ -541,7 +541,7 @@ Worker 启动
 
 | App | 职责 | 关键模型 |
 |-----|------|---------|
-| [debug](file:///d:/code/GAF/backend/debug) | 崩溃报告/日志归档/LLM 分析 | CrashReport, DebugLogArchive, LLMAnalysisResult (备份为 ZIP 快照 API `/tasks/backup/`，无 ORM 模型 BackupRecord/BackupJob) |
+| [debug](file:///d:/code/GAF/backend/debug) | 崩溃报告/日志归档/LLM 分析 | CrashReport, DebugLogArchive, LLMAnalysisResult, BackupRecord（备份为 ZIP 快照 API `/tasks/backup/`，`BackupRecord` 记文件路径/大小/内容清单/是否自动） |
 
 ### 9.5 基础设施 (3 个 Django app + 1 个纯 Python 包)
 
@@ -681,7 +681,7 @@ Worker 进程管理分两层独立机制, 不要混淆:
 | **backend 端自启 worker** | `backend/workers/worker_runtime.py` (原 `backend/agents/agent_runtime.py`) | backend 拉起 worker 子进程时 | `manager.lock` + `worker.pid` + `_kill_stale_worker_processes()` + DB 心跳双检测 + 指数退避重启 |
 | **worker 自身独立进程** | `worker/src/__main__.py` `acquire_singleton_lock()` | 手动 `python -m src` 或外部脚本调用时 | `%TEMP%\gaf_worker_lock\standalone.pid` PID 文件锁, 检测到存活 PID 则 exit(1), `--skip-singleton-check` 可绕过 (仅限调试) |
 
-**关键边界**: backend 端 `worker_runtime.py` 的 `_kill_stale_worker_processes()` 只在 backend 自启 worker 时生效; 用户手动 `python -m src` 启动完全绕过 backend 管理, 由 worker 自身的 `acquire_singleton_lock()` 兜底. 官方推荐入口为 **GafDaemon**（`scripts/gaf_daemon.py` 守护进程编排 redis/backend/worker/frontend ± celery, `gaf_services.ps1` 为 Windows 启停兼容层），见 §15 服务矩阵。
+**关键边界**: backend 端 `worker_runtime.py` 的 `_kill_stale_worker_processes()` 只在 backend 自启 worker 时生效; 用户手动 `python -m src` 启动完全绕过 backend 管理, 由 worker 自身的 `acquire_singleton_lock()` 兜底. 官方推荐入口为 **GafDaemon**（`scripts/gaf_daemon.py` 守护进程编排 redis/backend/worker/frontend，`gaf_services.ps1` 为 Windows 启停兼容层；定时任务由 Backend 进程内的 `gaf_core.inproc_scheduler` 驱动，不再需要 Celery worker/beat），见 §15 服务矩阵。
 
 ### 10.4 双引擎分工（PipelineEngine / StateMachineEngine）
 
