@@ -62,7 +62,6 @@
 | 现象 | 证据 | 建议 |
 |---|---|---|
 | `executions` 空壳 | 无 `models.py`/`migrations/`，`urls.py` 只有 2 个 import | 两条路由搬进 `tasks/urls.py` 后删目录 |
-| `gaf_ai` 的 QA 路由挂两次 | `config/urls.py` 同时挂 `/api/v2/qa/` 与 `/api/v2/ai/qa/` | 保留一处，前端改引用 |
 | `tasks` 过大 | 109 文件 / 15020 行 / 60 迁移，占 backend 非迁移 Python 的约 15% | 分析类与备份类视图可拆成独立 app |
 | `debug/` 混放运行时产物 | `backend/debug/` 下 16 个日期目录（`20260816`…`20261224`） | 产物移到 `build/` 或 `data/` |
 | `settings` 与 `config/settings` 同名 | 前者是 app（用户可配的设置项），后者是 Django 配置包 | 命名已定型，靠 README 区分 |

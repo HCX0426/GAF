@@ -5,7 +5,8 @@ AI 能力总集：LLM 路由与调用、RAG 检索、LangGraph ReAct Agent、问
 
 ## 入口
 
-- HTTP：`urls.py` → `/api/v2/ai/`；`qa_urls.py` 被挂两次（`/api/v2/qa/` 与 `/api/v2/ai/qa/`）。
+- HTTP：`urls.py` → `/api/v2/ai/`；`qa_urls.py` 只在 `/api/v2/qa/` 挂一次（由
+  `config/urls.py` 挂载）。`urls.py` 不再嵌套 `qa/`——那个前缀零消费方，已删。
 - `apps.py::ready()`：起 daemon 线程预热 RAG 的 embedding 模型（`GAF_DISABLE_RAG_WARMUP=1` 关闭，
   pytest 默认关闭）。
 - 任务：`tasks.py`、`tasks_rag.py`。

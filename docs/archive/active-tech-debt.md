@@ -119,6 +119,68 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 
 ---
 
+## TD-430: LLM 首选层欠费 402，但降级链静默吞掉、界面无信号 (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P1
+- **登记时间**: 2026-12-24
+- **来源**: 按用户要求「配置 LLM 参考 magpie 的 GitHub 改」做本机实测时撞见
+- **症状**: 首选层（siliconflow）实测返回 `402 Payment Required`（账号已欠费），
+  调用自动降到下一档并正常返回 `PONG`，但从 GAF 侧**看不到任何降级痕迹**——
+  界面上与「首选层健康」完全一样。用户以为在用 A，实际在用 B。
+- **根因**: 4 级降级链 `preferred(DB LLMConfig) → backup → local → offline` 是纯 try/except，
+  降级路径不留痕、不计数、不告警；`402` 与「网络抖动」在代码里是同一类异常
+  （都只是「这一档失败了」），而两者需要的处置完全不同（一个要充值，一个要重试）。
+- **影响**: 付费额度耗尽、key 失效、模型下线这几种「不会自己好」的故障，
+  会以「一切正常」的外观长期存在；账单恢复后也无人知道该切回去。
+- **修复方案**: 降级链加一层可观测，不新增机制——
+  ① 每次降级记一条结构化日志（`from_level/to_level/reason/status_code`），
+     按 `reason` 分档：`auth(401/403)`、`quota(402/429)`、`transport(timeout/conn)`；
+  ② `quota` 与 `auth` 记入现有健康检查的读数，服务页该行标黄并给一句话处置
+     （「首选层已欠费，当前走本机网关」）；
+  ③ 首选层恢复后首次成功即记一条「已切回」，让人知道什么时候不用再操心。
+- **验证标准**: 把首选层 key 改成必然 402 的假值，跑一次对话——服务页出现黄色降级提示，
+  日志里 `reason=quota` 而非泛化的异常；改回可用 key 后再跑一次，出现「已切回」。
+- **何时修**: 与 TD-431 同批做（两者都改 LLM 配置面，合成一次改动）。
+
+---
+
+## TD-431: LLM 端点配置散在 .env 四个前缀里，本机网关要手填五处 (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P2
+- **登记时间**: 2026-12-24
+- **来源**: 用户要求「两个项目都参考 magpie 的 GitHub 改 LLM 配置」后的对照
+- **症状**: 接一个 OpenAI 兼容端点要在 `.env` 里手填 `LLM_LOCAL_BASE_URL` /
+  `LLM_LOCAL_API_KEY` / `LLM_LOCAL_PROVIDER` / `LLM_LOCAL_MODEL` 四行，且要先想清楚
+  自己填的是哪一档（preferred / backup / local）。端点的 `…/v1` 后缀也必须写对，
+  多写一段路径会被拼成 `…/v1/chat/completions/v1/chat/completions`。
+- **根因**: 分档是按「可靠性等级」设计的（首选/备份/兜底），但实际使用里
+  更常见的是「同一类端点，换一个 URL」——分档与端点身份被绑成了一件事，
+  于是加一个端点等于占掉一个可靠性等级。
+- **影响**: 换端点成本高、容易填错档位；本机网关这种「最该被默认打开」的档
+  反而因为要抄 key 而没人配。
+- **修复方案**: 对齐 magpie 的官方集成文档
+  （`yetone/magpie` 的 `docs/integrating.md`），只借它**已写进文档的三条约定**，
+  不抄网关实现——
+  ① **端点归一**：`LLM_*_BASE_URL` 允许整条端点（`…/v1/chat/completions`、
+     `…/v1/responses`）或 base（`…/v1`），一律归一到 base；
+  ② **发现而非写死**：本机 `127.0.0.1` 端点先 `GET /api/hello` 认一下是不是 magpie，
+     是就从 `/v1/models` 拉模型列表供选，不在代码里内置模型名表；
+     端口读 `~/.config/magpie/settings.json` 的 `port` 字段，**没有该字段就用 3425**
+     （本机实测：`settings.json` 里没有 `port`，网关确实在 3425）；
+  ③ **自己的名字**：请求带 `Authorization: Bearer magpie-gaf`，Usage 里按 `gaf` 记账。
+     **不需要**读 `caller-keys.json`——那份文件是跨机共享才用的，本机网关接受任意 key。
+  另：magpie 找不到时照常走自己的供应商，不把它设成唯一出口（同一份文档的
+  「Keep the user's providers」）。
+- **验证标准**: `.env` 里只写 `LLM_LOCAL_BASE_URL=http://127.0.0.1:3425/v1` +
+  `LLM_LOCAL_API_KEY=magpie-gaf` 两行即可跑通对话；写成整条 `…/v1/chat/completions` 同样跑通；
+  magpie 关掉时降级链按原样走 backup/local，不报「找不到网关」。
+- **何时修**: 与 TD-430 同批。**契约字段不动**——`gate.py` 的声明式字段与本条无关，
+  改的是 GAF 自己的 `.env` 解析层。
+
+---
+
 > 2026-08-26 迁移记录：
 > - TD-395/396/397/398/399 → fixed（spec-2026-08-26 闭环，commit - 等；TD-396 由 2026-08-26 连续 10 次执行全 success 终确）
 > - TD-400 → fixed（loop rotation 实现 + 关闭，commit - / -）

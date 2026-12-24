@@ -1,4 +1,4 @@
-from django.urls import include, path
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from gaf_ai.agent.views import agent_analyze_view, agent_session_status_view
@@ -31,8 +31,3 @@ urlpatterns = [
 ]
 
 urlpatterns += router.urls
-
-# QA routes (migrated from qa app — 2026-08-04)
-urlpatterns += [
-    path("qa/", include("gaf_ai.qa_urls")),
-]
