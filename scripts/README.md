@@ -132,7 +132,7 @@ mounted individually:
 
 | Script                                    | Purpose                                                                                                                                                                                                                                           | Invocation                                                                                | Trigger                                                                                     |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `e2e/run_all.py`                          | M2.B end-to-end runner for the registered AI scenarios; authoritative list is `run_all.py --list` (not counted here). Writes per-scenario verdict + `.trash/.e2e-failures.log`.                                                                                                                                                                      | `python scripts/e2e/run_all.py` / `python scripts/e2e/run_all.py cold_start` / `--list` / `--strict` | Manual + CI (`ci.yml` e2e job) |
+| `e2e/run_all.py`                          | M2.B end-to-end runner for the registered AI scenarios; authoritative list is `run_all.py --list` (not counted here). Writes per-scenario verdict + `.trash/.e2e-failures.log`.                                                                                                                                                                      | `python scripts/e2e/run_all.py` / `python scripts/e2e/run_all.py cold_start` / `--list` / `--strict` | Manual |
 | `e2e/conftest.py`                         | Repo-root `sys.path` setup + UTF-8 env defaults shared by e2e pytest sessions. | (auto-loaded by pytest) | pytest sessions rooted at the repo |
 | `e2e/scenarios/browser_login.py`          | Playwright browser login scenario: headless Chromium, logs in as admin, asserts redirect to `/dashboard`, records console/page errors.                                                                                                            | (called by `e2e/run_all.py`; standalone via `playwright install chromium` first)          | `python scripts/e2e/run_all.py browser_login`                                               |
 | `e2e/scenarios/ai_qa_chat.py`             | Playwright AI QA chat scenario: login → /ai/qa → send message → verify LLM reply rendered. Regression for commit 6a32763 (model\_name NameError + QAPanel wrong endpoint).                                                                        | (called by `e2e/run_all.py`; requires dev servers + LLMConfig configured)                 | `python scripts/e2e/run_all.py ai_qa_chat`                                                  |
@@ -223,7 +223,6 @@ Run with: `.venv\Scripts\python.exe -m pytest scripts/tests/`.
 | `tests/test_session_active.py`              | `check_session_active.py` 24h TTL binding                                        |
 | `tests/test_check_3step_evidence.py`        | 3-step evidence validator rules                                                  |
 | `tests/test_check_git_status_after_hook.py` | N105 MM-state detector                                                           |
-| `tests/test_evidence_content.py`            | evidence file content contract                                                   |
 | `tests/test_extract_lessons.py`             | lesson extractor frontmatter generation                                          |
 | `tests/test_cross_language_parser.py`       | `source_parser.py` multi-language parsing                                        |
 | `tests/test_sync_ai_memory.py`              | KB synchronizer modes + query                                                    |
@@ -231,7 +230,7 @@ Run with: `.venv\Scripts\python.exe -m pytest scripts/tests/`.
 | `tests/test_sync_lock.py`                   | file-lock backend selection                                                      |
 | `tests/test_layer_benchmark.py`             | benchmark tier measurement                                                       |
 | `tests/test_e2e_run_all.py`                 | e2e runner scenario dispatch                                                     |
-| `tests/e2e_smoke_test.py`                   | e2e smoke harness                                                                |
+| `e2e_smoke_test.py`                         | e2e smoke harness (独立脚本, 非 pytest 用例)                                     |
 | `tests/test_archive_evidence.py`            | `archive_evidence.py` lifecycle (status/archive/prune + dry-run/apply, 13 tests) |
 
 ## Quick Reference

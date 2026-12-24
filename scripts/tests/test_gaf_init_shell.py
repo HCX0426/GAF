@@ -30,7 +30,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 
-pytestmark = pytest.mark.e2e
+# 本组用例不碰外部服务, 摘掉 e2e 标记进默认档 (2026-12-25)
 
 # ---------------------------------------------------------------------------
 # Tests

@@ -1,7 +1,7 @@
 """check_spec_id_collision.py — TD-322 (spec-84 方案 B) pre-commit hook:
 防止新增 spec 文件 spec_id 与已有冲突.
 
-When a new ``docs/specs/legacy-trae/*.md`` file is staged for commit
+When a new ``docs/specs/active/*.md`` file is staged for commit
 (spec-2026-07-26-trae-specs-plans-merge 迁移自旧 trae-specs 目录),
 this hook checks
 whether its ``spec_id`` (frontmatter or filename-extracted) collides with an
@@ -9,7 +9,7 @@ existing spec_id. If collision detected, the commit is blocked with a hint to
 use ``spec-NN-a/b`` suffix or the next free ``spec-NN``.
 
 The hook is a no-op (exit 0) when:
-- No docs/specs/legacy-trae/*.md file is staged, OR
+- No docs/specs/active/*.md file is staged, OR
 - The staged spec's spec_id does not collide with existing ones
 
 Historical collisions (spec-36/38/39/41/42/43/44/45, TD-322 wontfix) are
@@ -56,7 +56,7 @@ from sync_spec_index import (  # noqa: E402
 )
 
 REPO_ROOT_DEFAULT = Path(__file__).resolve().parents[2]
-SPECS_PREFIX = "docs/specs/legacy-trae/"
+SPECS_PREFIX = "docs/specs/active/"
 
 # TD-322 历史已知 wontfix 冲突 spec_id 列表 (spec-36/38/39/41/42/43/44/45)
 # 这批 spec 在 v8.x 时期产生, 同号多版本 wontfix (不阻塞, 仅记录);
@@ -68,7 +68,7 @@ HISTORICAL_WONTFIX_COLLISIONS: set[str] = {
 
 
 def _staged_spec_files(repo_root: Path) -> list[Path]:
-    """Return list of staged docs/specs/legacy-trae/*.md files (absolute paths).
+    """Return list of staged docs/specs/active/*.md files (absolute paths).
 
     Uses ``git diff --cached --name-only`` so the hook only fires when a spec
     file is actually part of the commit. Returns empty list on git error
@@ -132,7 +132,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     repo_root = Path(args.root).resolve()
-    specs_dir = repo_root / "docs" / "specs" / "legacy-trae"
+    specs_dir = repo_root / "docs" / "specs" / "active"
 
     staged_specs = _staged_spec_files(repo_root)
     if not staged_specs and not args.force:

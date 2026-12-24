@@ -1,6 +1,6 @@
 """test_check_3step_evidence.py — Unit tests for check_3step_evidence.py (M2.A-8)
 
-Covers 8 cases (extended from Appendix G §G.5 + user todo "3 步 evidence hook"):
+Covers 11 cases (extended from Appendix G §G.5 + user todo "3 步 evidence hook"):
 1. test_repo_missing_ai_memory           — .ai-memory/ missing → exit 2
 2. test_today_dir_missing                — today's evidence dir missing → exit 1
 3. test_today_dir_exists_no_templates    — today dir exists but templates missing
@@ -240,6 +240,27 @@ class TestCheck3StepEvidence(unittest.TestCase):
         self.assertEqual(
             code, 1,
             f"expected exit 1 (lorem ipsum placeholder), got {code}. messages: {msgs}",
+        )
+
+    # ---- 11. verification template missing the heading ----
+
+    def test_missing_one_heading(self) -> None:
+        """Verification template 缺 ``## Verification`` 标题 → strict 档 exit 1。"""
+        today = self.tmp_root / ".ai-memory" / "evidence" / f"{_dt.date.today().isoformat()}-test-task"
+        (self.tmp_root / ".ai-memory").mkdir(parents=True, exist_ok=True)
+        problem = "# Problem\n\n## Symptom\nX broke.\n\n## Root Cause\nA real cause."
+        solution = "# Solution\n\n## Fix\nPatched.\n\n## Verification\n$ pytest"
+        verification = "# Verification\n\nJust some prose without the required heading.\n"
+        _seed_repo(self.tmp_root, problem=problem, solution=solution, verification=verification)
+        code, msgs = check_3step_evidence.check_repo(self.tmp_root, strict=True)
+        self.assertEqual(
+            code, 1,
+            f"expected exit 1 (missing heading), got {code}. messages: {msgs}",
+        )
+        joined = " ".join(msgs).lower()
+        self.assertTrue(
+            "runnable" in joined or "verification" in joined,
+            f"error message didn't mention the issue: {msgs}",
         )
 
 
