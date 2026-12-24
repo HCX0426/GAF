@@ -1,6 +1,6 @@
 """
 GAF 环境验证脚本
-检查所有依赖是否就绪：Python / Node.js / npm / Redis / Git / Docker
+检查所有依赖是否就绪：Python / Node.js / npm / Redis / Git
 """
 # Bootstrap: make scripts/ importable when this file lives in a subdir.
 import sys as _sys
@@ -72,7 +72,10 @@ def check_redis_connection(url: str = "localhost", port: int = 6379) -> dict:
         result["available"] = True
         result["status"] = f"{PASS} Redis connected ({url}:{port})"
     except Exception:
-        result["status"] = f"{FAIL} Redis not reachable ({url}:{port}), run: docker compose up -d redis"
+        result["status"] = (
+            f"{FAIL} Redis not reachable ({url}:{port}), run: "
+            "python scripts/gaf_daemon.py start (daemon 会拉起本机 redis-server)"
+        )
     return result
 
 
@@ -89,7 +92,6 @@ def main():
         check_command("Node.js", "node"),
         check_command("npm", "npm"),
         check_command("Git", "git"),
-        check_command("Docker", "docker"),
         check_redis_connection(),
     ]
 

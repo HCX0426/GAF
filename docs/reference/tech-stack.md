@@ -16,7 +16,6 @@ solution: 4 栈 (Python/Django/React/ADB) 版本速查 + 依赖清单 + Platform
 related_files:
 - backend/requirements/base.txt
 - backend/requirements/dev.txt
-- backend/requirements/prod.txt
 - frontend/package.json
 - worker/requirements.txt
 - pyproject.toml
@@ -79,12 +78,13 @@ last_manual_edit: 2026-08-24
 | `pyotp` | `>=2.9,<3.0` | OTP (2FA) |
 | `requests` | `>=2.31,<3.0` | HTTP client |
 
-### 1.2 dev.txt / prod.txt 差异
+### 1.2 dev.txt 额外依赖
 
 | 文件 | 额外依赖 | 用途 |
 |------|---------|------|
 | `dev.txt` | `pytest` `pytest-django` `pytest-cov` `django-debug-toolbar` `ipython` | 开发 |
-| `prod.txt` | `gunicorn` `whitenoise` `sentry-sdk` | 生产 (SQLite+WAL, 无需 PG) |
+
+> GAF 是单机工具，没有 `prod.txt`、没有容器镜像、没有反向代理层。运行即 `daphne`（daemon 拉起），依赖面就是 `base.txt` + `worker/requirements.txt`。
 
 ### 1.3 Django 5.2 关键变化
 
@@ -200,10 +200,9 @@ last_manual_edit: 2026-08-24
 
 | 组件 | 版本 | 用途 | 配置文件 |
 |------|------|------|----------|
-| SQLite (WAL) | `>=3.8` | 主库 (dev/prod 统一) | `backend/config/settings/base.py` |
+| SQLite (WAL) | `>=3.8` | 主库 | `backend/config/settings/base.py` |
 | Redis | `>=6.0` | 缓存 + Celery + Channels | `CELERY_BROKER_URL` |
-| MinIO / S3 | (latest) | 对象存储 | `AWS_*` env vars |
-| Nginx | `>=1.20` | 反向代理 | `frontend/nginx.conf` |
+| MinIO / S3 | (latest) | 对象存储（可选） | `AWS_*` env vars |
 
 ## 6. 版本兼容问题 (v9.2 归一化到 version-compat.md)
 

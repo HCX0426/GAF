@@ -675,7 +675,7 @@ cd D:\code\GAF
 - ❌ 收集失败（记录错误）
 
 ### K3. 生产依赖完整性
-- 确认 `backend/requirements/prod.txt` 存在且能安装
+- 确认 `backend/requirements/base.txt`、`worker/requirements.txt` 与 `uv.lock` 同步（`python scripts/hooks/check_deps_sync.py`）
 - 确认 `frontend/package.json` 的 dependencies 完整（无 missing）
 
 ---

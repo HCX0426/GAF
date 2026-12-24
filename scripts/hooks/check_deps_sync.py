@@ -14,8 +14,7 @@ backend/requirements/{base,dev}.txt 与 worker/requirements.txt 由 uv export �
 2. pyproject.toml version  ⟷  backend/config/app_info.py APP_VERSION
    (H22 手动同步点, 此处自动校验)
 3. env 变量文档化: 代码 os.getenv 读取的变量必须在 .env.example 声明
-   (排除系统/内部白名单); deploy/env.prod.example 变量必须在 .env.example 声明
-   (N197/TD-334 补充 — 新增 env 变量必须文档化, 否则生产配置无从配置)
+   (排除系统/内部白名单; N197/TD-334 补充 — 新增 env 变量必须文档化)
 
 Usage
 -----
@@ -212,14 +211,10 @@ def main(argv: list[str] | None = None) -> int:
 
     # 4. env 变量文档化 (N197/TD-334 补充)
     env_tpl = parse_env_template(root / ".env.example")
-    prod_tpl = parse_env_template(root / "deploy" / "env.prod.example")
     env_reads = collect_env_reads(root)
     # 4a. 代码读取但 .env.example 未声明 (排除系统/内部白名单)
     for v in sorted(env_reads - env_tpl - SYS_ENV_WHITELIST):
         issues.append(f"代码读取 env 变量 {v} 但 .env.example 未声明 (新增变量须文档化)")
-    # 4b. prod 模板变量但 .env.example 未声明 (排除内部白名单)
-    for v in sorted(prod_tpl - env_tpl - SYS_ENV_WHITELIST):
-        issues.append(f"deploy/env.prod.example 变量 {v} 但 .env.example 未声明")
 
     if issues:
         print("[deps-sync] 依赖清单漂移 (单源 pyproject.toml + uv.lock — 修复: 运行 uv export 重新生成导出清单):")

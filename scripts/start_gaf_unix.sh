@@ -15,7 +15,6 @@ fi
 if [ "${2:-}" = "--with-desktop" ]; then
     START_DESKTOP=true
 fi
-ENV_ROOT="${ENV_ROOT:-/opt/gaf/environment}"
 
 echo "[模式] $MODE"
 echo "[桌面] $START_DESKTOP"
@@ -47,11 +46,9 @@ if command -v redis-server >/dev/null 2>&1; then
     else
         echo "[OK] Redis 已运行"
     fi
-elif command -v docker >/dev/null 2>&1; then
-    echo "[启动] Redis 容器..."
-    docker compose -f "$GAF_ROOT/docker-compose.yml" up -d redis 2>/dev/null || echo "[警告] Redis 容器启动失败"
 else
-    echo "[警告] 未找到 redis-server 或 Docker，Redis 不会启动"
+    echo "[警告] 未找到 redis-server，Redis 不会启动"
+    echo "       装一个: apt install redis-server / brew install redis，或直接把 redis-server 放进 PATH"
 fi
 
 # 数据库迁移
@@ -62,11 +59,11 @@ if [ -f "$GAF_ROOT/backend/manage.py" ]; then
     cd "$GAF_ROOT"
 fi
 
-# 启动后端
-echo "[启动] Django 后端..."
+# 启动后端 (只监听 loopback: 单机工具, 不对局域网/公网暴露)
+echo "[启动] Django 后端 (127.0.0.1)..."
 if [ -f "$GAF_ROOT/backend/manage.py" ]; then
     cd "$GAF_ROOT/backend"
-    "$VENV_PY" manage.py runserver 0.0.0.0:8000 &
+    "$VENV_PY" manage.py runserver 127.0.0.1:8000 &
     BACKEND_PID=$!
     cd "$GAF_ROOT"
 fi

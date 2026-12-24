@@ -20,7 +20,6 @@ related_files:
 - .ai-memory/meta/failure-modes.md
 - backend/requirements/base.txt
 - backend/requirements/dev.txt
-- backend/requirements/prod.txt
 - frontend/package.json
 - worker/requirements.txt
 created_by: AI
@@ -285,7 +284,7 @@ refactor? (load version-compat.md)
 
 **定义**: `requirements.txt` / `package.json` / `pyproject.toml`
 **示例**: Django==4.2.7 / React==18.2.0
-**同步范围**: requirements.txt + requirements-dev.txt + Dockerfile
+**同步范围**: pyproject.toml + uv.lock + 三份导出清单 (`backend/requirements/{base,dev}.txt`、`worker/requirements.txt`)
 **改后必做**: `pip-compile` 或 `npm install` 重新锁定
 **检查**: CI 跑 `pip check` / `npm audit`
 

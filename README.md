@@ -2,6 +2,10 @@
 
 通用桌面自动化框架，支持 Windows 窗口控制和 Android 模拟器控制。
 
+**GAF 是单机工具，不是服务端产品。** 一台机器装一套，管控这台机器上连着（或在本机
+跑着）的安卓设备与模拟器。不提供服务器 / 容器 / 公网部署，也没有多机协同、跨机调度、
+远程纳管这些形态 —— 有几台机器就装几份，各管各的。
+
 ## 项目结构
 
 ```
@@ -24,7 +28,6 @@ GAF/
 ├── skills/           # GAF 专属技能（pipeline-task-diagnosis）
 ├── dev-skills/       # 通用开发技能集（git 子模块，入口 dev-skills/AGENTS.md）
 ├── scripts/          # 开发脚本（gaf_services.ps1 统一服务管理 / gaf_init / setup-dev-env 等）
-├── deploy/           # 部署配置（nginx/systemd）
 ├── resources/        # 资源包示例（Arknights/BrownDust-II）
 └── .env.example      # 环境配置模板
 ```
@@ -50,6 +53,7 @@ GAF 术语已归一化（OQ-10）：**执行节点/进程改称 Worker**，"Agen
 - PowerShell 5.1+
 
 - 至少 20GB 可用空间（D 盘）
+- Redis 由 `scripts/setup-dev-env.ps1` 装到 `D:\code\environment\redis`，daemon 启动时自动拉起，不用单独装
 
 ### 一键部署开发环境
 
@@ -77,9 +81,24 @@ powershell -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 restart
 
 # 查看状态
 powershell -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 status
+
+# 看日志
+powershell -ExecutionPolicy Bypass -File scripts\gaf_services.ps1 logs
 ```
 
-Linux/macOS 可用 `bash scripts/start_gaf_unix.sh` 启动 (不保证唯一实例, 推荐用 Docker Compose 部署).
+`gaf_services.ps1` 是兼容层，实际委托 `scripts/gaf_daemon.py`。也可以直接调 daemon：
+
+```powershell
+python scripts/gaf_daemon.py start     # 后台启动全部 + 看门狗，立即返回
+python scripts/gaf_daemon.py status    # daemon + 各服务状态
+python scripts/gaf_daemon.py stop      # 停全部
+python scripts/gaf_daemon.py daemon    # 前台模式（调试用，Ctrl+C 退出）
+```
+
+daemon 会依次拉起 Redis、backend（daphne，定时任务在同一进程内按 `config/celery.py` 的
+`beat_schedule` 跑，不需要单独的 worker / beat 进程）、Worker、前端。
+
+Linux/macOS 用 `bash scripts/start_gaf_unix.sh`（不保证唯一实例）。
 
 ### AI 工作流入口 (gaf\_init)
 
@@ -103,9 +122,9 @@ bash scripts/gaf_init.sh --full
 GAF 的步骤命令只在 `gate-manifest.json`，跑法与分层口径见
 `docs/reference/cli-cheatsheet.md` §1.2b，本文件不复述。
 
-### 手动启动
+### 手动启动（逐进程调试用）
 
-重新打开 PowerShell 后：
+平时用上面的 daemon 一键启动即可；只有要单独调某个进程时才逐个起。
 
 ```powershell
 # 1. Redis
@@ -141,11 +160,18 @@ npm run dev
 
 | 层      | 技术                                                                           |
 | ------ | ---------------------------------------------------------------------------- |
-| 后端     | Django 5.2 + DRF + Django Channels + Celery + Redis                          |
+| 后端     | Django 5.2 + DRF + Django Channels + Celery（eager 模式，无独立 worker）+ Redis |
 | 前端     | React 19 + TypeScript + Vite + Ant Design + Zustand                          |
 | 桌面客户端  | Electron                                                                     |
 | 数据库    | SQLite + WAL（零配置，单机部署 < 100 并发）                                              |
 | Worker | Python 3.11 + Win32 API + OpenCV + adbutils + RapidOCR + mss/pynput/comtypes |
+
+## 单机边界
+
+- 不提供服务器部署、容器镜像、反向代理配置、公网暴露方案 —— 这些形态对本产品没有意义。
+- 数据（SQLite + `debug/` + `.trash/`）全在本机，不出机器；没有云同步、没有远程纳管。
+- 换机器 = 重装一套 + 拷 `db.sqlite3` 与 `resources/`；不做集群、不做高可用。
+- 需要多台机器一起管？每台各装一份，各自管各自连的设备。
 
 ## License
 

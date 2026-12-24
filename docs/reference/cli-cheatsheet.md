@@ -217,22 +217,14 @@ python -c "from recognition.ocr.registry import OCREngineRegistry; print(OCREngi
 python -m src record --device <id> --output <file>
 ```
 
-## 5. DevOps (5 个)
+## 5. 本机运维
 
 ```bash
-# Docker Compose
-docker-compose up -d              # 启动全部
-docker-compose down               # 停止
-docker-compose logs -f backend
-docker-compose ps
-
-# 单容器
-docker build -t gaf-backend backend/
-docker build -t gaf-frontend frontend/
-docker build -t gaf-agent agent/
-
-# Nginx
-docker-compose exec nginx nginx -s reload
+# 服务管理 (daemon 管着 Redis / backend / worker / frontend)
+python scripts/gaf_daemon.py start     # 后台启动全部 + 看门狗
+python scripts/gaf_daemon.py status    # 状态
+python scripts/gaf_daemon.py stop      # 停止
+powershell -File scripts/gaf_services.ps1 logs   # 看日志
 
 # 数据库 (SQLite)
 sqlite3 /path/to/db.sqlite3 "SELECT * FROM sqlite_master;"
@@ -322,7 +314,7 @@ AI 接到新任务? (load cli-cheatsheet.md)
 ├─ 后端开发? → §2 (manage.py + daphne)
 ├─ 前端开发? → §3 (npm run dev)
 ├─ Agent 开发? → §4 (python -m src)
-├─ 部署? → §5 (docker-compose)
+├─ 起服务/看状态? → §5 (gaf_daemon)
 ├─ Windows 兼容? → §6 (PowerShell 7)
 └─ 调试? → §7 (按错误码定位)
 ```

@@ -106,7 +106,6 @@ GAF/
 ├── docs/                       # 项目级文档 (架构/规范/分析/设计)
 ├── scripts/                    # 工具脚本 (gaf_init.sh/sync_ai_memory.py/gaf_daemon.py/e2e 等)
 ├── resources/                  # 默认资源包 (BrownDust-II/default)
-├── deploy/                     # 部署配置 (nginx/systemd)
 ├── .ai-memory/                 # AI 记忆库 (lessons/summaries/meta/knowledge)
 ├── dev-skills/                  # 通用开发技能集子模块 (L0 入口 AGENTS.md + 通用规则/技能/门禁脚本)
 ├── rules/                       # GAF 项目专属规则 (project_rules.md / env-hardrules.md)
@@ -882,7 +881,7 @@ desktop/
 
 ## 十五、运行形态与服务模式
 
-> 本章回答"GAF 有哪几种运行形态/模式，各需要哪些服务，哪些可以缩减"。代码事实依据：`scripts/gaf_daemon.py build_services()`（基础 4 服务 + `GAF_CELERY_MODE` 默认 `eager`）、`backend/gaf_core/log_files.py SERVICE_ORDER=[redis,backend,agent,frontend,daemon]`、`docs/architecture/desktop/deployment-design.md`（部署文档已同步本节内容与术语）。
+> 本章回答"GAF 有哪几种运行形态/模式，各需要哪些服务，哪些可以缩减"。**GAF 是单机工具**（一机一套，不管控跨机），不存在"服务器端"角色。代码事实依据：`scripts/gaf_daemon.py build_services()`（基础 4 服务）、`backend/gaf_core/inproc_scheduler.py`（进程内定时调度，取代 celery beat）、`backend/gaf_core/log_files.py SERVICE_ORDER=[redis,backend,agent,frontend,daemon]`、`docs/architecture/desktop/deployment-design.md`（部署文档已同步本节内容与术语）。
 
 ### 15.1 模式轴总览（五轴 + 部署形态 + 设备形态）
 
@@ -893,8 +892,8 @@ desktop/
 | **执行引擎** | PipelineEngine / StateMachineEngine | 线性流水线 vs 状态机（§10.4）；双轴勿混淆 |
 | **窗口控制** | foreground / background / pseudo_background | 前台/后台/伪后台（§4.4；模拟器走 ADB 不受控模式限制） |
 | **并发安全** | 单游戏模式 / 多游戏模式 | FeatureFlag `unattended_multi_game_mode` + `resolve_device_methods` 白名单降级（Spec A） |
-| **部署形态** | 本地单机 / Docker Compose / 远程多机 | 见部署文档 §1（SQLite+WAL 统一，Redis 单机/容器/集群） |
-| **设备形态** | 单机单设备 / 单机多设备 / 多机多设备 | 见 15.2 |
+| **部署形态** | 只有「本机安装」一种 | 见部署文档；不提供服务器/容器/公网部署 |
+| **设备形态** | 单机单设备 / 单机多设备 | 见 15.2 |
 
 **设备形态（术语统一：设备 ≠ 进程）**：
 
@@ -902,35 +901,37 @@ desktop/
 |------|---------|------|
 | **单机单设备** | 1 台机器 + 1 Worker 进程 + 1 Device | 个人使用/单窗口 |
 | **单机多设备（多开）** | 1 台机器 + **1 个 Worker 进程** 内多 Device 并发 | 多开模拟器各跑不同账户（不增加进程数，靠线程池并行） |
-| **多机多设备** | 每机 1 Worker 进程 + 中央 Server | 分布式/机房（远程部署形态，Redis 集群） |
+
+> 多机不在本产品范围内：有几台机器就装几份，各管各自连的设备。
 
 > **关键约束**：单机无论设备多少都只跑 **1 个 Worker 进程**（"一台机器一个 Worker" + PID 单例锁 §10.3），多设备并发是进程内多 Device 并行，不是多进程。**因此"单设备模式"并不减少服务数量**——服务骨架（redis/backend/worker/frontend）在所有形态下都是必需的；可缩减的是调度/ AI / 打包类服务（§15.3）。
 
 ### 15.2 服务清单与必要性矩阵
 
-> 服务定义：`scripts/gaf_daemon.py` `build_services()`（基础 4 服务 + celery 模式可插 2 服务）；服务终端日志按 `SERVICE_ORDER` 落盘到 `debug/system/services/`。
+> 服务定义：`scripts/gaf_daemon.py` `build_services()`（基础 4 服务）；服务终端日志按 `SERVICE_ORDER` 落盘到 `debug/system/services/`。
 
-| 服务 | 进程 | 单机单设备/纯手动 | 单机多设备 | 无人值守/循环 | 远程多机 | 可缩减性 |
-|------|------|:-----------------:|:-----------:|:-------------:|:--------:|----------|
-| **redis** | redis-server :6379 | ✅ 必需 | ✅ 必需 | ✅ 必需 | ✅ 必需（集群） | 不可省（Channels WS layer + Celery broker + 缓存） |
-| **backend** | daphne :8000 | ✅ 必需 | ✅ 必需 | ✅ 必需 | ✅ 必需 | 不可省 |
-| **worker** | `python -m src` | ✅ 必需（派发后执行） | ✅ 必需（1 进程多设备） | ✅ 必需 | ✅ 每机 1 个 | 不可省（执行载体） |
-| **frontend** | vite dev :5173 | ✅ 必需（UI） | ✅ 必需 | ✅ 必需 | ✅ 必需 | 生产可 `build` 静态托管（省 dev server） |
-| **celery_worker** | `celery -A config worker` | —（默认不启） | — | ✅ 推荐 | ✅ 必需 | ✅ **默认已缩减**（`GAF_CELERY_MODE=eager` 异步同步化） |
-| **celery_beat** | `celery -A config beat` | — | — | ✅ 无人值守/夜间/循环轮换/5 层恢复必需 | ✅ 必需 | ✅ 纯手动/无定时调度可关 |
-| **AI/LLM + RAG** | gaf_ai app（进程内）+ rag-auto-index beat | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ✅ FeatureFlag 关 / 不配 LLM key / 停 rag 周期 = 省 |
-| **GafDaemon** | `scripts/gaf_daemon.py` | ⚪ 可选（推荐） | ⚪ 可选（推荐） | ✅ 推荐 | ✅ 必需（多机编排） | ✅ 手动起服务可省 |
-| **Desktop Electron** | desktop/ | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ✅ 浏览器访问即可，不打包 |
+| 服务 | 进程 | 单机单设备/纯手动 | 单机多设备 | 无人值守/循环 | 可缩减性 |
+|------|------|:-----------------:|:-----------:|:-------------:|----------|
+| **redis** | redis-server :6379 | ✅ 必需 | ✅ 必需 | ✅ 必需 | 不可省（Channels WS layer + 缓存） |
+| **backend** | daphne :8000 | ✅ 必需 | ✅ 必需 | ✅ 必需 | 不可省（含进程内定时调度） |
+| **worker** | `python -m src` | ✅ 必需（派发后执行） | ✅ 必需（1 进程多设备） | ✅ 必需 | 不可省（执行载体） |
+| **frontend** | vite dev :5173 | ✅ 必需（UI） | ✅ 必需 | ✅ 必需 | 可 `build` 后静态托管（省 dev server） |
+| **AI/LLM + RAG** | gaf_ai app（进程内） | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ✅ FeatureFlag 关 / 不配 LLM key = 省 |
+| **GafDaemon** | `scripts/gaf_daemon.py` | ⚪ 可选（推荐） | ⚪ 可选（推荐） | ✅ 推荐 | ✅ 手动起服务可省 |
+| **Desktop Electron** | desktop/ | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ✅ 浏览器访问即可，不打包 |
+
+> 定时任务不再需要独立进程：`backend/gaf_core/inproc_scheduler.py` 在 backend 进程内按
+> `config/celery.py` 的 `beat_schedule` 执行全部 16 条定时任务，celery worker / celery beat
+> 两个进程已从服务清单中移除。
 
 ### 15.3 缩减建议（按运行形态裁剪）
 
-1. **单机单设备 + 纯手动线性任务**：只保留 **redis + backend + worker + frontend** 4 个进程；`GAF_CELERY_MODE` 保持默认 `eager`（不启 celery_worker/beat）；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（或 `gaf_services.ps1 start` 兼容层）。
-2. **无人值守/循环/夜间**：增量启动 `celery_worker` + `celery_beat`（由 `GAF_CELERY_MODE=celery` 控制；beat 承载无人值守 tick / recovery_engine / 循环轮换 / 定时归档 / rag-auto-index）。
-3. **多机多设备**：中央 Server（redis+backend+celery+frontend）+ 每机 worker；Redis 用集群；GafDaemon 负责各机服务编排。
-4. **可放心裁掉的**：celery 双进程（eager 默认已省）、AI/LLM+RAG（关 FeatureFlag）、vite dev server（生产 build）、Electron 壳（不打包）、GafDaemon（手动起服务）。
-5. **不可裁的骨架**：redis（WS layer + broker）、backend、worker、frontend —— 这 4 个是所有形态的基础，与单/多设备无关。
+1. **纯手动线性任务**：只保留 **redis + backend + worker + frontend** 4 个进程；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（或 `gaf_services.ps1 start` 兼容层）。
+2. **无人值守/循环/夜间**：什么都不用加 —— 进程内调度器已按 `beat_schedule` 跑全部定时任务。
+3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、vite dev server（build 后静态托管）、Electron 壳（不打包）、GafDaemon（手动起服务）。
+4. **不可裁的骨架**：redis（WS layer）、backend、worker、frontend —— 这 4 个是所有形态的基础，与单/多设备无关。
 
-> 部署细节（Docker Compose/远程/备份/安全/Nginx）见 `docs/architecture/desktop/deployment-design.md`。
+> 安装、启动、自启、备份与迁移见 `docs/architecture/desktop/deployment-design.md`。
 
 ---
 

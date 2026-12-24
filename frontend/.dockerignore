@@ -1,7 +1,0 @@
-node_modules/
-dist/
-.vite/
-.vscode/
-.idea/
-*.local
-.git/

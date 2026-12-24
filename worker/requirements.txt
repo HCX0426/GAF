@@ -186,7 +186,6 @@ watchfiles==1.3.0
 wcwidth==0.9.6
 websocket-client==1.9.2
 websockets==17.4
-whitenoise==6.12.0
 win32-setctime==1.2.1 ; sys_platform == 'win32'
 xxhash==4.1.0
 yarl==1.25.1

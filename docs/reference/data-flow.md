@@ -301,36 +301,34 @@ Frontend 渲染链路追踪图
 - 全局: `celery` 任务 auto-retry (3 次, 指数退避)
 - Debug 模式 LLM auto-heal (C-030): `worker/src/ai/llm_client.py: diagnose_failure()` 解析 DIAGNOSIS:/FIX: 格式, 不抛异常
 
-## 7. 部署 / 网络拓扑
+## 7. 网络拓扑（单机）
+
+GAF 是单机工具：前端、后端、Worker、Redis 全在同一台机器上，全部走 loopback，
+没有反向代理层、没有公网入口。
 
 ```
-生产环境 (docker-compose)
+用户电脑（一台机器一套）
 
-[nginx:80/443]
-  │
-  ├─ /api/v2/*  → backend:8000 (gunicorn + daphne)
-  ├─ /ws/protocol/agents/* → backend:8000 (daphne)
-  ├─ /ws/dashboard/ → backend:8000 (daphne)
-  ├─ /ws/logs/ → backend:8000 (daphne)
-  ├─ /ws/notifications/ → backend:8000 (daphne)
-  ├─ /ws/devices/<id>/adb-logs/ → backend:8000 (daphne)
-  ├─ / → frontend:80 (静态 + Vite preview)
-  └─ /admin/ → backend:8000
+[浏览器 / Electron]  ──http://localhost:5173──►  frontend:5173 (Vite)
+         │
+         └──────────http://localhost:8000──────►  backend:8000 (daphne)
+                                                    ├─ /api/v2/*            REST
+                                                    ├─ /ws/protocol/agents/ Worker WS
+                                                    ├─ /ws/dashboard/       看板推送
+                                                    ├─ /ws/logs/            日志流
+                                                    ├─ /ws/notifications/   通知
+                                                    ├─ /ws/devices/<id>/adb-logs/
+                                                    └─ /admin/              Django admin
+                                                    │
+  worker (独立 Python 进程, 单机 1 个)  ◄──WS──────┘
+    └─ 本机 Device（窗口 / 模拟器），可多个，进程内线程池并行
 
-backend:8000
-  ├─ gunicorn workers (HTTP)
-  └─ daphne workers (WebSocket)
-
-celery worker (1+ 进程)
-celery beat (1 进程, 周期任务)
-
-agent (独立 Python 进程, 可多个)
-  └─ 与 backend 通过 /ws/protocol/agents/ 通信
-
-[SQLite:db.sqlite3]
-[Redis:6379]
-[S3 / MinIO:9000]
+[SQLite:backend/db.sqlite3]   [Redis:localhost:6379]   [S3/MinIO: 可选]
 ```
+
+> 进程内定时调度（`backend/gaf_core/inproc_scheduler.py`）按 `config/celery.py` 的
+> `beat_schedule` 跑全部定时任务，因此**没有 celery worker / celery beat 进程**。
+> 部署与自启细节见 `docs/architecture/desktop/deployment-design.md`。
 
 ## 8. AI 速查决策树
 
