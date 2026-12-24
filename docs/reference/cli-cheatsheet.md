@@ -98,9 +98,6 @@ python scripts/hooks/check_3step_evidence.py
 # check_lessons_updated.py: lessons frontmatter 校验 (M0.B)
 python scripts/hooks/check_lessons_updated.py
 
-# check_spec_consistency.py: 跨 spec/tasks/checklist 一致性 (M0.B)
-python scripts/hooks/check_spec_consistency.py
-
 # check_git_status_after_hook.py: N105 MM 状态阻断 (M1.A)
 python scripts/hooks/check_git_status_after_hook.py
 python scripts/hooks/check_git_status_after_hook.py --auto-only

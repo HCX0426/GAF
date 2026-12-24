@@ -31,7 +31,7 @@
 - 后端和前端**独立终端**分别启动，不可合并
 - 打开 GAF 界面必启动 console_monitor.py（`scripts/e2e/scenarios/`）+ 每 2-5min Read log
 - Agent 默认关闭由 backend 自动拉起；测试时 `$env:GAF_AUTO_START_AGENT=1`；backend .py 编辑不需确认
-- Vite dev proxy 用 `127.0.0.1`；worker 单例锁/heartbeat 见 lessons/N186-agent-standalone-process-no-pid-lock.md
+- Vite dev proxy 用 `127.0.0.1`；worker 单例锁/heartbeat 见 `.ai-memory/lessons/N186-agent-standalone-process-no-pid-lock.md`
 - 所有服务统一用 `.venv\Scripts\python.exe`；禁止手动 `python -m src`，必须 `gaf_services.ps1` 管理
 - 临时文件 → `.trash/`；工具缓存 → `.cache/`；pytest/mypy/ruff 从仓库根目录跑
 
@@ -54,7 +54,7 @@
 ### 2.0.x 强制原则（详细矩阵见 yn-matrices 对应分片）
 
 - **大修改架构视角（N151）**: >500 行 diff/架构变更/跨模块/DB 迁移/API 契约变更前必跑 5 步；禁止双套并存、最小化修补自决
-- **七维度评估（N167）**: 不得默认"最小改动"。通用刻度（5 分制/满分 35/自决门槛/按改动规模跑几维）见 `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」，本文件不另写一套；GAF 对照分片 `_refactor-dimensions.md`
+- **七维度评估（N167）**: 不得默认"最小改动"。通用刻度（5 分制/满分 35/自决门槛/按改动规模跑几维）见 `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」，本文件不另写一套；GAF 对照分片 `.ai-memory/meta/yn-matrices/_refactor-dimensions.md`
 - **节点截图归一化 + 契约文档化（spec-88/TD-336）**: 识别节点自给自足（节点内 `device.capture_screen()`，context 仅 override），context 依赖节点须 device fallback，wait 截图写回 context；节点类型明示截图模式/前置要求/能力边界三项契约，新增节点必更新，详见 `docs/business/tasks/pipeline-authoring-guide.md` §2.8
 
 ### 2.1 文档分层与归属（强制 — N200）
@@ -99,7 +99,7 @@
 - ✅ 自决: 重写 history（需无未保存变更+执行后验证）；本地文件删除（git 追踪可恢复；`.trash/`+`.cache/` 直接删；未追踪重要文件先问）
 
 ### 3.6 AI 自决范围（指针）
-> 自治边界正文 = `.ai-memory/meta/ai-operating-handbook.md` Part 2（唯一权威源）；详细 Y/N 见 `_ai-autonomy.md`。
+> 自治边界正文 = `.ai-memory/meta/ai-operating-handbook.md` Part 2（唯一权威源）；详细 Y/N 见 `.ai-memory/meta/yn-matrices/archived-yn-matrices/_ai-autonomy.md`。
 > 通用并行分发判据（≥2 个独立无依赖任务才并行）→ `dev-skills/AGENTS.md` §1 第 5 条。
 - GAF 增量: spec 内偏离阈值——Phase 数 +50% 或 diff +30% 必更新 deviation log；+100% 不更新 → 停下问用户
 

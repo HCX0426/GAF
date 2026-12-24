@@ -27,15 +27,15 @@ last_updated: 2026-12-23
 
 | 模块 | 路径 | 说明 |
 |------|------|------|
-| 工作台 | [`business/workspace/`](business/workspace/) | 工作台（待新文档填入） |
-| 游戏档案 | [`business/game-profile/`](business/game-profile/) | 游戏档案（待新文档填入） |
+| 工作台 | [`business/dashboard/`](business/dashboard/) | 工作台 |
+| 游戏档案 | [`business/game-profiles/`](business/game-profiles/) | 游戏档案 |
 | 任务 | [`business/tasks/`](business/tasks/) | 任务设计（Pipeline / chain / state_machine） |
 | 设备 | [`business/devices/`](business/devices/) | 设备相关（DPI / 截图优化） |
 | 资源 | [`business/resources/`](business/resources/) | 资源包设计 |
-| 账户 | [`business/accounts/`](business/accounts/) | 账户（待新文档填入） |
+| 账户 | [`business/accounts/`](business/accounts/) | 账户 |
 | 运维 | [`business/ops/`](business/ops/) | 运维监控 + 治理仪表盘 |
 | AI | [`business/ai/`](business/ai/) | LLM 集成 + 输入模式 |
-| 系统 | [`business/system/`](business/system/) | 系统（待新文档填入） |
+| 系统 | [`business/system/`](business/system/) | 系统 |
 
 ### 线索二：架构视角（5 层 + 横切）
 
@@ -43,9 +43,10 @@ last_updated: 2026-12-23
 
 | 层 | 路径 | 说明 |
 |----|------|------|
-| 前端层 | [`architecture/frontend/`](architecture/frontend/) | 待新文档填入 |
-| 后端层 | [`architecture/backend/`](architecture/backend/) | 待新文档填入 |
-| Worker 层 | [`architecture/worker/`](architecture/worker/) | 待新文档填入 |
+| 前端层 | `architecture/frontend/`（目录未创建） | 待新文档填入时再建，别写死链接 |
+| 后端层 | `architecture/backend/`（目录未创建） | 待新文档填入时再建，别写死链接 |
+| Worker 层 | `architecture/worker/`（目录未创建） | 待新文档填入时再建，别写死链接 |
+| Agent 层 | [`architecture/agent/`](architecture/agent/) | 坐标变换流水线 / 调试日志结构 |
 | Desktop 层 | [`architecture/desktop/`](architecture/desktop/) | Electron 部署设计 |
 | 横切关注点 | [`architecture/cross-cutting/`](architecture/cross-cutting/) | 并发 / pre-commit / 数据流 |
 | 架构根 | [`architecture/`](architecture/) | 总览 / 最优方案 / 业务×架构映射 |

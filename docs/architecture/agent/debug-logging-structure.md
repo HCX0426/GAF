@@ -16,7 +16,7 @@ last_updated: 2026-08-09
 
 # GAF 调试日志记录结构
 
-> 版本：2.1 | 日期：2026-08-09 | 关联 spec：`2026-07-30-debug-directory-restructure.md` | 关联硬约束：`env-hardrules-contextual.md` N192 双调试视角 / N197 URL 归一化
+> 版本：2.1 | 日期：2026-08-09 | 关联 spec：调试目录重构 spec（已于归档时删除，残留决策见下文 §「A1 小时桶」） | 关联硬约束：`.ai-memory/meta/env-hardrules-contextual.md` N192 双调试视角 / N197 URL 归一化
 
 ## 1. 调试日志体系总览
 
@@ -520,7 +520,7 @@ cv2.imshow("debug", img)
 
 - [坐标转换全链路](./coordinate-transform-pipeline.md) — 每次坐标转换的代码位置与公式
 - `docs/business/devices/dpi-coordinate.md` — DPI 坐标系的业务层面说明
-- `env-hardrules-contextual.md` N192 — 双调试视角硬约束
+- `.ai-memory/meta/env-hardrules-contextual.md` N192 — 双调试视角硬约束
 - `worker/src/utils/structured_logger.py` — JSONL 日志写入器实现
 - `worker/src/utils/debug_image_saver.py` — 标注截图生成器实现
 - `backend/gaf_core/task_logger.py` — backend BackendTaskLogger 实现

@@ -25,9 +25,10 @@ last_updated: 2026-12-23
 
 | 层 | 路径 | 文档数 | 说明 |
 |----|------|--------|------|
-| 前端层 | [`frontend/`](frontend/) | 0 | 待新文档填入 |
-| 后端层 | [`backend/`](backend/) | 0 | 待新文档填入 |
-| Worker 层 | [`worker/`](worker/) | 0 | 待新文档填入 |
+| 前端层 | `frontend/`（目录未创建） | 0 | 待新文档填入时再建目录 |
+| 后端层 | `backend/`（目录未创建） | 0 | 待新文档填入时再建目录 |
+| Worker 层 | `worker/`（目录未创建） | 0 | 待新文档填入时再建目录 |
+| Agent 层 | [`agent/`](agent/) | 2 | 坐标变换流水线 / 调试日志结构 |
 | Desktop 层 | [`desktop/`](desktop/) | 1 | 部署设计（Electron） |
 | 横切关注点 | [`cross-cutting/`](cross-cutting/) | 3 | 并发设计 / 调度协调 / pre-commit 阶段 |
 

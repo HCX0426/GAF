@@ -12,7 +12,7 @@ last_updated: 2026-07-31
 
 # GAF 坐标转换全链路
 
-> 版本：2.0 | 日期：2026-07-31 | 关联 spec：`2026-07-30-debug-directory-restructure.md` | 关联硬约束：`env-hardrules-contextual.md` N191 Schema 归一化 / N192 双调试视角
+> 版本：2.0 | 日期：2026-07-31 | 关联 spec：调试目录重构 spec（归档后已删除，无存活副本） | 关联硬约束：`.ai-memory/meta/env-hardrules-contextual.md` N191 Schema 归一化 / N192 双调试视角
 
 ## 1. 为什么需要这份文档
 
@@ -368,6 +368,6 @@ trace_id 为空时（CLI / Celery 触发）跳过前端 / backend 步骤，直�
 
 - [调试日志记录结构](./debug-logging-structure.md) — JSONL 日志的完整字段定义和记录时机
 - `docs/business/devices/dpi-coordinate.md` — DPI 坐标系的业务层面说明
-- `env-hardrules-contextual.md` N191 — Schema 归一化硬约束
-- `env-hardrules-contextual.md` N192 — 双调试视角硬约束
-- `docs/specs/2026-07-30-debug-directory-restructure.md` — 调试目录重构 spec（A1/A2/A3 任务来源）
+- `.ai-memory/meta/env-hardrules-contextual.md` N191 — Schema 归一化硬约束
+- `.ai-memory/meta/env-hardrules-contextual.md` N192 — 双调试视角硬约束
+- 调试目录重构 spec（A1/A2/A3 任务来源）— 归档时已删除，仓库内无存活副本；现行决策见 `debug-logging-structure.md`

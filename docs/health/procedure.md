@@ -6,7 +6,8 @@ last_updated: 2026-12-24
 
 > **spec-44 迁移说明 (2026-07-20)**: G 类 (文档与 AI 记忆一致性) 8 项已迁自动,
 > 由 `scripts/governance/doc_health_check.py` (spec-41) 7 维度静态检查覆盖,
-> 通过 `gaf_init.sh` 在每次对话开头自动跑。月度检查时**跳过 G 类**, 只跑其余 18 类 (71 项)。
+> 随 `gaf_init --full` 自动跑（`--fast` 不跑）。月度检查时**跳过 G 类**, 只跑其余 18 类 (71 项)；
+> 本月只跑过 `--fast` 的话，月度这一趟必须补跑一次 `gaf_init --full`，否则 G 类整月无人覆盖。
 >
 > 迁移映射 (G 项 → spec-41 维度):
 > - G1 (docs/ 索引校验) → d7_index_consistency + d5_frontmatter
@@ -357,7 +358,7 @@ rg -n "router\.register\(r'(\w+)/" backend --type py
 ## G. 文档与 AI 记忆一致性 ✅ 已迁自动 (spec-41, 2026-07-20)
 
 > **spec-44 迁移说明**: G 类 8 项已由 `scripts/governance/doc_health_check.py` (spec-41) 7 维度静态检查覆盖,
-> 通过 `gaf_init.sh` 在每次对话开头自动跑。月度检查时**跳过 G 类**。
+> 随 `gaf_init --full` 自动跑。月度检查时**跳过 G 类**。
 > 以下保留原内容作为历史参考 + 迁移映射证据。
 
 ### G1. docs/ 索引校验

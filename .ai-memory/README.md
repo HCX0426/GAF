@@ -190,7 +190,6 @@ created_by: AI|user
 
 # 校验
 .venv\Scripts\python.exe scripts/hooks/check_lessons_updated.py
-.venv\Scripts\python.exe scripts/hooks/check_spec_consistency.py
 .venv\Scripts\python.exe scripts/hooks/check_3step_evidence.py
 ```
 
