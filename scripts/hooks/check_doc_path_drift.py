@@ -25,7 +25,7 @@ manifest cache: cache hit 时跳过整个扫描流程, 直接复用上次结果 
 
 Usage
 -----
-    # 注册在 gaf_governance_batch.py CHECKS 第 13 项:
+    # 注册在 gaf_governance_batch.py 的 CHECKS 中:
     ("hooks.check_doc_path_drift", "main", [], "doc-path-drift"),
 
     # 手动运行:

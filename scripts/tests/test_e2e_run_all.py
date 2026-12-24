@@ -217,7 +217,8 @@ class N91HookMappingTests(unittest.TestCase):
             REPO / ".ai-memory" / "meta" / "yn-matrices" / "_workflow-commit.md"
         ).read_text(encoding="utf-8", errors="replace")
         # v9.0 N171 consolidation: 14 fine-grained governance hooks →
-        # batch hooks. 2026-12-23 精简 (12 → 6): gaf-audit-scripts 摘除,
+        # batch hooks. 2026-12-23 精简 (12 → 6)，2026-12-24 再摘 1 → 5:
+        # gaf-audit-scripts 摘除,
         # gaf-lesson-diff-trigger 并入 gaf-post-commit-batch, gaf-skip-rate
         # 随 `.gaf_audit.log` 停写一并废弃, prettier/ruff/mypy 摘除
         # (ruff 由 CI ci.yml 直接跑), 只剩 eslint 一个 manual hook.

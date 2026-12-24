@@ -45,9 +45,9 @@ config default (False)
 | Backend | `backend/config/settings/base.py` `settings.GAF_DEBUG` | 读取 `.env` 中的 `GAF_DEBUG` |
 | Backend tasks | `backend/tasks/tasks.py` `settings.GAF_DEBUG` | 派发任务时传递 `debug_mode` |
 | Backend pipeline | `backend/pipeline/tasks.py` `settings.GAF_DEBUG` | 执行管道时传递 `debug_mode` |
-| 启动脚本 | `scripts/gaf_services.ps1` `$env:GAF_DEBUG = "1"` | 启动时设置环境变量，agent 和 backend 都继承 |
 
-> ⚠️ 归属校正(2026-08-28)：启动配置已迁 `scripts/gaf_daemon.py`（gaf_services.ps1 为兼容薄壳）；`GAF_DEBUG` 未由脚本强制置 1。
+> 归属校正(2026-08-28)：启动配置已迁 `scripts/gaf_daemon.py`（`gaf_services.ps1` 为兼容薄壳）；
+> 根目录 `.env` 是 `GAF_DEBUG` 的唯一配置点，启动脚本不强制置 1。
 
 ### 历史演进
 
@@ -114,14 +114,8 @@ debug/
 
 ### 环境变量传递
 
-`gaf_services.ps1` 在启动 backend 和 agent 时设置:
-
-```powershell
-$env:GAF_DEBUG = "1"
-$env:GAF_ALLOW_LOCALHOST_BYPASS = "1"
-```
-
-> ⚠️ 归属校正(2026-08-28)：gaf_services.ps1 为兼容薄壳，实际启动配置在 `scripts/gaf_daemon.py`；`GAF_DEBUG` 未由脚本强制置 1。
+根目录 `.env` 是 `GAF_DEBUG` 的唯一配置点；`scripts/gaf_daemon.py` 仅向 backend 子进程注入
+`GAF_ALLOW_LOCALHOST_BYPASS`，不强制设置 `GAF_DEBUG`。
 
 ### 进程唯一性
 

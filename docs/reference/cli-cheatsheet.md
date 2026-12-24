@@ -70,7 +70,7 @@ python scripts/bootstrap/sync_docs_index.py --check              # pre-commit �
 #   通用技能由 dev-skills/ 子模块提供
 #   项目专属技能在 skills/, 项目规则在 rules/ (均为仓库根, 不再分发副本)
 
-# 门禁: 步骤只在 gate-manifest.json, 跑法单处定义在 §2.1
+# 门禁: 步骤只在 gate-manifest.json, 跑法单处定义在 §1.2b
 ```
 
 ### 1.2b 质量门禁（单处定义）

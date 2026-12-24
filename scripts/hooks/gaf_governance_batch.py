@@ -36,9 +36,9 @@ from ``CHECKS`` and the hook ``args`` — see pre-commit-stages.md §3.
 Tree-modifying regen (sync_ai_memory, auto_archive_specs) stays on COMMIT.
 
 No advisory tier (2026-12-24): every check on the commit hot-path is hard —
-a failure blocks the commit. The old ``--warn`` downgrade 段已从
-``.pre-commit-config.yaml`` 删除（3 项升 hard，3 项纯文档校验挪 pre-push）。
-``--warn`` 参数机制仍被 argparse 接受，但当前没有 check 使用它。
+a failure blocks the commit. The ``--warn`` downgrade tier and its argparse
+option were removed (3 checks promoted to hard, 3 pure-doc checks moved to
+pre-push).
 
 What it does NOT run (must stay separate)
 ------------------------------------------
@@ -358,14 +358,6 @@ def main() -> int:
         default=[],
         help="if given, run ONLY checks whose module_path/display matches any pattern",
     )
-    parser.add_argument(
-        "--warn",
-        nargs="*",
-        default=[],
-        help="fnmatch patterns of checks downgraded to warn: a failed check reports WARN but "
-        "does not block (exit 0). Gate-4 钩子分级 (2026-08-26): 形式合规类检查降级不阻塞, "
-        "真防护类保持 hard.",
-    )
     args = parser.parse_args()
 
     root = Path(args.root).resolve()
@@ -387,7 +379,6 @@ def main() -> int:
     print()
 
     failures: list[str] = []
-    warns: list[str] = []
     total_start = time.monotonic()
     for module_path, func_name, check_args, display in checks:
         check = (module_path, func_name, check_args, display)
@@ -398,12 +389,8 @@ def main() -> int:
             failures.append(f"{display} (module load failed)")
             continue
         passed, elapsed, tail = _run_check_in_process(func, check_args, display)
-        is_warn = _check_matches(check, args.warn)
         if passed:
             status = "PASS"
-        elif is_warn:
-            status = "WARN"
-            warns.append(display)
         else:
             status = "FAIL"
             failures.append(display)
@@ -416,7 +403,7 @@ def main() -> int:
     print()
     print(
         f"[governance-batch] {len(checks) - len(failures)}/{len(checks)} passed "
-        f"(+{len(warns)} warn) in {total_elapsed:.2f}s"
+        f"in {total_elapsed:.2f}s"
     )
 
     # Wave 3 (spec-2026-07-26-ai-governance-execution-rate-fix): auto-append

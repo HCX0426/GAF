@@ -169,13 +169,3 @@ def match_rules(
         # 路径匹配, 命中 (内容关键字检查由 check_doc_code_sync._scan_diff_content 完成)
         hits.append(rule)
     return hits
-
-
-def is_hard_rule(rule: DocSyncRule) -> bool:
-    """True if rule severity is 'hard'."""
-    return rule.severity == "hard"
-
-
-def is_warn_rule(rule: DocSyncRule) -> bool:
-    """True if rule severity is 'warn'."""
-    return rule.severity == "warn"

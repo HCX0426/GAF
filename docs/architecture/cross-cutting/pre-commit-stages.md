@@ -43,9 +43,8 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 少一项就等于该检查两条路都不跑（2026-12-24 就发现 `bootstrap.sync_docs_index` 这样漏了
 ——commit 跳过它，pre-push 又没选它）。核对方式：两个列表排序后逐行 diff，必须为空。
 
-**无 WARN 分级**（2026-12-24）：commit 热路径上的检查全部硬拦。原 `--warn` 降级段已删——
-失败即真问题的三项升为 hard，纯文档校验三项挪到 pre-push。`--warn` 参数机制仍在脚本里，
-但当前没有任何 check 使用它。
+**无 WARN 分级**（2026-12-24）：commit 热路径上的检查全部硬拦。原 `--warn` 降级段与
+参数机制已一并删除——失败即真问题的三项升为 hard，纯文档校验三项挪到 pre-push。
 
 ## 4. 静态检查为什么不在门禁里
 

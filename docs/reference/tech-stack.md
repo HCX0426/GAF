@@ -301,13 +301,13 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 
 - **条数与分流**：见 `docs/architecture/cross-cutting/pre-commit-stages.md` §3。
   原 `sync_skills` 检查已于 2026-12-22 随 `.skills/` 迁移删除。
-- **commit 热路径无 advisory 项**：2026-12-24 起 `--warn` 降级段已删除——`check_session_active` /
+- **commit 热路径无 advisory 项**：2026-12-24 起 `--warn` 降级段与参数机制已删除——`check_session_active` /
   `check_3step_evidence` / `check_claimed_rules` 升为硬拦（它们失败就是真问题），
   `check_doc_path_drift` 连同另两项纯文档校验挪到 pre-push。热路径失败即拒绝 commit。
 - **后端 ruff/mypy 不走 pre-commit**：钩子已摘，原因、手动跑的命令与接回方式见
   `docs/architecture/cross-cutting/pre-commit-stages.md` §4。
 - **本仓没有 `precommit-manifest.json`**：2026-12-24 删除了这份空壳（`checks: []`、无 `build`）
-  与消费它的空转 hook；需要静态检查门禁时按 §4 重建。注意 `gate.py` 与它都**不校验**
+  与消费它的空转 hook；需要静态检查门禁时按 §4 重建。注意 `gate.py` **不校验**
   子模块挂载/指针，别当挂载门禁用。
 - **post-commit 四检全是 advisory**（always exit 0，git 限制不能阻断 commit，不构成门禁）。
 

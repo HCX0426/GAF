@@ -33,7 +33,7 @@
 
 Usage
 -----
-    # 注册在 gaf_governance_batch.py CHECKS 第 12 项:
+    # 注册在 gaf_governance_batch.py 的 CHECKS 中:
     ("hooks.check_doc_code_sync", "main", [], "doc-code sync")
 
     # 手动运行:
