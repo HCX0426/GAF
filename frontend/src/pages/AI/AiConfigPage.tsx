@@ -212,8 +212,18 @@ export function AiConfigPage() {
       form.setFieldValue('default_model', preset.defaultModel);
       form.setFieldValue('available_models', [preset.defaultModel]);
     }
+    // 切走时只撤预填：输入框里还是那串预填值才清空。用户手填过的 key 留着 ——
+    // 那是他自己的凭据，不该因为切了一下供应商就没了。
+    if (providerKey !== 'magpie' && form.getFieldValue('api_key') === MAGPIE_API_KEY) {
+      form.setFieldValue('api_key', '');
+    }
     if (providerKey === 'magpie') {
-      form.setFieldValue('api_key', MAGPIE_API_KEY);
+      // 预填只顶掉空值或上一次的预填值；用户手填的 key 不动（网关只认名字不校验，
+      // 但把用户写的东西悄悄改掉是另一回事）。
+      const currentKey = form.getFieldValue('api_key');
+      if (!currentKey || currentKey === MAGPIE_API_KEY) {
+        form.setFieldValue('api_key', MAGPIE_API_KEY);
+      }
       // Live model list; if the gateway is down we keep the tags input as-is.
       // base_url 也取自这次响应: 它是后端按 magpie 实际端口拼出来的, 网关没起时
       // 仍是文档里的缺省地址, 用户照着填也能在网关起来后连上。

@@ -196,4 +196,42 @@ describe('AiConfigPage', () => {
       expect(keyInput.value).toBe('magpie-gaf');
     });
   });
+
+  it('从本机网关切到别家时撤掉预填, 用户手填的 key 留着', async () => {
+    // 预填是"替用户省一步", 不是"替他决定凭据": 切走时只有还是那串预填值才清空。
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText('OpenAI')).toBeDefined();
+    });
+    fireEvent.click(screen.getByText('添加 Provider'));
+    await waitFor(() => {
+      expect(screen.getByText('默认模型')).toBeDefined();
+    });
+
+    const pickProvider = async (needle: string) => {
+      const providerSelect = document.querySelector('#provider') as HTMLElement;
+      fireEvent.mouseDown(providerSelect);
+      const option = await waitFor(() => {
+        const found = Array.from(document.querySelectorAll('.ant-select-item-option')).find((el) =>
+          el.textContent?.includes(needle),
+        );
+        expect(found).toBeDefined();
+        return found as HTMLElement;
+      });
+      fireEvent.click(option);
+    };
+    const keyInput = () => document.querySelector('#api_key') as HTMLInputElement;
+
+    await pickProvider('magpie');
+    await waitFor(() => expect(keyInput().value).toBe('magpie-gaf'));
+
+    // 未改过的预填值: 切走即清空
+    await pickProvider('OpenAI');
+    await waitFor(() => expect(keyInput().value).toBe(''));
+
+    // 手填过的 key: 切走不清, 切回也不被预填顶掉
+    fireEvent.change(keyInput(), { target: { value: 'sk-my-own' } });
+    await pickProvider('magpie');
+    await waitFor(() => expect(keyInput().value).toBe('sk-my-own'));
+  });
 });
