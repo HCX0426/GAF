@@ -175,7 +175,7 @@ last_manual_edit: 2026-07-20
 |:-:|--------|:---:|------|
 | 1 | 修改 §0 执行宪法 → 同步 `gaf-orchestrator/SKILL.md` 决策树 step_0 | | grep `step_0` 在 gaf-orchestrator/SKILL.md |
 | 2 | 修改 §3 Git 操作规范 → 同步 `gaf-orchestrator/SKILL.md` commit 分支 | | grep `commit` 在 gaf-orchestrator/SKILL.md |
-| 3 | 修改 §4 变更操作规范 → 同步 `gaf-reflect-and-evolve/SKILL.md` 反思矩阵 | | grep `反思` 在 gaf-reflect-and-evolve/SKILL.md |
+| 3 | 修改 §4 变更操作规范 → 同步反思矩阵（原 `.trae/skills/gaf-reflect-and-evolve/SKILL.md`，**已失效**——该技能已随 `.skills/` 删除；现正文在 `dev-skills/docs/code-standards.md`「任务反思分级清单」） | | grep `反思` 在 `dev-skills/docs/code-standards.md` |
 | 4 | 修改 §6.2 分级分发 → 同步 `gaf-lesson-router/SKILL.md` N95 引用 + 步骤 5 | | grep `L0/L1/L2` 在 gaf-lesson-router/SKILL.md |
 | 5 | 修改 §6.4 N## 索引表 → 同步 `gaf-lesson-router/SKILL.md` taxonomy 表 | | 比对 N## 条目数一致 |
 | 6 | 修改 §6.5 通用硬约束 → 同步全部 5 个 gaf-* SKILL.md | | grep 关键硬约束词 |

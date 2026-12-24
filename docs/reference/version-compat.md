@@ -353,7 +353,7 @@ python dev-skills/scripts/gate.py --manifest gate-manifest.json
 2. **看 warning**: sync 工具会列出漂移文件
 3. **读 git log**: `git log --oneline -- <file>` 看上次改谁
 4. **对照 spec**: spec vs code 双向 (N95)
-5. **决定主从**: 谁错? 一般以 spec 为准 (project_rules.md §4.2)
+5. **决定主从**: 谁错? 一般以 spec 为准 (project_rules.md §4.5 同步检查)
 
 #### 10.4.2 修复漂移 (4 步)
 

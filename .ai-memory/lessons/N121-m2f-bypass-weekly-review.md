@@ -125,6 +125,6 @@ pytest GAF/scripts/tests/test_bypass_weekly_review.py -v -p no:django
 
 - .trae/rules/project_rules.md §5.12
 
-- .trae/skills/gaf-reflect-and-evolve/SKILL.md §3.2 ⑮
+- .trae/skills/gaf-reflect-and-evolve/SKILL.md §3.2 ⑮  # 已失效: 该技能已随 .skills/ 删除, 现正文在 dev-skills/docs/code-standards.md「任务反思分级清单」
 
 - docs/specs/legacy-trae/build-gaf-knowledge-system/tasks.md §3.6

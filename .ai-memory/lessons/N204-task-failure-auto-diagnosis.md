@@ -9,7 +9,7 @@ related_files:
   - .trae/rules/env-hardrules.md
   - .trae/skills/pipeline-task-diagnosis/SKILL.md
   - .trae/skills/gaf-orchestrator/SKILL.md
-  - .trae/skills/gaf-reflect-and-evolve/SKILL.md
+  - .trae/skills/gaf-reflect-and-evolve/SKILL.md  # 已失效: 该技能已随 .skills/ 删除, 现正文在 dev-skills/docs/code-standards.md「任务反思分级清单」
   - .trae/skills/gaf-knowledge-base/SKILL.md
 created_by: AI
 priority: high
@@ -31,7 +31,7 @@ priority: high
 1. `.trae/skills/pipeline-task-diagnosis/SKILL.md` 增加 `load_when` front-matter（bug_fix + 失败关键词 + 错误码）
 2. `gaf-orchestrator` bug_fix 分支 `load_skills` 顶层加入 `pipeline-task-diagnosis`
 3. `env-hardrules.md` 新增「诊断触发硬约束 (N204)」L0 段：失败关键词/错误码必须加载诊断，跳过需记录理由
-4. `gaf-reflect-and-evolve §6.3` 明确与 pipeline-task-diagnosis 的边界（职责划分表）
+4. ~~`gaf-reflect-and-evolve §6.3` 明确与 pipeline-task-diagnosis 的边界（职责划分表）~~ — **已失效**：该技能已随 `.skills/` 删除；诊断技能边界现由 `skills/pipeline-task-diagnosis/SKILL.md` 自身 `load_when` + `rules/project_rules.md` 承载
 5. `gaf-knowledge-base §5` bug_fix.diagnose 加入 `pipeline-task-diagnosis`
 6. `.skills/README.md` 分类统计表补上 pipeline-task-diagnosis 条目（Testing & Quality 3→4，合计 17→18）
 7. 卸载 `superpowers-zh.md`（僵尸 L0：声明 alwaysApply 但实际从未被注入；边界声明已迁移到 README.md 边界规则）

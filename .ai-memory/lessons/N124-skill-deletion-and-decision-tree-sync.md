@@ -58,7 +58,7 @@ topic: workflow
 | ① | .ai-memory/ 教训层 | `.ai-memory/lessons/N124-skill-deletion-and-decision-tree-sync.md` (本文件) | ✅ |
 | ② | docs/ 架构教训层 | `.ai-memory/summaries/architecture-mistakes.md` (新增 #29 条目) | ✅ |
 | ③ | spec/ 计划文档层 | 无对应 spec (本次为用户直接指令,非 spec 驱动) | N/A |
-| ④ | SKILL.md 工作流层 | `.trae/skills/gaf-orchestrator/SKILL.md` + `.trae/skills/gaf-reflect-and-evolve/SKILL.md` 引用已更新 "gaf-dev-workflow 已删除 (N124)" | ✅ |
+| ④ | SKILL.md 工作流层 | `.trae/skills/gaf-orchestrator/SKILL.md` + `.trae/skills/gaf-reflect-and-evolve/SKILL.md` 引用已更新 "gaf-dev-workflow 已删除 (N124)"（历史记录：`.trae/skills/` 现已整体删除，本条仅为当时的分发留痕；反思矩阵正文现见 `dev-skills/docs/code-standards.md`「任务反思分级清单」） | ✅ |
 | ⑤ | project_rules.md 用户规则层 | §0 开发工作流 + §5.3 promote target 已更新 "gaf-dev-workflow 已删除 (N124)" | ✅ |
 
 ## 验证

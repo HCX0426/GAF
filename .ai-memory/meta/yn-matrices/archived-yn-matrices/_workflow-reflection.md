@@ -9,7 +9,7 @@ priority: medium
 symptom: [workflow-reflection, reflection-trigger, lesson-collect]
 solution: 反思分级触发 + 沉淀纪律 + L1/L2 教训加载 + 工具使用纪律 + bug 排查三维根因 Y/N 矩阵; 详见各家族段
 related_files:
-  - .skills/skills/gaf-reflect-and-evolve/SKILL.md
+  - .skills/skills/gaf-reflect-and-evolve/SKILL.md  # 已失效: 该技能已随 .skills/ 删除
   - .ai-memory/meta/ai-operating-handbook.md
 ---
 
@@ -19,14 +19,14 @@ related_files:
 
 ### ㉘ 循环迭代反思分级触发 Y/N 矩阵 (§4.6)
 
-> **单一权威源**: `gaf-reflect-and-evolve/SKILL.md §2` (分级触发标准 + ①-㉔ 反思清单)
+> **单一权威源**: `dev-skills/docs/code-standards.md`「任务反思分级清单」(分级触发标准 + 反思清单; 原 `gaf-reflect-and-evolve/SKILL.md §2` 已随 `.skills/` 删除, 不再引用)
 > 本节仅保留 Y/N 检查项
 
 **Y/N 检查表**:
 | # | 检查项 | Y/N | 验证 |
 |:-:|--------|:---:|------|
 | 1 | 修改规模已判定（小/中/大） | | 自检 diff 行数 |
-| 2 | 按规模跑了对应必跑项（小=2项/中=5项/大=24项, 见 gaf-reflect-and-evolve §2） | | 自检 |
+| 2 | 按规模跑了对应必跑项（档位与项数以 `dev-skills/docs/code-standards.md`「任务反思分级清单」为准, 本节不抄数字） | | 自检 |
 | 3 | 中/大修改 commit 后跑了反思（N134） | | 自检 |
 | 4 | 问题分类落地（A/B/C） | | 自检 |
 | 5 | 小修改未走全套反思 | | 自检 |
@@ -124,7 +124,7 @@ related_files:
 
 ## §8 bug 排查与根因评估
 
-### N91 Hook ID 失败映射表（来源: gaf-reflect-and-evolve/SKILL.md §4）
+### N91 Hook ID 失败映射表（来源: 原 gaf-reflect-and-evolve/SKILL.md §4，**该技能已随 `.skills/` 删除**；本节映射表本身仍有效，逐 hook 明细见 `scripts/hooks/gaf_governance_batch.py` 的 `CHECKS`）
 
 > **触发**：pre-commit hook 跑失败，输出含 `[FAIL]` 行。
 > **2026-07-18 优化 (N171)**: 10 个 governance hook → 1 个 `gaf-governance-batch` (subprocess→import, 71s→4s, 18x speedup); 2 个 post-commit hook → 1 个 `gaf-post-commit-batch` (2.37s→0.3s, 87% reduction); batch 脚本内部用 importlib 直接调 main(), 失败时 print `[FAIL] <sub-check-name>` + 上下文

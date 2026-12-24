@@ -172,7 +172,7 @@
 > **单一权威源**: `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」; 本节与 `_refactor-dimensions.md`、`project_rules.md §2.0.x` 均为指针。
 
 - ✅ 7 维度清单详见 `_refactor-dimensions.md`; 适用范围: 代码/规则/Skill 修改
-- ❌ 禁止"最小改动"自决 / 迁移成本误算入长期维护成本 / 单人项目新旧兼容打低分 → ✅ 维度 1 架构长远性首要判据; 维度 3 单人项目一律 5/5; 维度 7 看 3-5 年长期受益; 优先选维度 1+7 双 5/5 方案
+- ❌ 禁止"最小改动"自决 / 迁移成本误算入长期维护成本 / 单人项目新旧兼容打低分 → ✅ 维度 1 架构长远性首要判据 (刻度、分制与门槛一律以 `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」为准, 本节不抄刻度)
 - 完整清单见 `_refactor-dimensions.md` + `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」
 
 ### 诚实标记 + 验证（N126/N128/N157）
@@ -200,7 +200,7 @@
 ### 脚本性能测量（N171 — 强制）
 > **单一权威源**: 本节。核心反模式: 只看 exit code 不看耗时 → 71s/commit 性能问题数月未发现
 
-- ❌ 禁止脚本只看 Passed/Failed / commit>5s 不分析 / batch 用 subprocess 调 N 子脚本 / 框架开销>>实际 → ✅ 必加 `Measure-Command { ... } | Select-Object TotalSeconds`; 对照基线 (单 hook<1s / commit<5s / pytest 单文件<5s / 全套<30s / sync<1s) 优化; 优先 `from <module> import main`; 合并 hooks / 换 `language: system` / 内联 import
+- ❌ 禁止脚本只看 Passed/Failed / commit>5s 不分析 / batch 用 subprocess 调 N 子脚本 / 框架开销>>实际 → ✅ 必加 `Measure-Command { ... } | Select-Object TotalSeconds`; 对照基线优化 (基线数值单处定义在 `docs/reference/performance-baseline.md`, 本节不抄); 优先 `from <module> import main`; 合并 hooks / 换 `language: system` / 内联 import
 - 完整清单见 `lessons/N171-script-performance-measurement.md` (N171 家族)
 
 ### 反思纪律（N134/N162）

@@ -242,7 +242,7 @@ cd D:\code\GAF\frontend
 
 ### C2. 超 3 轮未处理的 🔧 待修项
 - 逐条检查 active-tech-debt.md 中每个 🔧 条目的"登记时间"
-- ❌ 任何条目登记超过 3 轮（约 3 个月）未处理 = 违反 project_rules.md §4.8.1
+- ❌ 任何条目登记超过 3 轮（约 3 个月）未处理 = 违反 project_rules.md §4.8（技术债务）
 
 ### C3. 本月 TD 变动统计
 - 统计 `fixed-tech-debt.md` 中本月新增的 ✅ 条目数
@@ -422,7 +422,7 @@ uv run --no-sync python dev-skills/scripts/gate.py --manifest gate-manifest.json
 
 > **✅ 已迁自动 (spec-41)**: d4_path_drift (gaf_init.sh 自动跑)
 
-> **新增于 2026-07**：project_rules.md §4.7 引用 `frontend-design` skill 但该 skill 不存在（TD-101，✅ 已修复 2026-07-14，P1 瘦身时改为引用 `docs/standards/frontend-conventions.md`）
+> **新增于 2026-07**：project_rules.md §4.7（**已删节**，该节号已不存在）引用 `frontend-design` skill 但该 skill 不存在（TD-101，✅ 已修复 2026-07-14，P1 瘦身时改为引用 `docs/standards/frontend-conventions.md`）
 
 ```powershell
 cd D:\code\GAF
@@ -433,7 +433,7 @@ rg "Skill\(name=['\"](\w+)['\"]\)" dev-skills/skills/ rules/ docs/ --type md
 ```
 - ✅ All referenced skills exist in `dev-skills/skills/` (项目专属技能在 `skills/`)
 - ❌ Any referenced skill missing = AI will fail when calling it
-- ✅ TD-101 已闭环: frontend-design/web-design-guidelines 引用已从 project_rules.md 移除，§4.7 改为引用 `docs/standards/frontend-conventions.md`（单一权威源）
+- ✅ TD-101 已闭环: frontend-design/web-design-guidelines 引用已从 project_rules.md 移除，原 §4.7（**已删节**）改为引用 `docs/standards/frontend-conventions.md`（单一权威源）
 
 ### G7. 规则/文档引用 path 存在性
 
@@ -450,7 +450,7 @@ rg '`(docs/|\.ai-memory/|scripts/)[^`]+`' dev-skills/ rules/ docs/ --type md
 - ✅ All referenced paths exist
 - ❌ Any missing path = stale reference after refactoring/migration
 - 重点检查：lesson 迁移后旧路径、文件移动后旧位置、目录重命名后旧名
-- ✅ TD-101 已闭环: `docs/frontend/design-system/theme-guidelines.md` 引用已移除，§4.7 改为引用 `docs/standards/frontend-conventions.md`（已存在）
+- ✅ TD-101 已闭环: `docs/frontend/design-system/theme-guidelines.md` 引用已移除，原 §4.7（**已删节**）改为引用 `docs/standards/frontend-conventions.md`（已存在）
 
 ### G8. docs/ 引用脚本存在性
 

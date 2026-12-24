@@ -27,10 +27,7 @@
 - No real network requests in tests — use `responses` / `httpx_mock` <!-- meta: {last_used: "2026-08-06", trigger_count: 0, expire_days: 90} -->
 
 ## 提交规范
-- spec-68: no "continue?" prompts — AI proceeds to next TD/spec in circular mode <!-- meta: {last_used: "2026-08-06", trigger_count: 0, expire_days: 90} -->
-- AskUserQuestion only for: rule-uncovered ambiguity / irreversible auth / scoring-fail / 4 hard scenarios <!-- meta: {last_used: "2026-08-06", trigger_count: 0, expire_days: 90} -->
-- Commit size: 1 commit per spec (default); complex tasks can split
-- 提交纪律（暂存、`--no-verify`、message 格式）见 `rules/project_rules.md` §3.4，此处不复述
+- 提交纪律（暂存、`--no-verify`、message 格式）单处定义在 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」；GAF 粒度增量（spec 粒度、分段提交、N176/TD-380）见 `rules/project_rules.md` §3.4，此处不复述
 
 ## 诊断脚本
 - Hardcoded pattern scan: `python scripts/governance/scan_hardcoded_patterns.py --diff-only` <!-- meta: {last_used: "2026-08-06", trigger_count: 0, expire_days: 90} -->

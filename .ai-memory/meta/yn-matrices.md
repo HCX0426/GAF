@@ -43,7 +43,7 @@ last_manual_edit: 2026-09-12
 | testing | [§6](yn-matrices/_testing.md) | N118, N119, N142, N143, N147, N156, N196, N209/N210, N212, N214 | 测试套件环境依赖 + 复制粘贴/认证图片 + Playwright 前置读代码 + 实机测试四步流程 + E2E 前置构造/服务重启 (N209/N210) + E2E 脚本坑/环境造数 (N212/N214) |
 | i18n | 已合并到 [§2](yn-matrices/archived-yn-matrices/_ai-autonomy.md) §N127 i18n 子段 | N127 (部分) | i18n 接入 (Phase 4 A14 合并孤儿文件) |
 | hook-failure (§7) | 已拆分: N150 → [_workflow-commit_](yn-matrices/_workflow-commit.md) §7 / N91 → [_workflow-reflection_](yn-matrices/archived-yn-matrices/_workflow-reflection.md) §8 | N91, N150 | pre-commit hook 失败 (spec-17 合并孤儿文件; 2026-07-26 _workflow.md 拆分后 N91 迁至 reflection) |
-| refactor-dimensions | [§11](yn-matrices/_refactor-dimensions.md) | N167, N168, N178 | 代码/规则/skill 文档修改前 7 维度评估 + backup/restore 对称检查 + AI 思维链纠偏硬约束 A1-A4 (spec-59-B 从 rules §2.0.5 迁入, 单一权威源) |
+| refactor-dimensions | [§11](yn-matrices/_refactor-dimensions.md) | N167, N168, N178 | 代码/规则/skill 文档修改前 7 维度评估 + backup/restore 对称检查 + AI 思维链纠偏硬约束 A1-A4 (spec-59-B 从 rules §2.0.x 迁入, 单一权威源) |
 
 ## 已拆分 / 已合并的 Topic（仅存去向，内容在表内链接的 sub-file）
 

@@ -14,7 +14,7 @@ key_decisions:
 # GAF Testing Conventions
 
 > **强制**：AI 写测试代码前必读。所有后端/前端/E2E 测试必须遵循本文规范。
-> 配套：`docs/standards/backend-conventions.md` §9 + `docs/standards/frontend-conventions.md` §测试
+> 配套：`docs/standards/backend-conventions.md` §10 + `docs/standards/frontend-conventions.md` §测试
 
 ## 1. 四层测试概览
 
@@ -66,7 +66,7 @@ key_decisions:
 backend/<app>/tests/
 ├── __init__.py          # 必含 TD-068 throttle 补丁（见 §5.1）
 ├── test_<module>.py     # 按被测模块拆分
-└── factories.py         # factory_boy 工厂（可选，见 backend-conventions §9）
+└── factories.py         # factory_boy 工厂（可选，见 backend-conventions §10）
 ```
 
 ### 2.3 API 测试

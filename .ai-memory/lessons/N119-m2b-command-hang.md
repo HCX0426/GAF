@@ -30,7 +30,7 @@ solution: "AI MUST follow N119 command patterns:\n1. **git commands** — always
 diff_keywords: ["user", "reports", "conda", "run", "gaf", "python", "scripts", "hang", "waiting", "for", "manual", "stop"]
 related_files:
 - .trae/rules/project_rules.md
-- .trae/skills/gaf-reflect-and-evolve/SKILL.md
+- .trae/skills/gaf-reflect-and-evolve/SKILL.md  # 已失效: 该技能已随 .skills/ 删除, 现正文在 dev-skills/docs/code-standards.md「任务反思分级清单」
 - .ai-memory/meta/failure-modes.md
 created_by: AI
 level: L1
@@ -43,7 +43,7 @@ topic: testing
 # N119 — 命令卡死让用户手动结束 (Command Hang Forces User Manual Stop)
 
 > **来源**: M2.B 实战 (2026-06-17) — 用户原话 "conda run -n gaf python 执行py文件总会让我自己结束你才能继续，git log --oneline -20 这个咋让我手动，git命令很多也要我手动停止才能继续"
-> **闭环**: `.trae/skills/gaf-reflect-and-evolve/SKILL.md` + `project_rules.md §5.9` + `failure-modes.md N119` + `architecture-mistakes.md` + 本 lesson (5 层分发)
+> **闭环**: `project_rules.md §5.9` + `failure-modes.md N119` + `architecture-mistakes.md` + 本 lesson (5 层分发)（原 `.trae/skills/gaf-reflect-and-evolve/SKILL.md` 层 **已失效**，该技能已随 `.skills/` 删除）
 
 ## 两大根因 (命令卡死, AI 必查)
 
@@ -103,6 +103,6 @@ N82 (审计) + N100 (文件损坏) + N101 (状态不诚实) + N105 (hook 透传)
 - [x] 层① .ai-memory/lessons/N119-m2b-command-hang.md (本文件)
 - [x] 层② .ai-memory/lessons/architecture-mistakes.md (binary-safe append)
 - [x] 层③ .ai-memory/meta/failure-modes.md N119 (binary-safe append)
-- [x] 层④ .trae/skills/gaf-reflect-and-evolve/SKILL.md (补 §1 触发场景 "pre-commit hook 失败" 旁加 "命令卡死")
+- [x] 层④ .trae/skills/gaf-reflect-and-evolve/SKILL.md (补 §1 触发场景 "pre-commit hook 失败" 旁加 "命令卡死") — **已失效**（该技能已随 `.skills/` 删除，此项为历史留痕）
 - [x] 层⑤ .trae/rules/project_rules.md §5.9 (本条 88 行新规则)
 - [ ] 层⑥ docs/specs/legacy-trae/build-gaf-knowledge-system/{spec,tasks}.md (本轮 commit 后补)

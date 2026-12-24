@@ -123,7 +123,7 @@ created_by: AI|user
 
 ---
 
-## 2. L1 / L2 / L3 加载策略
+## 2. 加载策略（见 handbook Part 1）
 
 各级别的时机、范围与典型文件见 [meta/ai-operating-handbook.md](meta/ai-operating-handbook.md) Part 1（单一权威源），此处不列副本。
 
@@ -213,7 +213,7 @@ bash scripts/gaf_init.sh           # 7 步：env → dep → sync → evidence �
 mkdir -p .ai-memory/evidence/active/$(date +%Y-%m-%d)-<task-name>
 cp .ai-memory/evidence/templates/{problem,solution,verification}.md .ai-memory/evidence/active/$(date +%Y-%m-%d)-<task-name>/
 # 填写 problem / solution / verification
-# P1 重构 (2026-07-26): evidence 必须放在 active/ 下, 30 天后由 startup_checks.py 自动迁到 archived/
+# P1 重构 (2026-07-26): evidence 必须放在 active/ 下, 30 天后由 backend/gaf_core/startup_checks.py 自动迁到 archived/
 
 # 2. 写 lesson（如有新坑）
 # 参考 .ai-memory/lessons/archived-early/2026-06-10-agent-popup-bug.md 模板

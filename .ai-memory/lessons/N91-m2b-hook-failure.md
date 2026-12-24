@@ -8,7 +8,7 @@ symptom:
 solution: '14 hook ID → 修复命令映射表 + 6 步排查流程 + 重试 ≤ 2 次; M3.B: B2 大修改 3 门槛预处置 (evidence + spec-context + B2 --acknowledge) + GAF_SKIP_DOC_SYNC=1 env var'
 diff_keywords: ["skill", "pre-commit"]
 related_files:
-- .trae/skills/gaf-reflect-and-evolve/SKILL.md
+- .trae/skills/gaf-reflect-and-evolve/SKILL.md  # 已失效: 该技能已随 .skills/ 删除, 现正文在 dev-skills/docs/code-standards.md「任务反思分级清单」
 - .ai-memory/meta/failure-modes.md
 - scripts/e2e/run_all.py
 - scripts/hooks/check_doc_code_sync.py
@@ -56,7 +56,7 @@ pre-commit, hook-failed, ai-behavior-undefined, retry-loop
 
 **M2.B 闭环补充 (N91, 2026-06-17)**
 - 上方"修复命令映射表"仅覆盖 7 hook, M2.B 扩到 14 hook (新增 eslint / prettier / ruff / mypy / gaf-docs-index / gaf-path-consistency-check / gaf-git-status-check)
-- 14 hook → 修复命令 + 验证命令映射见 `.trae/skills/gaf-reflect-and-evolve/SKILL.md §1 触发场景` + `scripts/e2e/run_all.py` 的 n91 验证场景
+- 14 hook → 修复命令 + 验证命令映射见 `scripts/e2e/run_all.py` 的 n91 验证场景（原 `.trae/skills/gaf-reflect-and-evolve/SKILL.md §1 触发场景` **已失效**，该技能已随 `.skills/` 删除）
 - 测试: `scripts/tests/test_e2e_run_all.py` 故意构造 hook 失败 → 跑对应修复命令 → 验证成功 (10 用例)
 - 配套脚本: `一次性脚本 (已删除)` (binary-safe append)
 - 反模式家族: N82 + N100 + N101 + N105 + N106 + N110 + N114 + N116 + N117 + N118 + **N91 (本条 Hook 失败 AI 行为未定义)**
@@ -79,6 +79,6 @@ pre-commit, hook-failed, ai-behavior-undefined, retry-loop
 
 ## Related files
 
-- `.trae/skills/gaf-reflect-and-evolve/SKILL.md`
+- `.trae/skills/gaf-reflect-and-evolve/SKILL.md`（**已失效**：该技能已随 `.skills/` 删除，现正文见 `dev-skills/docs/code-standards.md`「任务反思分级清单」）
 - `.ai-memory/meta/failure-modes.md`
 - `scripts/e2e/run_all.py`

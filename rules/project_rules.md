@@ -16,7 +16,7 @@
 - 任务反思分级（含行数阈值、Round 终止条件）→ `dev-skills/docs/code-standards.md`「任务反思分级清单」
 - 计划制定、并行分发判据（≥2 个独立无依赖任务才并行）→ `dev-skills/AGENTS.md` §1 第 5 条
   「任务执行靠平台原生能力」（`code-standards.md` 里没有这两节，旧指针指错了地方）
-- 验证分层（含超时、空转检测）→ `dev-skills/skills/quality-gates/SKILL.md` §1 / §6.2
+- 验证分层（含超时、空转检测）→ `dev-skills/skills/quality-gates/SKILL.md` §1 / §3（`timeout` / `expect: nonempty` 等清单字段在 §3）
 - Git 提交纪律 → `dev-skills/AGENTS.md` §4
 - 教训沉淀与夜间 review 清单 → `dev-skills/docs/lessons-rules.md` §2–§4 / §8
 
@@ -138,7 +138,7 @@ M2 复盘按 Q1-Q4 模板写回 claimed-activation.md，否则 pre-commit 阻塞
 ### 4.9 阶段验收 + 测试分级（强制）
 - 大阶段完成必跑阶段验收（3 步验证）；全部完成必跑全量回归；evidence 落地 completed-features.md
 - 用时测量: 必记 start_ts/end_ts/duration 对照基线（基线值见 handbook Part 2 §spec/plan 用时测量），超基线根因检查
-- 测试分级口径 → `dev-skills/skills/quality-gates/SKILL.md` §1 / §6.2；GAF 增量: agent chain e2e 至少 1 冒烟；循环模式每 2 spec 全套回归
+- 测试分级口径 → `dev-skills/skills/quality-gates/SKILL.md` §1 / §4（改动规模分级 `scale`）；GAF 增量: agent chain e2e 至少 1 冒烟；循环模式每 2 spec 全套回归
 
 ### 4.10 Spec 分阶段（复杂修复 >1500 行 diff 时）
 - 拆多阶段（单阶段 <1500 行 diff）+ spec 首部"阶段状态表"；单文件多阶段不拆多文件

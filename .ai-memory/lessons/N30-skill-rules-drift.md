@@ -54,7 +54,7 @@ v8.5 修订 project_rules.md §6.2 时，未同步更新 gaf-lesson-router/SKILL
 | §1 项目环境 | ❌ | 无 |
 | §2 代码规范 | ❌ | 无 |
 | §3 Git 操作规范 | ✅ | gaf-orchestrator/SKILL.md（commit 分支） |
-| §4 变更操作规范 | ✅ | gaf-reflect-and-evolve/SKILL.md（反思矩阵） |
+| §4 变更操作规范 | ⚠️ 已失效 | 原 gaf-reflect-and-evolve/SKILL.md（反思矩阵）已随 `.skills/` 删除 → 现正文 `dev-skills/docs/code-standards.md`「任务反思分级清单」 |
 | §5 工具使用规范 | ❌ | 无 |
 | §6 教训分发机制 | ✅ | gaf-lesson-router/SKILL.md（N95 分级） |
 | §6.4 N## 教训索引表 | ✅ | gaf-lesson-router/SKILL.md（taxonomy 表） |
