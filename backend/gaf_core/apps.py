@@ -21,8 +21,16 @@ class GafCoreConfig(AppConfig):
         Installed on app startup:
         - Database query timing (via cursor wrapper patching)
         - Celery task timing (via task_prerun / task_postrun signals)
+        - In-process periodic scheduler (single-machine replacement for Beat)
         """
         from .signals import install_celery_task_timing, install_db_query_timing
 
         install_db_query_timing()
         install_celery_task_timing()
+
+        # Single-machine deployments run no Celery Beat; the in-process
+        # scheduler runs the same beat_schedule table instead. It is gated
+        # internally (off in tests / management commands / reload parent).
+        from . import inproc_scheduler
+
+        inproc_scheduler.start()

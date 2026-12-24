@@ -382,18 +382,13 @@ def load_config() -> dict:
 
     backend_port = int(_read_env("BACKEND_PORT", str(DEFAULT_BACKEND_PORT)))
     frontend_port = int(_read_env("FRONTEND_PORT", str(DEFAULT_FRONTEND_PORT)))
-    # 调度模式说明 (P1-6/C-评审):
-    #   eager (默认) — Celery 任务在请求/进程内同步执行, 不启动 celery_beat,
-    #     无人值守定时调度 (scheduler tick) 不会自动触发;
-    #   celery — 额外启动 celery_worker + celery_beat, 定时/无人值守调度可用.
-    # 需要定时自动化时请设 GAF_CELERY_MODE=celery.
-    celery_mode = _read_env("GAF_CELERY_MODE", "eager").lower()
+    # 单机部署：不启动 Celery Worker / Beat。定时任务由 backend 进程内的
+    # gaf_core.inproc_scheduler 按 config/celery.py 的 beat_schedule 跑。
 
     return {
         "redis_port": redis_port,
         "backend_port": backend_port,
         "frontend_port": frontend_port,
-        "celery_mode": celery_mode,
     }
 
 
@@ -402,11 +397,10 @@ def load_config() -> dict:
 # =============================================================================
 
 def build_services(cfg: dict) -> dict:
-    """构建服务定义字典 (根据 eager/celery 模式)."""
+    """构建服务定义字典。"""
     redis_port = cfg["redis_port"]
     backend_port = cfg["backend_port"]
     frontend_port = cfg["frontend_port"]
-    is_celery = cfg["celery_mode"] == "celery"
 
     services = {
         "redis": {
@@ -434,6 +428,10 @@ def build_services(cfg: dict) -> dict:
             "env": {
                 "GAF_ALLOW_LOCALHOST_BYPASS": "1",
                 "PYTHONUNBUFFERED": "1",
+                # 进程内定时调度开关：只在 daemon 拉起的长跑进程里生效，
+                # 管理命令 / 测试 / autoreload 父进程都不开。
+                "GAF_SERVE_PROCESS": "1",
+                "GAF_INPROC_SCHEDULER": "1",
             },
         },
         "worker": {
@@ -455,33 +453,6 @@ def build_services(cfg: dict) -> dict:
             "env": {},
         },
     }
-
-    if is_celery:
-        # 按依赖顺序插入: celery_worker 在 backend 之后, celery_beat 在 worker 之后
-        services["celery_worker"] = {
-            "cmd": [
-                str(PYTHON_EXE), "-m", "celery", "-A", "config", "worker",
-                "--loglevel=INFO", "--pool=threads", "--concurrency=4",
-            ],
-            "cwd": str(BACKEND_DIR),
-            "port": None,
-            "verify": "process",
-            "depends_on": ["redis", "backend"],
-            "delay": 3.0,
-            "env": {},
-        }
-        services["celery_beat"] = {
-            "cmd": [
-                str(PYTHON_EXE), "-m", "celery", "-A", "config", "beat",
-                "--loglevel=INFO",
-            ],
-            "cwd": str(BACKEND_DIR),
-            "port": None,
-            "verify": "process",
-            "depends_on": ["redis", "backend"],
-            "delay": 1.0,
-            "env": {},
-        }
 
     # N188: every entry point (__daemon__ / daemon / monitor / old_start) funnels
     # through here, so the external-tool self-check lives here and not in the
