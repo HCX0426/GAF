@@ -11,13 +11,41 @@ import warnings
 
 logger = logging.getLogger(__name__)
 
-try:
-    import chromadb
-    from chromadb.config import Settings as ChromaSettings
-    CHROMADB_AVAILABLE = True
-except ImportError:
-    CHROMADB_AVAILABLE = False
-    logger.warning("chromadb 未安装，RAG 功能将降级为关键词匹配")
+# chromadb 是全仓最重的导入（实测冷启 1.1 s，连带 opentelemetry/jsonschema/
+# httpx/numpy 再 0.7 s）。启动期定时任务解析会 import 本模块，若在此处
+# 模块级导入，daphne 冷启会白付这笔钱。改为首次真正要连库时再导入。
+# CHROMADB_AVAILABLE 仍是模块级布尔（既有测试 patch 它）；模块导入时只用
+# find_spec 探测包是否存在，不真加载。
+chromadb = None
+ChromaSettings = None
+CHROMADB_AVAILABLE = None  # None = 尚未探测
+
+
+def _load_chromadb():
+    """按需导入 chromadb；返回是否可用。结果缓存在模块级。"""
+    global chromadb, ChromaSettings, CHROMADB_AVAILABLE
+    # 已被显式置为 False（未安装探测结果，或测试 patch）——尊重它，别偷偷导入。
+    if CHROMADB_AVAILABLE is False:
+        return False
+    # 已导入过（或测试 patch 成假对象），直接用缓存。
+    if chromadb is not None:
+        CHROMADB_AVAILABLE = True
+        return True
+    try:
+        import chromadb  # noqa: PLC0415  — 懒导入本体，函数内 import 是刻意的
+        from chromadb.config import Settings as ChromaSettings  # noqa: PLC0415
+        CHROMADB_AVAILABLE = True
+    except ImportError:
+        CHROMADB_AVAILABLE = False
+        logger.warning("chromadb 未安装，RAG 功能将降级为关键词匹配")
+    return CHROMADB_AVAILABLE
+
+
+if CHROMADB_AVAILABLE is None:
+    import importlib.util as _ilu
+    if _ilu.find_spec("chromadb") is None:
+        CHROMADB_AVAILABLE = False
+        logger.warning("chromadb 未安装，RAG 功能将降级为关键词匹配")
 
 
 # ── Embedding function ─────────────────────────────────────────
@@ -115,14 +143,17 @@ class RAGRetriever:
         self._init_chroma()
 
     def _init_chroma(self):
-        """初始化 ChromaDB 持久化客户端"""
-        if not CHROMADB_AVAILABLE:
+        """初始化 ChromaDB 持久化客户端（此时才真正导入 chromadb）"""
+        if not _load_chromadb():
             return
         try:
             os.makedirs(self.persist_dir, exist_ok=True)
+            # 测试可能把 chromadb 换成假对象（此时 ChromaSettings 仍是 None），
+            # 所以按「别名 → 模块属性」取，不在函数里再 import 真包。
+            settings_cls = ChromaSettings or getattr(chromadb, 'Settings', None)
             self._client = chromadb.PersistentClient(
                 path=self.persist_dir,
-                settings=ChromaSettings(anonymized_telemetry=False),
+                settings=settings_cls(anonymized_telemetry=False),
             )
             # TD-108: use multilingual embedding model so Chinese queries
             # match English code chunks. Falls back to ChromaDB default

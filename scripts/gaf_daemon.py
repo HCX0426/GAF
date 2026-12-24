@@ -663,6 +663,7 @@ class ServiceManager:
         cmd = svc["cmd"]
         cwd = svc["cwd"]
         delay = svc.get("delay", 1.0)
+        timeout = svc.get("timeout", delay)
         env = os.environ.copy()
         env.update(svc.get("env", {}))
 
@@ -694,14 +695,31 @@ class ServiceManager:
             info.close_log()
             return False
 
-        # 等待 + 验证
-        time.sleep(delay)
-        if verify_service(name, svc):
-            logger.info("  [%s] 启动成功 (PID=%s)", name, proc.pid)
+        # 等待 + 验证：先给 delay 秒静默期（避免端口未绑就狂探），
+        # 之后每 0.2 s 轮询一次，探到就立刻返回，最多等到 timeout。
+        # 原实现是「固定 sleep(delay) 再探一次」，冷启比 delay 慢时白等。
+        t0 = time.monotonic()
+        time.sleep(min(delay, 0.5))
+        deadline = t0 + timeout
+        ok = False
+        while True:
+            if verify_service(name, svc):
+                ok = True
+                break
+            if proc.poll() is not None:
+                break
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(0.2)
+        elapsed = time.monotonic() - t0
+        if ok:
+            logger.info("  [%s] 就绪 (PID=%s, %.1fs)", name, proc.pid, elapsed)
             return True
-        else:
-            logger.warning("  [%s] 启动但验证未通过 (PID=%s)", name, proc.pid)
-            return True  # 不阻塞后续服务启动
+        if proc.poll() is not None:
+            logger.error("  [%s] 启动即退出 (PID=%s, exit=%s)", name, proc.pid, proc.returncode)
+            return False
+        logger.warning("  [%s] 启动但 %.1fs 内验证未通过 (PID=%s)", name, timeout, proc.pid)
+        return True  # 不阻塞后续服务启动
 
     def start_all(self) -> bool:
         """按依赖顺序启动所有服务."""
