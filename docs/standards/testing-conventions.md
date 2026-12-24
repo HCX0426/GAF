@@ -8,7 +8,7 @@ key_decisions:
   - 前端用 Vitest + jsdom + @testing-library/react，测试文件同级 __tests__/
   - E2E 分两层：Python Playwright（scripts/e2e/scenarios/）+ TypeScript Playwright（frontend/e2e/）
   - 后端覆盖率 fail_under=30（pyproject.toml），前端 vitest 阈值 lines=40
-  - 提交前跑覆盖率（project_rules §3.4 大阶段提交流程）
+  - 覆盖率目前**不进门禁**（手动跑），原因与接入方案见 TD-429
 ---
 
 # GAF Testing Conventions
@@ -205,7 +205,8 @@ npm run test:coverage
 ```
 
 - 阈值起步：lines=40, branches=30, functions=35, statements=40（逐步提高）
-- 提交前必跑（project_rules §3.4）
+- 同样**没有机制在跑**：`npm run test:coverage` 是手动命令，CI 与 pre-commit 都不调它。
+  前端覆盖率不拦 commit（见 TD-429）。
 
 ## 4. E2E 测试规范
 
@@ -444,8 +445,14 @@ def test_create_permission(role, method, expected):
 | 前端 | Vitest coverage | `vitest.config.ts` | lines=40, branches=30, functions=35, statements=40 |
 | E2E | （不统计覆盖率） | — | 场景通过率 100% |
 
-- 提交前必跑覆盖率（project_rules §3.4 大阶段提交流程）
-- 覆盖率不达标 = commit 失败，必须补测试或调低基线（调低需登记 tech-debt）
+- **当前状态：没有机制在跑**。`pyproject.toml` 的 `fail_under = 30` 只是配置，门禁
+  （`gate-manifest.json`）没有 `--cov`、`pre-commit` 没有、CI 也没有；`pytest-cov`
+  未在依赖里。所以上面两个阈值现在不产生任何拦截效果。
+- 需要时手动跑（`.venv\Scripts\python.exe -m coverage run manage.py test` +
+  `coverage report`）；把它接进门禁的方案与代价登记在 TD-429。
+- 一旦真正接入，口径按 `dev-skills/skills/quality-gates/SKILL.md` §6.2
+  （`coverage_checks.py`：分模块地板 + 改动行覆盖率），不要只靠全局 `fail_under`
+  ——平均值高不等于没有文件在烂。
 
 ## §7 agent 节点测试规范
 

@@ -5,18 +5,21 @@ fail_fast: false
 repos:
   - repo: local
     hooks:
-      # === Hook inventory (2026-12-23 精简, 12 → 6):
+      # === Hook inventory (2026-12-23 精简 12 → 6，2026-12-24 再摘 1 → 5):
       #   pre-commit : 2 (gaf-governance-batch / gaf-git-status-check)
       #   manual     : 1 (eslint — CI lint-frontend 依赖它)
       #   pre-push   : 1 (gaf-governance-batch-push)
       #   post-commit: 1 (gaf-post-commit-batch — 含 M3 lesson diff)
-      #   摘除的 6 个: prettier / ruff / mypy（ruff 由 CI ci.yml 直接跑，
+      #   摘除的 7 个: prettier / ruff / mypy（ruff 由 CI ci.yml 直接跑，
       #     prettier 与 mypy 无 CI 兜底但本地收益低于维护成本）,
       #     gaf-audit-scripts（季度手工审计，改用直接跑脚本）,
       #     gaf-lesson-diff-trigger（并入 gaf-post-commit-batch）,
       #     gaf-skip-rate（数据源 .gaf_audit.log 随 --no-verify 禁用停止写入，
-      #     钩子恒通过 = 空转）.
-      #   → 详见 docs/architecture/cross-cutting/pre-commit-stages.md
+      #     钩子恒通过 = 空转）,
+      #     dev-skills-precommit-gate（消费 precommit-manifest.json，但 A 组
+      #     checks: [] 且 B 组无 build，恒定放行 = 空转）.
+      #   ⚠ 本清单以文件里实际的 - id / stages 为准，改 hook 时同步这里；
+      #     正文说明见 docs/architecture/cross-cutting/pre-commit-stages.md
       #
       # === Performance optimization (2026-07-18):
       #   Collapsed 10 governance hooks into 1 batch hook to avoid

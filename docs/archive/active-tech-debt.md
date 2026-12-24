@@ -93,6 +93,32 @@ last_updated: "2026-12-22 (TD-428 闭环: weekly-report 改用 localdate())"
 
 ---
 
+## TD-429: 覆盖率阈值配了但没进门禁，等于没生效 (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P2
+- **登记时间**: 2026-12-24
+- **来源**: 通用层审计发现「文档声称的机制脚本里没有」时顺带查出
+- **症状**: `pyproject.toml` 写了 `fail_under = 30`，`frontend/vitest.config.ts` 写了 lines=40
+  等四项阈值，`testing-conventions.md` 也写「覆盖率不达标 = commit 失败」——但
+  `gate-manifest.json` 的 4 个步骤没有一个带 `--cov`，pre-commit 不跑，
+  `.github/workflows/ci.yml` 的三条 pytest 也不带；`pytest-cov` 根本不在依赖里。
+  也就是说覆盖率从 CI 到本地全程无人测量，阈值恒真。
+- **根因**: 阈值与文档先落地，测量环节后补时漏了——典型「搬一半」，是最安静的死法
+  （配置看着存在、实际空转）
+- **影响**: 覆盖率只会跌不会涨，没人知道真实水位；`fail_under=30` 给人「有守门」的错觉
+- **修复方案**: 二选一，需先量出现状再定——
+  ① 接进门禁：加 `pytest-cov` 依赖，`backend-pytest` 步骤改 `--cov=backend --cov-report=json`，
+  再接通用层 `dev-skills/scripts/coverage_checks.py`（`floor` + `diff` 两把尺子，
+  只靠全局 `fail_under` 挡不住「单个文件烂到底、其余都很高」），需新建 `coverage-checks.json`；
+  ② 明确不接：删掉 `pyproject.toml` 的 `fail_under` 与 vitest 的四项阈值，
+  让配置不再暗示有门禁，`testing-conventions.md` §6 只留手动跑法
+- **验证标准**: 选 ① 时 `gate.py --full` 里能看到覆盖率步骤、故意降覆盖会判红；
+  选 ② 时 `rg -n 'fail_under' pyproject.toml` 为空且文档不再声称「不达标即 commit 失败」
+- **何时修**: 用户决定方向后；优先级 P2（当前不阻塞开发，但会持续误导读数）
+
+---
+
 > 2026-08-26 迁移记录：
 > - TD-395/396/397/398/399 → fixed（spec-2026-08-26 闭环，commit - 等；TD-396 由 2026-08-26 连续 10 次执行全 success 终确）
 > - TD-400 → fixed（loop rotation 实现 + 关闭，commit - / -）

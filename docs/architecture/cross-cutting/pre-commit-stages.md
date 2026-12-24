@@ -60,7 +60,7 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 | `InvalidConfigError: ... line 9, column 7` | `stages` 写在 repo 顶层而非 hook 内 | 删除顶层 `stages:`, 移到每个 hook 的 `stages:` 字段 |
 | `Executable mypy not found` | mypy 未装 (钩子已摘, 只在本地手动跑时出现) | `uv sync` 装齐 dev 依赖后重跑 |
 | ruff 报历史错误 | 老 backend 代码 | 跑 `ruff check --fix` 自动修, 剩余 `# noqa` 注释 |
-| `pre-commit run` 跳过某些 hook | 该 hook 在 manual stage (现在只剩 eslint) | 加 `--hook-stage manual`, 见 §2.2 |
+| `pre-commit run` 跳过某些 hook | 该 hook 在 manual stage (现在只剩 eslint) | 加 `--hook-stage manual`, 见 `.pre-commit-config.yaml` 的 `stages` |
 | pre-commit commit 超时 | N111 反模式 | 加 `wait_ms_before_async=30000` (N119 规则) |
 
 ## 6. 5 层分发 (N95 闭环)

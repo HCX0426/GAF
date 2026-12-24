@@ -131,7 +131,6 @@ SYNC_STATE = AI_MEMORY / "sync-state.json"  # 不再 inline
 ❌ **NEVER** 用 `gaf-commit.sh --no-verify` 期望跳 hook (N105 透传 bug, 必须用 `git commit --no-verify`)
 ❌ **NEVER** bypass 不加 `BYPASS-XXX:` 注释 (违反 §3 3 件套)
 ❌ **NEVER** bypass 后忘跟踪后续 (违反 §4 反思清单)
-❌ **NEVER** 用 `git push --force` 绕过 CI (destructive 永远禁止 → `rules/project_rules.md` §3.1)
 ❌ **NEVER** inline 拼 gitignored 路径 (N106, 违反 SYNC_STATE 常量)
 
 ---

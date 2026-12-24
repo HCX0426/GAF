@@ -169,7 +169,7 @@ created_by: AI|user
 
 > **2026-12-22 技能迁移说明**: 通用技能集已迁到 `dev-skills/` 子模块（L0 入口 `dev-skills/AGENTS.md`，技能在 `dev-skills/skills/`），GAF 专属技能在 `skills/`；`.skills/`、`.trae/`、`sync_skills.py`、`gaf-orchestrator` 均已删除。`lessons/` 内正文与 `related_files` 中的 `.skills/`、`.trae/skills/`、`.trae/rules/`、`sync_skills.py`、`gaf-orchestrator` 一律按历史记录读，**不代表当前路径**；需要现行路径时查本文 §3 与本仓库根 `AGENTS.md`。历史 lesson 不重写。
 
-> **spec-36 (2026-07-19) 清理说明**: 原 ops/ 5 个陈旧文件中 3 个删除 (completed-features/bug-tracker/deletion-queue 已被 docs/ 取代), monthly-health-checks/ 迁到 `docs/health/`; 保留 why-skipped.md 作为脚本输出目标, bypass-patterns.md 已于 2026-12-23 冻结 (无写入方, 仅存档)。原 "运营记录 (bug/feature/bypass)" 职责已由 `docs/archive/completed-features.md` 与 `docs/archive/{active,fixed,wontfix}-tech-debt.md` 取代。
+> **spec-36 (2026-07-19) 清理说明**: 原 ops/ 5 个陈旧文件中 3 个删除 (completed-features/bug-tracker/deletion-queue 已被 docs/ 取代), monthly-health-checks/ 迁到 `docs/health/`; 保留 why-skipped.md 作为脚本输出目标; bypass-patterns.md 已于 2026-12-23 停止新增 (无写入方), 但它仍带 `load_when` 四条触发词、仍会被路由加载, 冻结未真正落地。原 "运营记录 (bug/feature/bypass)" 职责已由 `docs/archive/completed-features.md` 与 `docs/archive/{active,fixed,wontfix}-tech-debt.md` 取代。
 
 **N132 文档职责分离** (2026-06-22, spec-36 2026-07-19 更新):
 - `lessons/` — 单次教训历史 (按 topic 分类, 20 个 topic)
@@ -178,7 +178,7 @@ created_by: AI|user
 - `meta/yn-matrices.md` — Y/N 检查矩阵集中 (从 SKILL.md 移出)
 - `knowledge/` — 业务速查 (什么是 X)
 - `checklists/` — 审计检查清单 (如何审计 X)
-- `ops/` — 审计脚本输出目标 (why-skipped + M2 claimed-activation; bypass-patterns 已冻结仅存档, 运营记录已迁 docs/archive/)
+- `ops/` — 审计脚本输出目标 (why-skipped + M2 claimed-activation; bypass-patterns 停止新增但仍按 `load_when` 加载, 运营记录已迁 docs/archive/)
 - `games/` — 游戏特定速查 (M1.A)
 - `platforms/` — 平台特定速查 (M1.A)
 
