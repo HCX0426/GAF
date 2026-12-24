@@ -77,13 +77,32 @@ def _init_chroma():
         path=str(PERSIST_DIR),
         settings=ChromaSettings(anonymized_telemetry=False),
     )
-    ef = _load_embedding_fn()
+    # 不挂 embedding_function：本脚本一律自己算好向量再以 `embeddings=` 写入
+    # （见 `_embed_texts`），挂了反而让每次 add/count 都去重建一次 ONNX 模型。
     collection = client.get_or_create_collection(
         name=COLLECTION_NAME,
         metadata={"hnsw:space": "cosine"},
-        embedding_function=ef,
     )
     return client, collection
+
+
+def _embed_texts(texts: List[str]) -> List[Any]:
+    """Embed a batch once, so ChromaDB never re-instantiates the model.
+
+    ChromaDB 每次 `add(documents=...)` 都会重建 embedding function；模型加载是
+    秒级的固定开销（见 `_build_or_update` 里一次性写入处的说明）。这里自己调一次，
+    把向量以 `embeddings=` 传进 `add`。
+
+    返回 numpy float32 数组而非 list：`list(np.float32)` 是 `list[np.float32]`，
+    ChromaDB 的校验只认 `list[float]` / `ndarray`，会直接报
+    "Expected embeddings to be a list of floats or ints"。
+    """
+    import numpy as np
+
+    ef = _load_embedding_fn()
+    if ef is None:
+        raise RuntimeError("embedding function unavailable")
+    return [np.asarray(vec, dtype=np.float32) for vec in ef(texts)]
 
 
 def _load_state() -> Dict[str, Dict[str, Any]]:
@@ -172,6 +191,10 @@ def _build_or_update(rebuild: bool = False) -> Dict[str, int]:
 
     stats = {"total_files": len(files), "indexed_files": 0, "skipped_files": 0, "total_chunks": 0, "errors": 0}
 
+    pending_docs: List[str] = []
+    pending_ids: List[str] = []
+    pending_metas: List[Dict[str, str]] = []
+
     for label, file_path in files:
         try:
             rel = str(file_path.relative_to(REPO_ROOT))
@@ -196,30 +219,35 @@ def _build_or_update(rebuild: bool = False) -> Dict[str, int]:
             text = file_path.read_text(encoding="utf-8")
             sections = _split_markdown_sections(text)
 
-            doc_ids: List[str] = []
+            # 只攒数据，embedding 与写入在循环外一次性做完 —— 见下方 pending 说明。
+            batch_docs: List[str] = []
+            batch_ids: List[str] = []
+            batch_metas: List[Dict[str, str]] = []
+            seen_ids: set[str] = set()
             for title, section_content in sections:
                 slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-") or "untitled"
                 doc_id = _doc_id(file_path, slug)
                 # Skip near-empty sections (pollute cosine search)
                 if len(section_content.strip()) < 20:
                     continue
-                try:
-                    collection.add(
-                        documents=[section_content],
-                        ids=[doc_id],
-                        metadatas=[{
-                            "filepath": rel,
-                            "filename": file_path.name,
-                            "source": label,
-                            "section": title,
-                        }],
-                    )
-                    doc_ids.append(doc_id)
-                    stats["total_chunks"] += 1
-                except Exception as e:
-                    logger.warning("Failed to index section %s: %s", doc_id, e)
-                    stats["errors"] += 1
+                # 同一文件里重名标题（或无标题的 untitled）会撞同一个 doc_id；
+                # 批量 add 会整批被拒（Expected IDs to be unique），所以先加后缀去重。
+                if doc_id in seen_ids:
+                    suffix = 2
+                    while f"{doc_id}--{suffix}" in seen_ids:
+                        suffix += 1
+                    doc_id = f"{doc_id}--{suffix}"
+                seen_ids.add(doc_id)
+                batch_docs.append(section_content)
+                batch_ids.append(doc_id)
+                batch_metas.append({
+                    "filepath": rel,
+                    "filename": file_path.name,
+                    "source": label,
+                    "section": title,
+                })
 
+            doc_ids = batch_ids
             new_state[rel] = {
                 "mtime": mtime,
                 "hash": content_hash,
@@ -227,10 +255,39 @@ def _build_or_update(rebuild: bool = False) -> Dict[str, int]:
                 "indexed_at": _dt.datetime.now().isoformat(timespec="seconds"),
             }
             stats["indexed_files"] += 1
+            if batch_ids:
+                pending_docs.extend(batch_docs)
+                pending_ids.extend(batch_ids)
+                pending_metas.extend(batch_metas)
 
         except Exception as e:
             logger.warning("Failed to process %s: %s", file_path, e)
             stats["errors"] += 1
+
+    # 一次性 embed + 一次性写入。
+    #
+    # 慢在哪：ChromaDB 每次 `collection.add(documents=...)` 都会把 embedding function
+    # 重新实例化，而 Fastembed 的构造要重新加载 ONNX 模型与 tokenizer。逐节 add 是
+    # 588 次构造（实测 33 分钟未跑完）；按文件 add 是 100 次构造（实测 263s，其中
+    # 176s 花在 `onnx_embedding.__init__`）。向量自己算好再以 `embeddings=` 传进去，
+    # ChromaDB 就不进 embedding 路径，全库只构造一次模型。
+    #
+    # 失败粒度：整批失败会丢本轮的增量写入，但 state 只在成功后才落盘，下次重跑会
+    # 重新索引这些文件，不会留下「state 说已索引、库里却没有」的假象。
+    if pending_ids:
+        try:
+            embeddings = _embed_texts(pending_docs)
+            collection.add(
+                ids=pending_ids,
+                embeddings=embeddings,
+                metadatas=pending_metas,
+                documents=pending_docs,
+            )
+            stats["total_chunks"] = len(pending_ids)
+        except Exception as e:
+            logger.warning("Failed to index %d sections: %s", len(pending_ids), e)
+            stats["errors"] += 1
+            return {**stats, "indexed_files": 0, "aborted": True}
 
     _save_state(new_state)
     return stats

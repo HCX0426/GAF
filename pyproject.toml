@@ -168,8 +168,8 @@ python_files = ["tests.py", "test_*.py", "*_tests.py"]
 # Add backend/ to sys.path so Django settings module (config.settings.test)
 # is importable when pytest runs from repo root (N150 pre-existing config fix).
 pythonpath = ["backend"]
-# Centralize cache under .cache/ (see [tool.ruff] comment for rationale).
-cache_dir = ".cache/pytest"
+# 注意: 这里曾经写着 `cache_dir = ".cache/pytest"` —— pytest 根本不认这个 key
+# (只认 `-o cache_dir=...`), 每次启动都吐一条 Unknown config option 警告。
 # Bare `pytest` at the repo root collects these three suites. Explicit paths
 # (CI, scripts) still take precedence. worker/ has an __init__.py so its tests
 # import as worker.tests instead of colliding with backend/tests.
@@ -187,7 +187,9 @@ markers = [
 # Note: `markexpr` is not a pytest option (plugin-only); the standard
 # way is addopts with -m. `-o addopts=""` (N194 scripts-tests runs)
 # intentionally clears this so e2e scenarios can be selected manually.
-addopts = ["-m", "not e2e"]
+# `-n 4` 与 CI 口径一致(ci.yml 三个 job 都是 `-n 4`); 实测 scripts/tests 31.3s→18.6s。
+# 显式传 `-n 0` 可退回串行。
+addopts = ["-m", "not e2e", "-n", "4"]
 
 [tool.coverage.run]
 source = ["backend"]

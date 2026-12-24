@@ -4,10 +4,16 @@
 同时把 scripts/{bootstrap,hooks,lessons} 子目录也加到 sys.path,
 让 bare import (如 `import check_session_active`) 在脚本移到子目录后继续工作。
 """
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# scripts/tests/ 不查 RAG，但 backend 的 app.ready() 会起 daemon 线程加载 fastembed
+# ONNX（注释自述 holds the GIL for tens of seconds）。关掉后整套快 3–7s。
+# backend/conftest.py 早已这么做，这里补齐。
+os.environ.setdefault("GAF_DISABLE_RAG_WARMUP", "1")
 
 # 把 GAF/ 仓库根加到 sys.path (含 scripts/ 包, 可用 `from scripts.xxx import yyy`)
 _REPO_ROOT = Path(__file__).resolve().parents[1]
