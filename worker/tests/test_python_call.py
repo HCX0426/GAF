@@ -31,28 +31,11 @@ pytestmark = pytest.mark.unit
 # ============================================================
 
 @pytest.fixture
-def mock_context():
-    """Mock PipelineContext with variables dict + custom_tasks_base_dir."""
-    ctx = MagicMock()
-    ctx.variables = {}
-    ctx.device = MagicMock()
-    ctx.device.device_id = "test-device-001"
-    ctx.debug_mode = False
-    ctx.custom_tasks_base_dir = "."
-    # python_call 用 getattr(ctx, "_leaked_thread_count", 0) 读;
-    # MagicMock 自动创建属性会返回 MagicMock 实例,导致 > int 比较失败。
-    # 显式初始化为 0,模拟真实 PipelineContext 行为。
-    ctx._leaked_thread_count = 0
-
-    def set_var(key, value):
-        ctx.variables[key] = value
-
-    def get_var(key, default=None):
-        return ctx.variables.get(key, default)
-
-    ctx.set_variable.side_effect = set_var
-    ctx.get_variable.side_effect = get_var
-    return ctx
+def mock_context(base_mock_context):
+    """python_call 用 `{{device.device_id}}` 当缓存键，需要一个带 id 的 device。"""
+    base_mock_context.device = MagicMock()
+    base_mock_context.device.device_id = "test-device-001"
+    return base_mock_context
 
 
 @pytest.fixture

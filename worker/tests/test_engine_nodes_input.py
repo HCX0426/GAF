@@ -26,37 +26,6 @@ from engine.node import PIPELINE_NODE_REGISTRY
 
 pytestmark = pytest.mark.unit
 
-# ============================================================
-# Fixtures
-# ============================================================
-
-@pytest.fixture
-def mock_context():
-    """Build a mock PipelineContext with variables dict."""
-    ctx = MagicMock()
-    ctx.variables = {}
-    ctx.device = None
-    # N191 §10.10 (AI 可调试性, 2026-07-27): 显式设 None 避免 MagicMock
-    # 默认属性被 wheel/multi_touch/multi_scroll/click 等节点的
-    # `getattr(context, 'coord_transformer', None)` 拿到 MagicMock 实例
-    # (truthy), 走 transformer 路径调用 convert_original_to_current_client
-    # 返回 MagicMock 导致 unpack 失败。与 test_target_resolution.py 一致。
-    ctx.coord_transformer = None
-    ctx.coord_system = ""
-    ctx.structured_logger = None
-    ctx.device_type = ""
-    ctx.transformer_id = ""
-
-    def set_var(key, value):
-        ctx.variables[key] = value
-
-    def get_var(key, default=None):
-        return ctx.variables.get(key, default)
-
-    ctx.set_variable.side_effect = set_var
-    ctx.get_variable.side_effect = get_var
-    return ctx
-
 
 def _make_node(node_cls, node_id="test_node", config=None):
     return node_cls(

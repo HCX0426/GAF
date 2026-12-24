@@ -30,26 +30,6 @@ pytestmark = pytest.mark.unit
 # Fixtures
 # ============================================================
 
-@pytest.fixture
-def mock_context():
-    """Build a mock PipelineContext with variables dict."""
-    ctx = MagicMock()
-    ctx.variables = {}
-    ctx.device = None
-    ctx.debug_mode = False
-    ctx.coord_transformer = None
-
-    def set_var(key, value):
-        ctx.variables[key] = value
-
-    def get_var(key, default=None):
-        return ctx.variables.get(key, default)
-
-    ctx.set_variable.side_effect = set_var
-    ctx.get_variable.side_effect = get_var
-    return ctx
-
-
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch):
     """Patch time.sleep in nodes that sleep, so tests run fast."""

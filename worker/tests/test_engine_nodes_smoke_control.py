@@ -34,30 +34,6 @@ from engine.node import PIPELINE_NODE_REGISTRY
 
 pytestmark = pytest.mark.unit
 
-# ============================================================
-# Fixtures
-# ============================================================
-
-@pytest.fixture
-def mock_context():
-    """Build a mock PipelineContext with variables dict."""
-    ctx = MagicMock()
-    ctx.variables = {}
-    ctx.device = None
-    ctx.debug_mode = False
-    ctx.execution_history = []
-    ctx.coord_transformer = None
-
-    def set_var(key, value):
-        ctx.variables[key] = value
-
-    def get_var(key, default=None):
-        return ctx.variables.get(key, default)
-
-    ctx.set_variable.side_effect = set_var
-    ctx.get_variable.side_effect = get_var
-    return ctx
-
 
 def _make_node(node_type, node_id="test_node", config=None, next_node_id=None):
     return PIPELINE_NODE_REGISTRY[node_type].from_dict({

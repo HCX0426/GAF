@@ -41,6 +41,61 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 import pytest
 
 
+@pytest.fixture
+def base_mock_context():
+    """Mock ``PipelineContext`` 的超集默认值 —— 全 ``worker/tests/`` 共用一份。
+
+    此前这份构造在 10 个测试文件里各抄一遍，副本之间逐渐分叉（有的漏
+    ``execution_history``、有的漏 ``_leaked_thread_count``），于是同一个节点
+    在不同文件里拿到的 context 形状不一致，测试表现也就跟着不一致。这里取
+    **各副本的并集**，逐条都对应一个真实原因，不是防御性堆砌：
+
+    * ``coord_transformer=None`` / ``coord_system=""`` / ``structured_logger=None``
+      / ``device_type=""`` / ``transformer_id=""``：N191 §10.10（2026-07-27）。
+      MagicMock 对未设属性会自动造 truthy 的 Mock，于是 click/swipe/wheel 等节点
+      的 ``getattr(ctx, "coord_transformer", None)`` 拿到 Mock，走 transformer 分支
+      调 ``convert_original_to_current_client``，返回值 unpack 失败。
+    * ``custom_tasks_base_dir="."`` 与 ``_leaked_thread_count=0``：``python_call``
+      用 ``getattr`` 读这两个，Mock 值会让路径拼接与 ``> int`` 比较失败。
+    * ``variables`` + ``set_variable`` / ``get_variable`` 的 ``side_effect``：节点靠
+      这两个方法读写变量表，光有 dict 不够。
+
+    需要偏离默认值的用例自己 ``@pytest.fixture def mock_context(base_mock_context)``
+    覆盖（例如 ``test_python_call`` 要带 ``device_id`` 的 device、
+    ``test_uia_control_nodes`` 要 ``coord_system="legacy"``）。
+    """
+    from unittest.mock import MagicMock
+
+    ctx = MagicMock()
+    ctx.variables = {}
+    ctx.device = None
+    ctx.debug_mode = False
+    ctx.execution_history = []
+    ctx.coord_transformer = None
+    ctx.coord_system = ""
+    ctx.structured_logger = None
+    ctx.device_type = ""
+    ctx.transformer_id = ""
+    ctx.custom_tasks_base_dir = "."
+    ctx._leaked_thread_count = 0
+
+    def set_var(key, value):
+        ctx.variables[key] = value
+
+    def get_var(key, default=None):
+        return ctx.variables.get(key, default)
+
+    ctx.set_variable.side_effect = set_var
+    ctx.get_variable.side_effect = get_var
+    return ctx
+
+
+@pytest.fixture
+def mock_context(base_mock_context):
+    """默认形状的 context；偏离默认值的文件自己覆盖本 fixture。"""
+    return base_mock_context
+
+
 @pytest.fixture(autouse=True)
 def _structured_logger_to_tmp(tmp_path, monkeypatch):
     """Redirect all StructuredLogger output to a per-test tmp directory.

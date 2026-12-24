@@ -27,19 +27,10 @@ pytestmark = pytest.mark.unit
 
 
 @pytest.fixture
-def mock_context():
-    """Build a mock PipelineContext with variables dict."""
-    ctx = MagicMock()
-    ctx.variables = {}
-    ctx.device = None
-    ctx.debug_mode = False
-    ctx.coord_system = "legacy"
-
-    def set_var(key, value):
-        ctx.variables[key] = value
-
-    ctx.set_variable.side_effect = set_var
-    return ctx
+def mock_context(base_mock_context):
+    """UIA 节点按 legacy 坐标系取控件矩形。"""
+    base_mock_context.coord_system = "legacy"
+    return base_mock_context
 
 
 def _make_node(node_type, node_id="uia_node", config=None):
