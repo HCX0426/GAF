@@ -140,7 +140,7 @@ def _ensure_min_ai_memory(repo: Path) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# 7 scenarios (spec/tasks.md §3.2.2)
+# Registered scenarios — authoritative list is `run_all.py --list` (not counted here)
 # ---------------------------------------------------------------------------
 
 @register("cold_start")

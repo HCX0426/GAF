@@ -26,9 +26,9 @@
 
 | 项 | 内容 |
 |---|---|
-| 触发 | `bash scripts/gaf_init.sh` 启动时 |
+| 触发 | `pwsh scripts/gaf_init.ps1` 启动时 (Linux/macOS: `bash scripts/gaf_init.sh`) |
 | 内容 | `meta/failure-modes.md` (active N## 条目) |
-| 机制 | gaf_init.sh 步骤 4.5 硬 grep `^\| N[0-9]+` 数量 (failure-modes.md 表格格式), ≥ 5 才算通过 |
+| 机制 | `gaf_init.ps1` 步骤 3.7 硬 grep `## Active` 段内 `^\| N[0-9]+` 行数 (failure-modes.md 表格格式), ≥ 5 才算通过 |
 | 失败 | exit 1 (硬约束, 不允许 fallback) |
 
 ### L2 — 任务路由加载 (< 5s)
@@ -42,22 +42,24 @@
 
 ### L3 — 任务按需加载 (< 10s)
 
+> 下表路径除标 `repo:` 者外均相对 `.ai-memory/` 根解析。
+
 | 触发场景 | 加载文件 | 命令 |
 |---------|---------|------|
-| 涉及版本/依赖/TS 严格选项 | `docs/reference/version-compat.md` | Read |
+| 涉及版本/依赖/TS 严格选项 | `repo:docs/reference/version-compat.md` | Read |
 | 涉及 docs/ 设计文档 | `meta/docs-index.md` | Read |
-| 涉及 CLI 命令速查 | `docs/reference/cli-cheatsheet.md` | Read |
-| 涉及跨层数据流 | `docs/reference/data-flow.md` | Read |
+| 涉及 CLI 命令速查 | `repo:docs/reference/cli-cheatsheet.md` | Read |
+| 涉及跨层数据流 | `repo:docs/reference/data-flow.md` | Read |
 | 查 spec_id 索引 | `ref/spec-index.md` | Read |
-| 改 backend model/serializer | `yn-matrices/archived-yn-matrices/_cross-layer-sync.md` (N112) | Read |
-| 跑长命令 (pytest/migrate/pip) | `yn-matrices/archived-yn-matrices/_ai-autonomy.md` (N111) | Read |
-| 审计文档状态 (标 ✅/🔧/❌) | `yn-matrices/archived-yn-matrices/_honest-status.md` (N128/N129/N130) | Read |
-| pre-commit hook 失败 | `yn-matrices/_workflow-commit.md` §7 (N91/N150) | Read |
-| 改 sync 脚本 | `yn-matrices/archived-yn-matrices/_misc.md` §concurrency (N116) | Read |
-| 写测试 | `yn-matrices/_testing.md` (N118) | Read |
+| 改 backend model/serializer | `meta/yn-matrices/archived-yn-matrices/_cross-layer-sync.md` (N112) | Read |
+| 跑长命令 (pytest/migrate/pip) | `meta/yn-matrices/archived-yn-matrices/_ai-autonomy.md` (N111) | Read |
+| 审计文档状态 (标 ✅/🔧/❌) | `meta/yn-matrices/archived-yn-matrices/_honest-status.md` (N128/N129/N130) | Read |
+| pre-commit hook 失败 | `meta/yn-matrices/_workflow-commit.md` §7 (N91/N150) | Read |
+| 改 sync 脚本 | `meta/yn-matrices/archived-yn-matrices/_misc.md` §concurrency (N116) | Read |
+| 写测试 | `meta/yn-matrices/_testing.md` (N118) | Read |
 | bug 修复 | `lessons/<n##>.md` | `sync_ai_memory.py --query <topic>` |
-| 前端 i18n | `yn-matrices/archived-yn-matrices/_ai-autonomy.md` (§N127 i18n 子段) | Read |
-| commit 前/任务完成前反思 | `yn-matrices.md` (索引) + `yn-matrices/_<topic>.md` + 分级口径 `dev-skills/docs/code-standards.md`「任务反思分级清单」 | Read |
+| 前端 i18n | `meta/yn-matrices/archived-yn-matrices/_ai-autonomy.md` (§N127 i18n 子段) | Read |
+| commit 前/任务完成前反思 | `meta/yn-matrices.md` (索引) + `meta/yn-matrices/_<topic>.md` + 分级口径 `dev-skills/docs/code-standards.md`「任务反思分级清单」 | Read |
 
 > **v9.5 (2026-07-21)**: `docs/reference/tech-stack.md` 从 L3 升级为 L2 硬加载 (用户反馈 "ai 每次都要找技术环境"), 详见 §Part 1 L2 段
 
@@ -188,8 +190,9 @@
 
 ### 命令使用（N111/N160 — Shell 约束见 env-hardrules.md §Shell / project_rules §3）
 
-> git 暂存与提交口径（`git add <specific>`、暂存后 `git status` 二次确认、`-m` 而非 `-F`）是通用纪律，
-> 单一权威源在 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」；本节只留 GAF 专属部分。
+> git 暂存与提交口径（`git add <specific>` 逐个显式暂存、暂存后 `git status` 二次确认、message 单行 `-m`、
+> 禁 `--no-verify`）是通用纪律，单一权威源在 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」；
+> 本节只留 GAF 专属部分。
 
 - ❌ 禁止 `pytest -v` / 用非 gaf 环境跑代码 / 多行 `python -c` / `&&` 链式 / bash heredoc (N165) → ✅ `pytest -q`; `.venv\Scripts\python.exe`; 写临时 .py; `;` 分隔
 - ❌ 禁止每子任务 1 commit / 重复启动 dev server / 命令失败直接换 / 杀超时放弃目标 → ✅ 按 spec 粒度提交 (§3.4); 先查已在运行 (N155); 先根因分析; 换方式继续 (N111 §3.5)

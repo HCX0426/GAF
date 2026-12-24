@@ -315,35 +315,24 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 取舍理由（为什么折叠、为什么两条必须独立、静态检查为什么不在门禁里）见
 `docs/architecture/cross-cutting/pre-commit-stages.md`。
 
-### 9.5 gaf_init.sh 工作流入口
+### 9.5 gaf_init 工作流入口
 
-**位置**: `scripts/gaf_init.sh`
+**位置**: `scripts/gaf_init.ps1`（Windows，需 PowerShell 7+）/ `scripts/gaf_init.sh`（Linux/macOS，同一套步骤）
 **触发**: AI 任务开工前 (硬约束入口)
 **两种模式**:
-- `bash scripts/gaf_init.sh` (默认 --fast): L1 硬加载 + session active, < 1s
-- `bash scripts/gaf_init.sh --full`: + pre-commit install + sync_ai_memory + dev-skills 挂载校验 + docs-index + doc_health_check, ~10s
+- `pwsh scripts/gaf_init.ps1` (默认 --fast): L1 硬加载 + L2 文件清单校验 + session active, < 1s
+- `pwsh scripts/gaf_init.ps1 --full`: 先跑 full-only 块再跑 fast 块, ~10s
 
-**fast mode 步骤** (v9.0):
-1. UTF-8 强制 (N92 CJK garble fix) — `PYTHONIOENCODING=utf-8` + `PYTHONUTF8=1`
-   (Python UTF-8 Mode, 等价 `-X utf8`; 覆盖 stdin/stdout/stderr + file IO,
-   对齐 TEST_SFCAPI_LANGUAGE 三防线, 2026-08-15)
-2. `.venv` 环境校验
-3. dep 校验 (yaml/watchdog/click)
-4. **L1 硬加载 failure-modes.md** (grep N## entries, ≥ 5 才通过, exit 1 fallback)
-5. **L2 量化校验 ai-operating-handbook.md** (红线模式 ≥ 20 行, 警告非阻塞)
-6. **P5 治本机制**: failure-modes.md 正文 ≤ `p5_max_lines` (frontmatter 字段, 默认 170)
-7. evidence 目录创建 (3-step templates)
-8. session active 创建 (24h TTL, 跨平台 binding)
+步骤序列与实现细节**以脚本头部 docstring 为准**（本节不抄步骤表，避免两处漂移）。
 
-**full mode 额外步骤** (在 fast 之前跑):
-- pre-commit 自动安装 + hook 自动安装
-- sync_ai_memory 自动跑
-- dev-skills 挂载校验 (`dev-skills/AGENTS.md` 存在性, 缺失提示 `git submodule update --init dev-skills`; 原 `sync_skills --check` 分发校验已随 `.skills/` 迁移删除)
-- sync_session_context 自动生成 .ai-memory/ref/session-context.md
-- build_memory_index (C1 hybrid search, chromadb)
-- sync_docs_index --check (90 天 stale 警告)
-- doc_health_check (7 维度扫描, < 2s)
-- L2 file existence check
+**fast 块必含**: UTF-8 强制 (N92) → `.venv` 校验 (N188) → dep 校验 → L1 硬加载
+`failure-modes.md`（失败 exit 1，不许 fallback）→ L2 文件清单校验（缺失仅 WARN）
+→ P5 正文行数上限（frontmatter `p5_max_lines`，脚本兜底 190）→ session active (24h TTL)。
+
+**full-only 块额外做**: pre-commit 自动安装 + hook 安装、sync_ai_memory、dev-skills 挂载校验
+(`dev-skills/AGENTS.md` 存在性, 缺失提示 `git submodule update --init dev-skills`)、
+sync_session_context、build_memory_index (C1 hybrid search, chromadb)、
+sync_docs_index --check (90 天 stale 警告)、doc_health_check (7 维度扫描, < 2s)。
 
 ### 9.6 AI 任务工作流 (dev-skills 通用集 + GAF 专属技能)
 
@@ -352,14 +341,14 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 > 下面按现结构描述。
 
 ```
-1. bash scripts/gaf_init.sh (硬约束入口)
+1. pwsh scripts/gaf_init.ps1 (硬约束入口; Linux/macOS 用 bash scripts/gaf_init.sh)
 2. 入口规则: dev-skills/AGENTS.md (L0) + 本文件 AGENTS.md (GAF 专属规则)
 3. L2 硬加载 (v9.5): ai-operating-handbook.md + tech-stack.md (本文件)
 4. 通用开发任务: 按 dev-skills/AGENTS.md §2 的路由表找该读哪份 SKILL.md
 5. 流水线任务诊断: skills/pipeline-task-diagnosis/SKILL.md (GAF 专属)
 6. L3 按需加载: sync_ai_memory.py --query <symptom> + version-compat.md + docs-index.md
 7. 执行: 写代码 + 3 步 evidence + lessons (如新坑)
-8. commit: 按 §3.4 spec 粒度自决 commit，走 `bash scripts/gaf-commit.sh -m "..."`（session 校验 + 拒绝 `--no-verify`；bash 由 Git for Windows 提供，不在 PATH 时用其绝对路径，用法见 `docs/reference/cli-cheatsheet.md`）
+8. commit: 按 §3.4 spec 粒度自决 commit，直接 `git commit -m "..."`（不要 `--no-verify`；session 校验已由 pre-commit 的 `check_session_active` 覆盖；`gaf-commit.sh` 仅 Linux/macOS 需要）
 9. 反思: dev-skills/docs/code-standards.md「任务反思分级清单」(小/中/大分级)
 ```
 

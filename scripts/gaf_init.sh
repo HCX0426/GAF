@@ -179,14 +179,6 @@ if [[ "$L2_MISSING" -eq 0 ]]; then
     echo "✅ [$MODE] L2 hard-load OK: ai-operating-handbook.md + tech-stack.md (v9.5)"
 fi
 
-# 3.7.2. (TD-324 spec-86, 2026-07-22) N181 紧急评估警告 — Active N## > 70 硬阈值
-# 非阻塞, 仅 WARN (project_rules.md §4.12); 详细评估跑 n181_retirement_eval.py
-N181_THRESHOLD=70
-if [[ "$N_COUNT" -gt "$N181_THRESHOLD" ]]; then
-    echo "⚠️ [$MODE] N181 紧急评估: Active N## $N_COUNT > $N181_THRESHOLD 硬阈值"
-    echo "   (project_rules.md §4.12) — 跑 .venv/bin/python scripts/governance/n181_retirement_eval.py 评估退役候选"
-fi
-
 # 3.7.1. (spec 2026-07-17-ai-meta-rules-eval-and-fix Phase 2) L2 量化校验 — ai-operating-handbook.md Part 2 红线模式 grep
 # 失败行为: 警告 (非 exit 1, 因 L2 内容是 soft guidance, 与 L1 硬约束区分)
 # 阈值 20 行 (当前 40+, 留 50% 安全余量)
@@ -203,14 +195,14 @@ else
     echo "⚠️ [$MODE] L2 文件缺失: $L2_FILE"
 fi
 
-# P5 治本机制 (2026-07-16): failure-modes.md 正文 ≤ p5_max_lines 行 (frontmatter 字段, 默认 120, TD-167 单一权威源)
+# P5 治本机制 (2026-07-16): failure-modes.md 正文 ≤ p5_max_lines 行 (frontmatter 字段, fallback 190, TD-167 单一权威源)
 # 计算方式: 总行数 - frontmatter 行数 (frontmatter 以 --- 开始和结束)
 FM_TOTAL=$(wc -l < .ai-memory/meta/failure-modes.md 2>/dev/null | tr -cd '0-9' || echo 0)
 FM_FRONTMATTER=$(awk '/^---$/{c++; if(c==2) exit} END{print NR+0}' .ai-memory/meta/failure-modes.md 2>/dev/null | tr -cd '0-9' || echo 0)
 FM_LINES=$(( ${FM_TOTAL:-0} - ${FM_FRONTMATTER:-0} ))
 # Read p5_max_lines from frontmatter (single source of truth, TD-167)
 FM_P5_MAX=$(awk '/^---$/{c++; next} c==1 && /^p5_max_lines:/ {gsub(/[^0-9]/, "", $2); print $2; exit}' .ai-memory/meta/failure-modes.md 2>/dev/null || echo "")
-FM_P5_MAX=${FM_P5_MAX:-120}
+FM_P5_MAX=${FM_P5_MAX:-190}
 if [[ "$FM_LINES" -gt "$FM_P5_MAX" ]]; then
     echo "⚠️ [$MODE] P5 警告: failure-modes.md 正文 $FM_LINES 行 (总 $FM_TOTAL - frontmatter $FM_FRONTMATTER) > $FM_P5_MAX 行硬上限"
     echo "   修复: .venv/bin/python scripts/lessons/promote_lessons.py --enforce-limits --apply"

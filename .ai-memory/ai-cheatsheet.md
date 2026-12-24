@@ -8,10 +8,6 @@
 - Agent tests: `.venv\Scripts\python.exe -m pytest worker/tests/ -p no:django -o addopts=""` (2.5min vs 2h, disables pytest-django)
 - Backend tests: `.venv\Scripts\python.exe -m pytest backend/` (needs Django, no -p no:django needed)
 
-## Shell (PowerShell)
-> 硬约束全文在 `rules/env-hardrules.md` §Shell (N190)，此处不复述。
-- `conda run -n gaf` doesn't support multi-line `-c` — write temp .py file
-
 ## 跨层约束
 - API version from `GAF_API_PREFIX` env var, never hardcode `/api/v2` <!-- meta: {last_used: "2026-08-06", trigger_count: 0, expire_days: 90} -->
 - URL route paths from `APP_ROUTES` mapping, never hardcode in `config/urls.py` <!-- meta: {last_used: "2026-08-06", trigger_count: 0, expire_days: 90} -->

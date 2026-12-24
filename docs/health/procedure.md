@@ -1,12 +1,12 @@
 ---
-summary: GAF 月度健康检查指南 — 全面 19 类可执行检查项 (G 类已迁自动 spec-41, C1/H1/I1/N1 已迁自动 spec-45, 月度跑 74 项)
-applies_to: [backend, frontend, agent, project]
-last_updated: 2026-08-28
+summary: GAF 月度健康检查指南 — 共 19 类可执行检查项，月度跑其中 18 类 71 项（G 类与 C1/H1/I1/N1 已迁自动，映射见下方迁移说明）
+applies_to: [backend, frontend, worker, project]
+last_updated: 2026-12-24
 ---
 
 > **spec-44 迁移说明 (2026-07-20)**: G 类 (文档与 AI 记忆一致性) 8 项已迁自动,
 > 由 `scripts/governance/doc_health_check.py` (spec-41) 7 维度静态检查覆盖,
-> 通过 `gaf_init.sh` 在每次对话开头自动跑。月度检查时**跳过 G 类**, 只跑其他 18 类 (76 项)。
+> 通过 `gaf_init.sh` 在每次对话开头自动跑。月度检查时**跳过 G 类**, 只跑其余 18 类 (71 项)。
 >
 > 迁移映射 (G 项 → spec-41 维度):
 > - G1 (docs/ 索引校验) → d7_index_consistency + d5_frontmatter
@@ -28,7 +28,7 @@ last_updated: 2026-08-28
 > - C1 (活跃 TD 数量) → check_c1_active_td (active.md 统计)
 > - H1 (Git 工作树状态) → check_h1_git_status (git status + 敏感文件)
 > - I1 (巨型文件检测) → check_i1_large_files (per_dir 阈值, 跳过 .generated.)
-> - N1 (空目录扫描) → check_n1_empty_dirs (含空文件检测, N2 合并到 N1)
+> - N1 (空目录 / 空文件扫描) → check_n1_empty_dirs (空目录与空文件同一次扫描)
 >
 > 跑法: `python scripts/governance/monthly_health_check.py` (输出 `.cache/monthly_health_report.json`)
 >
@@ -89,9 +89,13 @@ last_updated: 2026-08-28
 - **默认终端**：PowerShell 7.x
 - **后端目录**：`backend/`
 - **前端目录**：`frontend/`
-- **Agent 目录**：`agent/`
+- **Worker 目录**：`worker/`（旧名 `agent/`，2026 年改名，别按旧路径找）
 - 命令统一用 `.venv\Scripts\python.exe`（下方示例已按此写）
-- 前端命令需先 `cd frontend`
+- **`.venv` 只住在仓库根**，`backend/` `frontend/` `worker/` 下都没有。所以：
+  - 跑 Python 一律 `cd D:\code\GAF` 再用 `.venv\Scripts\python.exe`；Django 管理命令写
+    `.venv\Scripts\python.exe backend\manage.py <cmd>`（`manage.py` 自己把 `backend/` 放进
+    `sys.path`，settings 模块名仍是 `config.settings.*`）
+  - 只有前端命令才 `cd D:\code\GAF\frontend`（`npx` / `npm` 从 `frontend/node_modules` 解析，与 `.venv` 无关）
 
 ## 检查项总览
 
@@ -103,20 +107,20 @@ last_updated: 2026-08-28
 | D | 依赖管理 | 4 | 3 min |
 | E | 数据库健康 | 3 | 2 min |
 | F | API 契约一致性 | 5 | 6 min |
-| G | 文档与 AI 记忆一致性 ✅ 已迁自动 (spec-41, 月度跳过) | 8 | 5 min |
+| G | 文档与 AI 记忆一致性 ✅ 已迁自动 (spec-41, 月度跳过) | 8 (月度跑 0) | 5 min |
 | H | Git 卫生 ✅ H1 已迁自动 (spec-45) | 4 (月度跑 3) | 1 min |
 | I | 代码质量 ✅ I1 已迁自动 (spec-45) | 7 (月度跑 6) | 6 min |
 | J | 安全检查 | 6 | 4 min |
 | K | 部署就绪度 | 3 | 2 min |
 | L | 跨平台一致性 | 3 | 3 min |
-| M | 架构一致性 | 5 | 5 min |
-| N | 项目卫生 (空目录/空文件) ✅ N1 已迁自动 (spec-45) | 2 (月度跑 1) | 1 min |
+| M | 架构一致性 | 7 | 6 min |
+| N | 项目卫生 (空目录/空文件) ✅ N1 已迁自动 (spec-45) | 1 (月度跑 0) | 1 min |
 | O | 真实设备验证 | 3 | 5 min |
-| P | 日志健康 | 6 | 5 min |
+| P | 日志健康 | 4 | 5 min |
 | Q | 前端 i18n 完整性 | 3 | 5 min |
 | R | 前端交互冒烟测试 | 5 | 7 min |
 | S | 前端组件库兼容性 | 2 | 3 min |
-| **合计** | | **86 (月度跑 74)** | **~90-105 min (月度 ~75-90 min)** |
+| **合计** | **19 类** | **83 (月度跑 71)** | **~85-100 min (月度 ~72-85 min)** |
 
 ---
 
@@ -124,8 +128,8 @@ last_updated: 2026-08-28
 
 ### A1. Backend Django check
 ```powershell
-cd D:\code\GAF\backend
-.venv\Scripts\python.exe manage.py check
+cd D:\code\GAF
+.venv\Scripts\python.exe backend\manage.py check
 ```
 - ✅ 0 errors
 - ❌ 记录错误数 + 具体错误信息
@@ -161,8 +165,8 @@ cd D:\code\GAF
 
 ### B1. Backend 测试
 ```powershell
-cd D:\code\GAF\backend
-.venv\Scripts\python.exe manage.py test --verbosity 1
+cd D:\code\GAF
+.venv\Scripts\python.exe backend\manage.py test --verbosity 1
 ```
 - ✅ 全部通过
 - ❌ 记录失败数 + 失败的测试名
@@ -193,10 +197,9 @@ cd D:\code\GAF
 > **新增于 2026-07**：skills 测试用 `my_published` 但 API 用 `my-published` 导致 404
 
 ```powershell
-# Grep 后端 @action url_path 声明
-cd D:\code\GAF\backend
-# 搜索 @action.*url_path 模式，提取 url_path 值
-# 然后对比测试文件中的 URL 路径
+# 从仓库根搜索 @action.*url_path，再对比测试里的 URL 路径
+cd D:\code\GAF
+rg -n "@action\(.*url_path=" backend --type py
 ```
 - 检查所有 `@action(url_path='...')` 声明的 `url_path` 值
 - 对比 `tests/` 目录中测试代码使用的 URL 路径
@@ -291,16 +294,16 @@ npm audit
 
 ### E1. Migration 应用状态
 ```powershell
-cd D:\code\GAF\backend
-.venv\Scripts\python.exe manage.py showmigrations
+cd D:\code\GAF
+.venv\Scripts\python.exe backend\manage.py showmigrations
 ```
 - ✅ 所有 migration 标记 `[X]`
 - ❌ 有 `[ ]` 未应用的 migration
 
 ### E2. Migration drift 检测
 ```powershell
-cd D:\code\GAF\backend
-.venv\Scripts\python.exe manage.py makemigrations --dry-run
+cd D:\code\GAF
+.venv\Scripts\python.exe backend\manage.py makemigrations --dry-run
 ```
 - ✅ "No changes detected"
 - ❌ 有未生成的 migration（模型与 migration 不一致）
@@ -329,7 +332,7 @@ git diff src/types/api.generated.ts
 # Grep 检查每个 app 的 urls.py，确认显式 path() 在 include(router.urls) 之前
 # 搜索模式：include\(router.urls\) 之前的 path() 声明
 ```
-- 抽查 `pipeline/urls.py`（TD-074 修复点）、`tasks/urls.py`、`agents/urls.py`
+- 抽查 `backend/pipeline/urls.py`（TD-074 修复点）、`backend/tasks/urls.py`、`backend/workers/urls.py`
 - ❌ 发现 `include(router.urls)` 在显式 `path()` 之前 = 潜在 405 bug
 
 ### F3. 权限矩阵一致性
@@ -346,12 +349,12 @@ git diff src/types/api.generated.ts
 > **新增于 2026-07**：gamestate app URL 双前缀 `/api/v2/gamestate/gamestate/rules/`（TD-100）
 
 ```powershell
-cd D:\code\GAF\backend
 # Find URL patterns where app name matches the prefix (double prefix anti-pattern)
 # Pattern: path('appname/', include('appname.urls'))
-rg "path\(['\"](\w+)/['\"],\s*include\(['\"]\1\." --type py
+cd D:\code\GAF
+rg -n "path\(['\"](\w+)/['\"],\s*include\(['\"]\1\." backend --type py
 # Also check router.register with redundant prefix
-rg "router\.register\(r'(\w+)/" --type py
+rg -n "router\.register\(r'(\w+)/" backend --type py
 ```
 - ✅ 0 matches (no double prefixes)
 - ❌ Any match = URL like `/api/v2/gamestate/gamestate/rules/` (app name + router prefix duplicate)
@@ -427,11 +430,11 @@ uv run --no-sync python dev-skills/scripts/gate.py --manifest gate-manifest.json
 ```powershell
 cd D:\code\GAF
 # Extract all Skill(name='...') references from rules/docs
-rg "Skill\(name=['\"](\w+)['\"]\)" dev-skills/skills/ rules/ docs/ --type md
-# For each skill name found, verify it exists
-# Test-Path dev-skills/skills/<name>/SKILL.md
+rg "Skill\(name=['\"](\w+)['\"]\)" rules/ docs/ dev-skills/skills/ --type md
+# 技能分两层：通用技能在 dev-skills/skills/，项目专属技能在 skills/
+Get-ChildItem dev-skills\skills, skills -Directory | Select-Object Name
 ```
-- ✅ All referenced skills exist in `dev-skills/skills/` (项目专属技能在 `skills/`)
+- ✅ 被引用的技能名在两层技能目录之一里能对上（通用 → `dev-skills/skills/`，项目专属 → `skills/`）
 - ❌ Any referenced skill missing = AI will fail when calling it
 - ✅ TD-101 已闭环: frontend-design/web-design-guidelines 引用已从 project_rules.md 移除，原 §4.7（**已删节**）改为引用 `docs/standards/frontend-conventions.md`（单一权威源）
 
@@ -524,7 +527,7 @@ git log origin/main..main --oneline
 ```
 - 抽查 backend/ frontend/src/ worker/src/ 下 .py / .ts / .tsx 文件
 - ⚠️ > 500 行的文件需评估拆分
-- 重点检查：`backend/resources/views.py`（历史 1129 行）、`backend/agents/views.py`
+- 重点检查：`backend/resources/views.py`（历史 1129 行）、`backend/workers/views.py`
 
 ### I2. ESLint 警告
 ```powershell
@@ -536,8 +539,9 @@ npx eslint src/ --quiet
 
 ### I3. Ruff 检查（后端）
 ```powershell
-cd D:\code\GAF\backend
-.venv\Scripts\ruff.exe check . --exclude migrations
+cd D:\code\GAF
+# migration 目录已由 pyproject.toml 的 extend-exclude（backend/*/migrations/*）排除
+.venv\Scripts\ruff.exe check backend
 ```
 - ✅ 0 errors
 - ⚠️ 记录 warning 数
@@ -564,8 +568,8 @@ cd D:\code\GAF
 
 ```powershell
 # 搜索 _release_ / .release() / .close() / .cleanup() 等资源释放方法
-cd D:\code\GAF\worker\src
-# 检查 set_xxx / switch_xxx / update_xxx 方法是否释放所有关联资源
+cd D:\code\GAF
+# 在 worker\src 下检查 set_xxx / switch_xxx / update_xxx 是否释放所有关联资源
 ```
 - 检查所有 `set_xxx()` / `switch_xxx()` / `update_xxx()` 方法
 - 确认方法内释放了所有关联资源（不只是当前活跃的那一个）
@@ -577,8 +581,8 @@ cd D:\code\GAF\worker\src
 
 ```powershell
 # 搜索 @retry 装饰器修饰的方法
-cd D:\code\GAF\worker\src
-# 检查被修饰方法内是否有状态标志修改（if not self._connected: return）
+cd D:\code\GAF
+# 在 worker\src 下检查被 @retry 修饰的方法是否修改状态标志
 ```
 - 检查所有 `@retry_network` / `@retry` 装饰的方法
 - 确认 except 块中的状态标志修改不会阻止重试装饰器重新进入
@@ -619,9 +623,9 @@ git ls-files | Select-String -Pattern "\.env$|\.key$|\.pem$|credentials"
 > **新增于 2026-07**：前端承诺"30 天自动登录"但后端 REFRESH_TOKEN_LIFETIME 默认 7 天
 
 ```powershell
-cd D:\code\GAF\backend
-# Check JWT refresh token lifetime
-.venv\Scripts\python.exe -c "import os; os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings.dev'); import django; django.setup(); from django.conf import settings; print(f'REFRESH_TOKEN_LIFETIME={settings.SIMPLE_JWT[\"REFRESH_TOKEN_LIFETIME\"]}'); print(f'GAF_REMEMBER_ME_DAYS={getattr(settings,\"GAF_REMEMBER_ME_DAYS\",\"NOT SET\")}')"
+cd D:\code\GAF
+# Check JWT refresh token lifetime（manage.py 负责把 backend/ 放进 sys.path）
+.venv\Scripts\python.exe backend\manage.py shell -v 0 -c "from django.conf import settings; print('REFRESH_TOKEN_LIFETIME=', settings.SIMPLE_JWT['REFRESH_TOKEN_LIFETIME']); print('GAF_REMEMBER_ME_DAYS=', getattr(settings, 'GAF_REMEMBER_ME_DAYS', 'NOT SET'))"
 # Check frontend remember_me promise
 cd D:\code\GAF\frontend
 rg 'remember|记住|30' src/ --type tsx -i | Select-String -NotMatch 'comment'
@@ -632,7 +636,6 @@ rg 'remember|记住|30' src/ --type tsx -i | Select-String -NotMatch 'comment'
 
 ### J6. refresh token 流程实测
 ```powershell
-cd D:\code\GAF\backend
 # Start backend if not running
 # Login to get refresh token
 $body = @{ username='admin'; password='admin123'; remember_me=$true } | ConvertTo-Json
@@ -662,16 +665,16 @@ try {
 
 ### K1. Django 部署检查
 ```powershell
-cd D:\code\GAF\backend
-.venv\Scripts\python.exe manage.py check --deploy
+cd D:\code\GAF
+.venv\Scripts\python.exe backend\manage.py check --deploy
 ```
 - ✅ 0 warnings
 - ⚠️ 记录 warning 数（开发环境可接受，生产需修复）
 
 ### K2. 静态文件收集
 ```powershell
-cd D:\code\GAF\backend
-.venv\Scripts\python.exe manage.py collectstatic --dry-run
+cd D:\code\GAF
+.venv\Scripts\python.exe backend\manage.py collectstatic --dry-run
 ```
 - ✅ 收集成功
 - ❌ 收集失败（记录错误）
@@ -695,7 +698,7 @@ cd D:\code\GAF
 
 ### L2. 平台抽象接口完整性
 - 检查 `worker/src/platforms/` 下是否有 Windows / macOS / Linux 三个目录
-- 确认每个平台都实现了抽象接口（ScreenshotHandler / InputHandler 等）
+- 确认每个平台实现都继承 `worker/src/devices/base.py` 的 `BaseDevice(ABC)`，并把它的抽象方法全部实现（Windows 侧见 `worker/src/platforms/windows/device.py` 的 `WindowsDevice`）
 - ⚠️ 缺失平台实现需登记
 
 ### L3. 硬编码路径检查
@@ -713,10 +716,11 @@ cd D:\code\GAF
 ```powershell
 # 检查 platforms/ 目录结构
 cd D:\code\GAF
-# worker/src/platforms/ 应有 base.py (抽象接口) + windows/ (实现)
+# 抽象基类在 worker/src/devices/base.py 的 BaseDevice(ABC)；worker/src/platforms/windows/ 放 WindowsDevice 实现
 ```
-- 检查 `worker/src/platforms/base.py` 是否定义了所有抽象接口（ScreenshotHandler / InputHandler / DeviceDiscoverer）
-- 检查 `worker/src/platforms/windows/` 是否实现了所有抽象方法
+- 抽象基类住 `worker/src/devices/base.py` 的 `BaseDevice`（`worker/src/platforms/` 下**没有** `base.py`；
+  `worker/src/platforms/__init__.py` 是空文件）。检查它的抽象方法是否都被
+  `worker/src/platforms/windows/` 里的 `WindowsDevice` 实现
 - ❌ 抽象接口与实现不匹配 = 架构违反
 - ⚠️ macOS/Linux 目录缺失需登记（项目当前仅支持 Windows 可接受）
 
@@ -728,23 +732,24 @@ cd D:\code\GAF
 ```
 - ❌ `platforms/` 之外的代码直接调用 Win32 API = 违反 project_rules.md §2.0 核心约束
 - 检查范围：`backend/`、`worker/src/`（排除 `platforms/`）
-- 白名单：`backend/agent_client.py` 中通过平台抽象层间接调用是允许的
+- 白名单：`backend/device_bridge/` 内通过 `platforms/` 间接调用是允许的（Win32 封装就住 `backend/device_bridge/platforms/windows/`；旧文档写的 `backend/agent_client.py` 早已不存在）
 
 ### M3. 模块间依赖方向
 ```powershell
-# 检查是否有循环导入
-cd D:\code\GAF\backend
-.venv\Scripts\python.exe -c "import importlib; [importlib.import_module(app) for app in ['accounts','agents','tasks','pipeline','resources','skills','protocol','device_bridge']]"
+# 检查是否有循环导入：app 清单直接从 INSTALLED_APPS 派生，别手写（手写的这份曾含已删除的 agents）
+cd D:\code\GAF
+.venv\Scripts\python.exe backend\manage.py shell -c "import importlib; from django.conf import settings; [importlib.import_module(a) for a in settings.INSTALLED_APPS if '.' not in a]; print('OK')"
 ```
 - ✅ 所有 app 可独立导入
 - ❌ 循环导入 = 架构设计问题
-- 依赖方向应遵循：`accounts` ← `agents` ← `tasks` ← `pipeline` ← `protocol`
+- 依赖方向应遵循：`accounts` ← `workers` ← `tasks` ← `pipeline` ← `protocol`
+  （`agents` 已并入 `workers`；`backend/agents/` 不存在）
 - `device_bridge` 应作为独立基础设施层，不被业务 app 反向依赖
 
 ### M4. API URL 路由挂载规范
 ```powershell
 # 检查每个 app 的 urls.py 是否遵循 URL 路由约定
-cd D:\code\GAF\backend
+cd D:\code\GAF
 # 搜索 include(router.urls) 和 path() 的顺序
 ```
 - 检查所有 `urls.py` 中显式 `path()` 是否在 `include(router.urls)` 之前
@@ -754,7 +759,7 @@ cd D:\code\GAF\backend
 
 ### M5. 设计文档与代码同步
 ```powershell
-# 检查 architecture-overview.md 中描述的模块是否都存在
+# 检查 architecture/overview.md 中描述的模块是否都存在
 cd D:\code\GAF
 # 对比 docs/architecture/overview.md 中的模块列表与实际代码
 ```
@@ -771,24 +776,24 @@ cd D:\code\GAF
 ```powershell
 cd D:\code\GAF
 # 权威源对照抽查（每月至少 1 个模块集群，优先最近变更过的模块）
-# ① app 计数 vs INSTALLED_APPS
+# ① app 计数 vs INSTALLED_APPS（本地 app = 不含点号的条目，被注释掉的已合并 app 不算）
 rg 'Django App|个后端 app|个 Django app' docs/architecture/
-rg '"' backend/config/settings/base.py | Select-String -Pattern 'apps[0-9]'  # 手动数 INSTALLED_APPS 本地 app 行
+.venv\Scripts\python.exe -c "import re; src=open('backend/config/settings/base.py',encoding='utf-8').read(); block=src.split('INSTALLED_APPS = [')[1].split(']')[0]; apps=[m for m in re.findall(r'^\s+\"([\w.]+)\",', block, re.M) if '.' not in m]; print(len(apps), apps)"
 # ② API 端点名 vs 各 app urls.py router 注册名（2026-08-28 已校准 qa-sessions/llm-usage-logs）
 rg 'qa/[a-z-]+' docs/architecture/features-overview.md
-# ③ WS 路径 vs config/app_info.py WS_AGENT_PATH
+# ③ WS 路径 vs backend/config/app_info.py WS_AGENT_PATH
 rg '/ws/[a-z/]+' docs/ | Select-String -NotMatch '已删除|legacy'
 # ④ hook 数量/检查项 vs .pre-commit-config.yaml + gaf_governance_batch.py CHECKS
-rg 'id: |项检查|检查项' .pre-commit-config.yaml docs/reference/tech-stack.md
+rg 'id: ' .pre-commit-config.yaml
 # ⑤ 版本号 vs package.json / requirements/*.txt / app_info.py APP_VERSION
-rg 'React \d|版本必须|^\|.*\d\.\d' docs/reference/tech-stack.md
+rg -n 'React [0-9]|版本必须|^\|.*[0-9]\.[0-9]' docs/reference/tech-stack.md   # 只看版本表 / 兼容性约束行；依赖清单表头不含版本号，命中属于正常
 # ⑥ 状态枚举 vs models / serializers 定义
 rg 'enum|枚举' docs/business/ | Select-String -Pattern 'status|State'
 ```
 
 - ✅ 抽查项全部与代码一致
 - ❌ 文档事实断言 ≠ 代码 = 文档漂移 → 修正文档；若系代码改动未同步文档，登记 doc-code 断链
-- 依据权威源：`INSTALLED_APPS` / 各 app `urls.py` / `config/app_info.py` / `.pre-commit-config.yaml` + `gaf_governance_batch.py CHECKS` / `package.json`+`requirements/*.txt` / models+serializers
+- 依据权威源：`INSTALLED_APPS` / 各 app `urls.py` / `backend/config/app_info.py` / `.pre-commit-config.yaml` + `gaf_governance_batch.py CHECKS` / `package.json`+`requirements/*.txt` / models+serializers
 
 ### M7. Git 冲突标记残留扫描
 > **新增于 2026-08-28**：`docs/reference/performance-baseline.md` 残留未解决的 `<<<<<<< Updated upstream` 合并/stash 冲突标记被提交（已于 2026-08-28 清理并合并两侧时间线）
@@ -807,35 +812,24 @@ rg '^<<<<<<<|^=======$|^>>>>>>>' docs/ .ai-memory/ dev-skills/ rules/ --type md
 
 > **新增于 2026-07**：检查项目中的空目录和空文件，防止残留垃圾
 
-### N1. 空目录扫描 ✅ 已迁自动 (spec-45, 2026-07-20)
+### N1. 空目录 / 空文件扫描 ✅ 已迁自动 (spec-45, 2026-07-20)
 
-> **✅ 已迁自动 (spec-45)**: check_n1_empty_dirs (monthly_health_check.py)
-> 跑法: `python scripts/governance/monthly_health_check.py`
-> 覆盖: 空目录 + 空文件 (N2 合并到 N1)
-> 跳过: .git / .cache / node_modules / __pycache__ / .venv / .trash / MagicMock / debug 目录
+> **✅ 已迁自动 (spec-45)**: `check_n1_empty_dirs` (monthly_health_check.py)，空目录与空文件同一次扫描覆盖
+> 跑法: `.venv\Scripts\python.exe scripts\governance\monthly_health_check.py`
+> 跳过目录: .git / .cache / node_modules / __pycache__ / .venv / .trash / MagicMock / debug
 > 跳过空文件: .gitkeep / .keep / __init__.py / *.lock (intentional)
 
 ```powershell
-# 扫描项目中的空目录（排除 .git, node_modules, __pycache__, .gitignore 的目录）
+# 手动复查（输出「空目录」与「空文件」两段）
 cd D:\code\GAF
-.venv\Scripts\python.exe scripts/scan_empty.py D:\code\GAF
+.venv\Scripts\python.exe scripts\scan_empty.py D:\code\GAF
 ```
-- ✅ 无空目录（gitignore 的运行时目录如 logs/、media/ 可接受）
-- ❌ 有空目录 = 残留垃圾或缺失 .gitkeep
-- 处理规则：
+- ✅ 无空目录、无意外空文件（gitignore 的运行时目录如 logs/、media/ 可接受）
+- ❌ 有空目录 = 残留垃圾或缺失 `.gitkeep`
   - 运行时目录（logs/、media/、plugins_data/）→ 添加 `.gitkeep`
   - 残留目录（重构后的孤儿目录）→ 删除
   - 占位目录（未来要用的）→ 添加 `.gitkeep` + README 说明
-
-### N2. 空文件扫描
-```powershell
-# 扫描项目中的空文件（排除 __init__.py, .gitkeep, .keep 等）
-cd D:\code\GAF
-.venv\Scripts\python.exe scripts/scan_empty.py D:\code\GAF
-```
-- ✅ 无意外空文件
 - ❌ 有空文件 = 残留 scaffold 或未完成的文件
-- 处理规则：
   - 空 scaffold 文件（如 `serializers.py` 从未使用）→ 删除
   - 空占位文件（如 icon 文件被引用但无数据）→ 保留并标注 TODO
   - 空测试文件 → 添加 TODO stub 或删除
@@ -861,8 +855,8 @@ adb devices
 ### O2. 设备扫描 API 真实测试
 ```powershell
 # 启动后端，调用设备扫描 API，验证能发现真实模拟器
-cd D:\code\GAF\backend
-.venv\Scripts\python.exe manage.py runserver
+cd D:\code\GAF
+.venv\Scripts\python.exe backend\manage.py runserver
 # 另一终端：
 $token = (Invoke-WebRequest -Uri "http://localhost:8000/api/v2/accounts/auth/login/" -Method POST -Body '{"username":"admin","password":"admin123"}' -ContentType "application/json" -UseBasicParsing).Content | ConvertFrom-Json | Select -ExpandProperty access
 Invoke-WebRequest -Uri "http://localhost:8000/api/v2/devices/scan/?type=all" -Headers @{Authorization="Bearer $token"} -UseBasicParsing
@@ -887,75 +881,44 @@ Invoke-WebRequest -Uri "http://localhost:8000/api/v2/devices/$deviceId/screensho
 
 ## P. 日志健康
 
-> **新增于 2026-07**：日志架构修复（dedup + 7天TTL + 实时广播 + 死代码清除）后，月度检查日志系统健康状态，防止日志管道断裂、堆积或退化
+> **新增于 2026-07**：日志架构改造后，月度检查日志系统健康状态，防止日志管道断裂、堆积或退化。
+> **2026-12-24 校准**：日志事实源已从 `LogEntry` 表迁到 `FileLogHandler` 落盘文件（DB 只读层），
+> 原 P2/P3（`LogEntry` 行数、dedup 比例、TTL 清理任务）随之删除并重排编号：
+> 旧 P4→P2（实时广播）、旧 P5→P3（错误聚集）、旧 P6→P4（死代码残留）。
 
-### P1. 日志总量与保留期
+### P1. 文件日志落盘与归档保留
 
-```powershell
-cd D:\code\GAF\backend
-# 写临时脚本查询 LogEntry 总量 + 按天分布 + 最早记录
-Set-Content -Path '_check_logs.py' -Value @'
-import os, django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.dev')
-django.setup()
-from core.models import LogEntry
-from django.utils import timezone
-from datetime import timedelta
-total = LogEntry.objects.count()
-threshold = timezone.now() - timedelta(days=7)
-overdue = LogEntry.objects.filter(last_seen__lt=threshold).count()
-earliest = LogEntry.objects.order_by('first_seen').first()
-print(f"total={total} overdue(>7d)={overdue}")
-if earliest:
-    print(f"earliest_first_seen={earliest.first_seen}")
-@
-.venv\Scripts\python.exe _check_logs.py
-Remove-Item _check_logs.py
-```
-- ✅ overdue = 0（TTL 清理任务正常工作）
-- ⚠️ total > 10000 需关注（日志产生过快，可能 dedup 失效或系统有异常）
-- ❌ overdue > 0 = TTL 清理任务未执行（celery beat 未配置或 worker 未运行）
-- ❌ earliest_first_seen 超过 7 天 = 清理任务失效
-
-### P2. Dedup 有效性
+> **2026-12-24 重写**：原 P1/P2/P3 查的是 `LogEntry` 表。该表自 spec §2.2 起**不再写入**，
+> `cleanup_old_logs` 任务已在代码注释标记的 F12 (2026-07-31) 删除（见 `backend/config/celery.py:55-56` 与
+> `backend/gaf_core/models.py` 的 deprecated 说明），原判定恒真/恒假。现在的日志事实源是
+> `FileLogHandler` 落盘的 `<DEBUG_DIR>/<yyyyMMdd>/<execution_dir>/run.log`，本项改查文件链路。
 
 ```powershell
-cd D:\code\GAF\backend
-Set-Content -Path '_check_dedup.py' -Value @'
-import os, django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.dev')
-django.setup()
-from core.models import LogEntry
-from django.db.models import Sum
-total = LogEntry.objects.count()
-aggregated = LogEntry.objects.aggregate(total_occ=Sum('occurrence_count'))
-deduped = LogEntry.objects.filter(occurrence_count__gt=1).count()
-print(f"rows={total} total_occurrences={aggregated['total_occ'] or 0} deduped_rows={deduped}")
-ratio = (aggregated['total_occ'] or 0) / total * 100 if total else 0
-print(f"dedup_ratio={ratio:.1f}%")
-@
-.venv\Scripts\python.exe _check_dedup.py
-Remove-Item _check_dedup.py
+cd D:\code\GAF
+# 1. 配置侧：日志根目录 + 归档保留天数
+.venv\Scripts\python.exe backend\manage.py shell -v 0 -c "from django.conf import settings; print('DEBUG_DIR=', settings.DEBUG_DIR); print('ARCHIVE_RETENTION_DAYS=', settings.DEBUG_ARCHIVE_RETENTION_DAYS)"
+# 2. 落盘侧：最近 3 天每天的 run.log / django.log 数量
+Get-ChildItem debug -Directory | Where-Object Name -Match '^\d{8}$' | Sort-Object Name -Descending |
+  Select-Object -First 3 | ForEach-Object {
+    "{0}: run.log={1} django.log={2}" -f $_.Name,
+      (Get-ChildItem $_.FullName -Recurse -Filter run.log -ErrorAction SilentlyContinue).Count,
+      (Get-ChildItem $_.FullName -Recurse -Filter django.log -ErrorAction SilentlyContinue).Count
+  }
+# 3. 归档侧：超过保留天数的归档文件应为 0（cleanup-old-archives 每日 03:30 跑）
+$days = 30
+Get-ChildItem debug\archives -Recurse -File -ErrorAction SilentlyContinue |
+  Where-Object LastWriteTime -lt (Get-Date).AddDays(-$days) | Measure-Object
 ```
-- ✅ deduped_rows > 0（dedup 机制在工作）
-- ⚠️ dedup_ratio > 80% 需关注（同一错误高频重复，系统有持续性问题）
-- ❌ deduped_rows = 0 + total_occurrences = total = dedup 未生效（fingerprint 计算或查询有 bug）
+- ✅ 归档目录无超过保留天数的文件（`cleanup-old-archives` 正常）
+- ✅ 有执行的日子能查到 `run.log` 或 `django.log`（`FileLogHandler` 正常落盘）
+- ⚠️ 连续多天 0 个日志文件但系统有执行 = 落盘链路可能断开，查 `config/settings/base.py` 的 `LOGGING` 段
+- ❌ 有超期归档 = `cleanup-old-archives` 未执行。本机 2026-12-24 实测就有 494 个 8 月的
+  `.tar.gz` 留着——开发机常不开 celery beat，所以这一条先当「本机环境提醒」，
+  只有部署环境（beat 常驻）出现才算 bug
+- ❌ `LogEntry` 行数仍在增长 = 有代码绕过 `FileLogHandler` 写回只读表（该表 2026-07-31 起真只读），
+  用 `.venv\Scripts\python.exe backend\manage.py shell -v 0 -c "from gaf_core.models import LogEntry; print(LogEntry.objects.count())"` 对比上期数值
 
-### P3. TTL 清理任务状态
-
-```powershell
-cd D:\code\GAF\backend
-# 1. 检查 celery beat 是否注册了 cleanup-old-logs 任务
-.venv\Scripts\python.exe -c "from config.celery import app; print([name for name in app.conf.beat_schedule if 'log' in name])"
-# 2. 检查 LOG_RETENTION_DAYS 配置
-.venv\Scripts\python.exe -c "import os; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.dev'); import django; django.setup(); from django.conf import settings; print(getattr(settings, 'LOG_RETENTION_DAYS', 'NOT SET'))"
-```
-- ✅ celery beat 输出含 `cleanup-old-logs`
-- ✅ LOG_RETENTION_DAYS 输出 7（或配置值）
-- ❌ celery beat 无 `cleanup-old-logs` = beat_schedule 未注册
-- ❌ LOG_RETENTION_DAYS 输出 NOT SET = 配置丢失
-
-### P4. 实时广播链路完整性
+### P2. 实时广播链路完整性
 
 ```powershell
 cd D:\code\GAF
@@ -965,35 +928,29 @@ cd D:\code\GAF
 # Grep consumers.py 中 LOGS_GROUP 引用
 # 3. 检查 routing.py 中 /ws/logs/ 路由是否存在
 ```
-- 检查 `backend/core/handlers.py` 的 `DatabaseLogHandler` 是否有 `_broadcast_to_logs_group()` 方法
+- 检查 `backend/gaf_core/handlers.py` 的 `FileLogHandler`（`DatabaseLogHandler` 只是它的别名）是否有 `_broadcast_to_logs_group()` 方法
 - 检查 `backend/protocol/consumers.py` 的 `LogStreamConsumer` 是否 join `LOGS_GROUP`
 - 检查 `backend/protocol/routing.py` 是否有 `ws/logs/` 路由
 - ❌ 任一环节缺失 = 实时广播链路断裂（日志中心页面不会实时更新）
 
-### P5. 高频错误日志聚集分析
+### P3. 高频错误日志聚集分析
 
 ```powershell
-cd D:\code\GAF\backend
-Set-Content -Path '_check_top.py' -Value @'
-import os, django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings.dev')
-django.setup()
-from core.models import LogEntry
-top = LogEntry.objects.filter(level__in=['ERROR','CRITICAL']).order_by('-occurrence_count')[:10]
-for e in top:
-    print(f"occ={e.occurrence_count} level={e.level} source={e.source} msg={e.message[:100]}")
-if not top:
-    print("no error logs")
-@
-.venv\Scripts\python.exe _check_top.py
-Remove-Item _check_top.py
+cd D:\code\GAF
+# 从文件日志里挑出最近 7 天出现次数最多的 ERROR/CRITICAL（按 traceback 首行聚合）
+Get-ChildItem debug -Directory | Where-Object Name -Match '^\d{8}$' |
+  Where-Object { [datetime]::ParseExact($_.Name, 'yyyyMMdd', $null) -gt (Get-Date).AddDays(-7) } |
+  ForEach-Object { Get-ChildItem $_.FullName -Recurse -Include run.log, django.log -ErrorAction SilentlyContinue } |
+  Select-String -Pattern 'ERROR|CRITICAL' |
+  ForEach-Object { ($_.Line -split ' - ', 3)[-1] } |
+  Group-Object | Sort-Object Count -Descending | Select-Object -First 10 Count, Name
 ```
-- 列出 occurrence_count 最高的 10 条 ERROR/CRITICAL 日志
-- ⚠️ 单条 occurrence_count > 100 = 持续性错误未修复，需登记 TD
-- ⚠️ 同一 source 的高频错误 = 模块级问题
-- 重点排查：`agent` 来源（agent 连接问题）、`protocol` 来源（WebSocket 断连）、`device_bridge` 来源（ADB 调用失败）
+- 列出最近 7 天出现次数最多的 10 条错误
+- ⚠️ 单条出现 > 100 次 = 持续性错误未修复，需登记 TD
+- ⚠️ 集中在同一 source 前缀（`protocol` / `device_bridge` / `tasks`）= 模块级问题
+- 重点排查：`worker` 来源（worker 连接问题）、`protocol` 来源（WebSocket 断连）、`device_bridge` 来源（ADB 调用失败）
 
-### P6. 死代码残留检查
+### P4. 死代码残留检查
 
 ```powershell
 cd D:\code\GAF
@@ -1028,28 +985,35 @@ rg '>[A-Z][a-z]+ [A-Z]?[a-z]+<' src/ --type tsx
 - Exclude: comments (`//` / `/* */`), `import` statements, `interface`/`type` declarations, `console.log` strings
 
 ### Q2. i18n key 四语言对齐
+> **2026-12-24 重写**：旧脚本读 `src/i18n/locales/{zh,en,ja,ko}.ts`，这四个文件不存在。
+> 实际是按模块拆成 46 个 `.ts`，每个文件里并列 `'zh-CN' / 'en-US' / 'ja-JP' / 'ko-KR'` 四个分片。
 ```powershell
-cd D:\code\GAF\frontend
-# Export key sets from each locale and diff
-.venv\Scripts\python.exe -c "
-import re, sys
-files = ['src/i18n/locales/zh.ts','src/i18n/locales/en.ts','src/i18n/locales/ja.ts','src/i18n/locales/ko.ts']
-keys = {}
+cd D:\code\GAF
+$py = @'
+import re, glob
+LOCALES = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
+keys = {l: set() for l in LOCALES}
+files = sorted(glob.glob('frontend/src/i18n/locales/*.ts'))
 for f in files:
-    with open(f, encoding='utf-8') as fh:
-        content = fh.read()
-    lang = f.split('/')[-1].replace('.ts','')
-    keys[lang] = set(re.findall(r\"'([a-zA-Z_.]+)':\", content))
-base = keys['zh']
-for lang, ks in keys.items():
-    missing = base - ks
-    extra = ks - base
-    if missing: print(f'{lang} missing {len(missing)} keys: {list(missing)[:5]}')
-    if extra: print(f'{lang} extra {len(extra)} keys')
-"
+    content = open(f, encoding='utf-8').read()
+    parts = re.split(r"'(zh-CN|en-US|ja-JP|ko-KR)'\s*:\s*\{", content)
+    for i in range(1, len(parts) - 1, 2):
+        keys[parts[i]] |= set(re.findall(r"^\s*'([^']+)'\s*:", parts[i + 1], re.M))
+print('files=', len(files), {l: len(keys[l]) for l in LOCALES})
+base = keys['zh-CN']
+for lang in LOCALES[1:]:
+    missing = base - keys[lang]
+    extra = keys[lang] - base
+    print(f'{lang} missing {len(missing)} extra {len(extra)}', sorted(missing)[:5], sorted(extra)[:5])
+'@
+.venv\Scripts\python.exe -c $py
 ```
-- ✅ All 4 locales have identical key sets
-- ❌ Any locale missing keys = fallback to default language for those keys
+- ✅ 四种语言的 key 集合完全一致
+- ❌ 某语言缺 key = 该处回退到默认语言；多出 key = 死键，顺手删
+- 2026-12-24 实测基线：zh-CN 4033 / en-US 4029 / ja-JP 4033 / ko-KR 4019；
+  缺键 ko-KR 15 个、en-US 5 个、ja-JP 3 个（`monitors.col_rule_kind` 三种语言都缺，先补这个）；
+  `gameProfiles.btn_dispatch_for_window` 三种语言都多出来，是死键
+
 
 ### Q3. useTranslation 导入来源验证
 ```powershell
@@ -1080,7 +1044,9 @@ cd D:\code\GAF
 ```powershell
 cd D:\code\GAF
 .venv\Scripts\python.exe scripts/e2e/run_all.py
-# Runs all 5 scenarios: browser_login / console_verify / console_monitor / ai_qa_chat / devices_control_mode
+# 场景清单以 .venv\Scripts\python.exe scripts/e2e/run_all.py --list 为准（2026-12-24 实测 11 个：
+# cold_start / new_feature / bug_fix / documentation / refactor / cross_repo /
+# browser_login / devices_control_mode / ai_qa_chat / full_routes / collaboration）
 ```
 - ✅ All scenarios pass
 - ❌ Any scenario fails = UI navigation/interaction broken
@@ -1151,7 +1117,7 @@ npm info antd peerDependencies
 
 > **执行时间**：YYYY-MM-DD HH:MM
 > **执行者**：AI / 开发者
-> **总项数**：86 | **通过**：XX | **失败**：XX | **需关注**：XX
+> **总项数**：71（月度实跑；含 G 类与已迁自动项共 83） | **通过**：XX | **失败**：XX | **需关注**：XX
 > **通过率**：XX%
 > **预估风险等级**：低 / 中 / 高
 
@@ -1162,7 +1128,7 @@ npm info antd peerDependencies
 | A 构建与类型 | 4 | | | |
 | B 测试套件 | 7 | | | |
 | ... | | | | |
-| P 日志健康 | 6 | | | |
+| P 日志健康 | 4 | | | |
 | Q 前端 i18n 完整性 | 3 | | | |
 | R 前端交互冒烟测试 | 5 | | | |
 | S 前端组件库兼容性 | 2 | | | |

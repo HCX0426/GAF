@@ -99,6 +99,7 @@ repos:
         args:
           - --select
           - hooks.check_deps_sync
+          - bootstrap.sync_docs_index
           - bootstrap.scan_scripts_vs_readme
           - lessons.promote_lessons
           - governance.sync_spec_index

@@ -20,7 +20,7 @@ last_manual_edit: 2026-07-23
 
 > **单一权威源** (v9.0+): 本文件只保留 N## 索引（N## + 主题 + 硬约束 1 行 + lesson 链接）; 详细触发/检测/兜底/根因/预防在 `lessons/<n##>.md`; Y/N 矩阵分片到 `yn-matrices/_<topic>.md`; 教训分类在 `lessons/README.md`
 > **L1 硬加载**: `gaf_init.sh` grep `^| N[0-9]` ≥ 5 才算过
-> **P5 治本硬约束**: 本文件正文 ≤ `p5_max_lines` (当前 190) 行 (不含 frontmatter), 超过触发 `promote_lessons.py --enforce-limits` 自动归档未被 yn-matrices 引用的 N## (注: 代码常量 FAILURE_MODES_MAX_LINES 需同步, 见 TD-312)
+> **P5 治本硬约束**: 本文件正文 ≤ `p5_max_lines` (当前 190) 行 (不含 frontmatter), 超过触发 `promote_lessons.py --enforce-limits` 自动归档未被 yn-matrices 引用的 N## (与代码常量 `FAILURE_MODES_MAX_LINES` 已同步)
 
 ## 归档流程 (移动 N## 到 archived-lessons.md)
 
@@ -68,10 +68,10 @@ last_manual_edit: 2026-07-23
 | N154 | ADB subprocess storm + N146 backend gap → 黑屏 | 后台循环 >= 30s; 危险操作默认禁用 (opt-in); N146 单例修复必须覆盖 ALL 代码路径; ADB 优先用模拟器自带 | `lessons/N154-n155-black-screen-agent-storm.md` | 6 | 2026-07-11 |
 | N166 | L3 持续评估循环 + 沉淀纪律 | L3 循环被动触发 (默认 spec ✅ 后停下, 触发词见 §3.6); 沉淀纪律强制 (边执行边沉淀); 详见 project_rules §3.6+§3.7+§3.8 | `lessons/N166-continuous-evaluation-loop.md` | 9 | 2026-07-21 |
 | N167 | 代码重构 7 维度评估清单 | 修改前必跑 7 维度评估 (详见 project_rules §2.0.x + _refactor-dimensions.md); 按改动规模跑几维见 `_refactor-dimensions.md`, 通用刻度见 `dev-skills/docs/code-standards.md`「重构与方案自决：七维度评分」, 大修改另加 N151 | `lessons/N167-refactor-evaluation-dimensions.md` | 33 | 2026-07-21 |
-| N171 | 脚本性能测量纪律 (71s/commit 数月未发现) | 所有脚本执行必加 `Measure-Command`; 对照性能基线 (单 hook < 1s / commit < 5s); batch 优先 import 而非 subprocess; 框架开销 >> 实际工作必重构; 详见 project_rules §5.6 | `lessons/N171-script-performance-measurement.md` | 7 | 2026-07-18 |
-| N173 | spec/plan 不算用时 + AI 等用户提醒才沉淀 | 每个 spec/plan 完成后必测用时 (start_ts/end_ts); 对照基线 (小<5min/中<15min/大<60min/沉淀<5min); 超基线必跑根因 6 项检查; AI 自决沉淀不等用户提醒 (§3.8+N172 修复 B); 详见 N171-N173 家族 lesson (N173 section) + project_rules §4.9+§5.6 | `lessons/N171-script-performance-measurement.md` (N173 section) | 10 | 2026-07-26 |
+| N171 | 脚本性能测量纪律 (71s/commit 数月未发现) | 所有脚本执行必加 `Measure-Command`; 对照性能基线 (单 hook < 1s / commit < 5s); batch 优先 import 而非 subprocess; 框架开销 >> 实际工作必重构; 详见 handbook Part 2「脚本性能测量」+ `docs/reference/performance-baseline.md` §N171 基线 | `lessons/N171-script-performance-measurement.md` | 7 | 2026-07-18 |
+| N173 | spec/plan 不算用时 + AI 等用户提醒才沉淀 | 每个 spec/plan 完成后必测用时 (start_ts/end_ts); 对照基线 (小<5min/中<15min/大<60min/沉淀<5min); 超基线必跑根因 6 项检查; AI 自决沉淀不等用户提醒 (§3.8+N172 修复 B); 详见 N171-N173 家族 lesson (N173 section) + project_rules §4.9 + `docs/reference/performance-baseline.md` §N173 基线 | `lessons/N171-script-performance-measurement.md` (N173 section) | 10 | 2026-07-26 |
 | N176 | spec 完成立即 commit 再回填 hash 再 commit (spec-38 Phase 8 反模式: - + - 两次 commit) | 一次对话内完成的多个 spec 合并 1 次 commit; spec 完成后立即 follow-up edit 回填 hash (spec-59-C 修订, 原下次 spec commit 时回填实测常遗漏); 详见 project_rules §3.4 N176 段 | _(L1-中, 仅 rules + failure-modes 两层, 无独立 lesson 文件)_ | 19 | 2026-07-22 |
-| N177 | 测试时间越来越久 (用户 2026-07-21 反馈) — 全套 pytest 默认跑 | spec Phase 2.1 测试范围按改动规模分级 (小<60s/中<120s/大<600s); 循环模式下每 2 spec 后必跑一次全套回归 (spec-59-C 修订); 详见 project_rules §4.9 N177 段 | _(L1-中, 仅 rules + failure-modes 两层, 无独立 lesson 文件)_ | 8 | 2026-07-21 |
+| N177 | 测试时间越来越久 (用户 2026-07-21 反馈) — 全套 pytest 默认跑 | spec Phase 2.1 测试范围按改动规模分级 (小<60s/中<120s/大<600s); 循环模式下每 2 spec 后必跑一次全套回归 (spec-59-C 修订); 详见 project_rules §4.9（测试分级 + 循环模式每 2 spec 全套回归） | _(L1-中, 仅 rules + failure-modes 两层, 无独立 lesson 文件)_ | 8 | 2026-07-21 |
 | N178 | AI 思维链纠偏 — 既是规则制定者又是评分者 (spec-59-A 新增) | A1 反向论证无循环论证 / A2 维度 4-7 必须给理由 / A3 过度治理检查 / A4 spec 范围限制; 详见 _refactor-dimensions.md N178 段 (spec-59-B 单一权威源) | _(L1-中, 仅 rules + failure-modes 两层, 无独立 lesson 文件)_ | 7 | 2026-07-21 |
 | N181 | 规则膨胀无退役 — N## 只增不减 (spec-59-C 新增; spec-62 TD-311 强化) | N## 月度评估 (原季度, spec-62 改) + Active N## > 35 硬上限机械出清 (spec-62 立阈值, v9.2 Spec A 改机械出清; 数值以 `promote_lessons.py` `ACTIVE_N_CAP` 为准); 退役条件 A 连续 3 spec 未触发 (原 5, spec-62 改) / B 已被新 N## 覆盖 / C AI 默认行为已符合; 退役 ≠ 删除 (迁 §Retired); 详见 project_rules §4.12 N181 段 | _(L1-中, 仅 rules + failure-modes 两层, 无独立 lesson 文件)_ | 9 | 2026-07-22 |
 | N182 | bug 排查三维根因评估系统性盲区 (TD-336 元 TD; 2026-07-22 OCR bug 排查暴露) | bug 排查启动阶段必跑 4 项思维链检查点: ① 链路归一化评估 (fail 节点上下游) ② 三维根因评估 (代码层+工作流层+规则层) ③ 节点观测性检查 (logger.warning+exc_info, 禁止静默吞错) ④ 测试覆盖盲区反思 (为什么测试没覆盖到); 详见 lesson N182 + TD-336 | `lessons/N182-bug-investigation-three-dimensional-root-cause.md` | 8 | 2026-07-22 |
@@ -115,17 +115,17 @@ last_manual_edit: 2026-07-23
 | N100 | Set-Content 损坏 f-string | `ai-operating-handbook.md` Part 2 命令使用段 | M0.M 闭环 (已用 Write 工具) |
 | N101 | 状态标记不诚实 | `project_rules.md §0` + `ai-operating-handbook.md` Part 2 诚实标记段 | M0.M 闭环 (已沉淀到红线) |
 | N108 | commit 规则过严 | `project_rules.md §3.4` (AI 可自执行 git add + git commit) | M0.M 闭环 (commit 自决已沉淀到 §3.4) |
-| N165 | PowerShell heredoc 不支持 + 重复犯错 | `ai-operating-handbook.md` Part 2 命令使用段 (L2 硬加载) + `project_rules.md §5.2` Shell 命令限制 | N181 条件 C 退役 (AI 默认行为已符合 + L2 硬加载已沉淀; spec-59-D 2026-07-21) + **superseded_by N190 (2026-07-26): N190 反转原修复建议 — 禁用 `-F` 改多 `-m`, L0 硬约束在 env-hardrules.md Shell 段** |
+| N165 | PowerShell heredoc 不支持 + 重复犯错 | `ai-operating-handbook.md` Part 2 命令使用段 (L2 硬加载) | N181 条件 C 退役 (AI 默认行为已符合 + L2 硬加载已沉淀; spec-59-D 2026-07-21) + **superseded_by N190 (2026-07-26): N190 反转原修复建议 — 禁用 `-F` 改多 `-m`, L0 硬约束在 env-hardrules.md Shell 段** |
 | N170 | `git commit -F` 弹窗 vs `-m` 不弹窗 | `project_rules.md §3.4` (N176 + N153 已覆盖 commit 机制) | N181 条件 B 退役 (已被新 N## 覆盖; spec-36 2026-07-19 撤销分发 → spec-59-D 2026-07-21 退役) |
 | N138 | ctypes HRESULT 有符号比较 | `../_archive/lessons-retired/N138-ctypes-hresult-signed-comparison.md` (archived, TD-374) | N181 条件 A 退役 (trigger=1, 连续 3 spec 未触发; s28 2026-08-17 退役) |
-| N139 | Vite dev proxy localhost 解析歧义 | `project_rules.md §1.3` (Vite dev proxy 必须用 127.0.0.1) | N181 条件 C 退役 (硬约束已沉淀 §1.3; s28 2026-08-17 退役) |
+| N139 | Vite dev proxy localhost 解析歧义 | `project_rules.md §1` (Vite dev proxy 必须用 127.0.0.1) | N181 条件 C 退役 (硬约束已沉淀 §1; s28 2026-08-17 退役) |
 | N140 | 文件命名禁止版本号 | `project_rules.md §2` (文件命名禁止带版本号) | N181 条件 C 退役 (硬约束已沉淀 §2; s28 2026-08-17 退役) |
 | N142 | 复制重命名必须改全部标识符 | `../_archive/lessons-retired/N142-copy-paste-rename-all-identifiers.md` (archived, TD-374) | N181 条件 A 退役 (trigger=1, 连续 3 spec 未触发; s28 2026-08-17 退役) |
 | N143 | 认证图片 blob fetch | `../_archive/lessons-retired/N143-authenticated-image-blob-fetch.md` (archived, TD-374) | N181 条件 A 退役 (trigger=1, 连续 3 spec 未触发; s28 2026-08-17 退役) |
 | N144 | antd 5.x Card bodyStyle 弃用 + store 空时直接进子页需 fetch | `../_archive/lessons-retired/N144-r37-p3-c5-antd-deprecation-and-fetch-on-mount.md` (archived, TD-374) | N181 条件 A 退役 (trigger=1, 连续 3 spec 未触发; s28 2026-08-17 退役) |
 | N149 | task.dispatch device_info gap + skill 编辑方向 | `../_archive/lessons-retired/N149-r37-p3-wrapup-task-device-info-and-skill-sync-direction.md` (archived, TD-374) | N181 条件 A 退役 (trigger=1, 连续 3 spec 未触发; s28 2026-08-17 退役) |
 | N157 | AI memory 文档虚构实现 — 路径/文件名/节点类型/成熟度全错 | `../_archive/lessons-retired/N157-ai-memory-doc-fabrication.md` (archived, TD-374) | N181 条件 A 退役 (trigger=1, 连续 3 spec 未触发; s28 2026-08-17 退役) |
-| N175 | subagent 并行结果落地不清 (Spec 25: 8 TD 并行, 仅 3 TD evidence) | `project_rules.md §3.6` (subagent 并行结果落地检查清单) | N181 条件 C 退役 (硬约束已沉淀 §3.6; s28 2026-08-17 退役) |
+| N175 | subagent 并行结果落地不清 (Spec 25: 8 TD 并行, 仅 3 TD evidence) | `ai-operating-handbook.md` Part 2「subagent 并行结果落地检查」 | N181 条件 C 退役 (硬约束已沉淀 handbook Part 2; s28 2026-08-17 退役) |
 | N188 | conda gaf 环境规则多次未生效 (2026-07-25 用户反馈"问题好多次了") | `env-hardrules.md` Python 环境硬约束段 (L0 alwaysApply) | N181 条件 C 退役 (L0 硬约束完全覆盖; TD-371 2026-08-20 退役) |
 | N190 | PowerShell heredoc / && / | `env-hardrules.md` Shell 命令硬约束段 (L0 alwaysApply) | N181 条件 C 退役 (L0 硬约束完全覆盖; TD-371 2026-08-20 退役) |
 | N194 | pytest-django 插件拖慢 agent 测试 (2026-07-29 用户反馈"测试为啥这么久, 看慢的原因") — `pyproject.toml` 配置 `DJANGO_SETTINGS_MODULE` 导致 pytest-django 插件在 agent 测试时也强制 `django.setup()` (含 channels Redis 连接超时), 单测试 12s 起步, 全量 ~2h; AI 历史上多次跑 agent 测试都用默认命令, 慢但未深究根因, 误判为 retry 真睡 / Windows IO 慢 | `env-hardrules-contextual.md` §测试运行硬约束 (N194, 已退役) | N181 条件 C 退役 (L0 硬约束完全覆盖; TD-371 2026-08-20 退役) |

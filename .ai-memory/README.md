@@ -20,7 +20,7 @@ last_manual_edit: 2026-07-26
 
 > **本目录是给 AI 用的**：AI 自动维护，无需人类 review。
 > **AI 唯一入口**：[`AGENTS.md`](../AGENTS.md)
-> **维护命令**：`python scripts/bootstrap/sync_ai_memory.py`
+> **维护命令**：`.venv\Scripts\python.exe scripts/bootstrap/sync_ai_memory.py`
 
 ---
 
@@ -117,7 +117,7 @@ created_by: AI|user
 ---
 ```
 
-**校验工具**：`python scripts/hooks/check_lessons_updated.py` (按 maintainer 模式差异化校验, N176 关联)
+**校验工具**：`.venv\Scripts\python.exe scripts/hooks/check_lessons_updated.py` (按 maintainer 模式差异化校验, N176 关联)
 **`gaf-governance-batch` 的 lessons front-matter 检查** 会自动跑这个校验。
 **迁移**: 现有 frontmatter 不强制立即迁移; 下次修改文件时按本节模式对齐即可 (TD-282, P3)。
 
@@ -180,18 +180,18 @@ created_by: AI|user
 
 ## 4. 常用命令
 
-```bash
+```powershell
 # 同步（按 maintainer 模式分发）
-python scripts/bootstrap/sync_ai_memory.py
+.venv\Scripts\python.exe scripts/bootstrap/sync_ai_memory.py
 
 # 模糊查询 lessons
-python scripts/bootstrap/sync_ai_memory.py --query popup
-python scripts/bootstrap/sync_ai_memory.py --query 弹窗
+.venv\Scripts\python.exe scripts/bootstrap/sync_ai_memory.py --query popup
+.venv\Scripts\python.exe scripts/bootstrap/sync_ai_memory.py --query 弹窗
 
 # 校验
-python scripts/hooks/check_lessons_updated.py
-python scripts/hooks/check_spec_consistency.py
-python scripts/hooks/check_3step_evidence.py
+.venv\Scripts\python.exe scripts/hooks/check_lessons_updated.py
+.venv\Scripts\python.exe scripts/hooks/check_spec_consistency.py
+.venv\Scripts\python.exe scripts/hooks/check_3step_evidence.py
 ```
 
 ---
@@ -200,18 +200,19 @@ python scripts/hooks/check_3step_evidence.py
 
 每次 AI 任务开工前必跑：
 
-```bash
-bash scripts/gaf_init.sh           # 7 步：env → dep → sync → evidence → AI 入口 → session
+```powershell
+pwsh scripts/gaf_init.ps1          # 步骤序列见脚本头部 docstring（env → dep → sync → 挂载校验 → L1/L2 → AI 入口 → session）
 ```
 
 开工后，按 [`AGENTS.md`](../AGENTS.md) 与 `dev-skills/AGENTS.md` 的分工路由任务。
 
 写代码完成后：
 
-```bash
+```powershell
 # 1. 写 3 步 evidence
-mkdir -p .ai-memory/evidence/active/$(date +%Y-%m-%d)-<task-name>
-cp .ai-memory/evidence/templates/{problem,solution,verification}.md .ai-memory/evidence/active/$(date +%Y-%m-%d)-<task-name>/
+$ev = ".ai-memory\evidence\active\$(Get-Date -Format yyyy-MM-dd)-<task-name>"
+New-Item -ItemType Directory -Force -Path $ev | Out-Null
+Copy-Item .ai-memory\evidence\templates\problem.md,.ai-memory\evidence\templates\solution.md,.ai-memory\evidence\templates\verification.md $ev
 # 填写 problem / solution / verification
 # P1 重构 (2026-07-26): evidence 必须放在 active/ 下, 30 天后由 backend/gaf_core/startup_checks.py 自动迁到 archived/
 
@@ -219,12 +220,12 @@ cp .ai-memory/evidence/templates/{problem,solution,verification}.md .ai-memory/e
 # 参考 .ai-memory/lessons/archived-early/2026-06-10-agent-popup-bug.md 模板
 
 # 3. sync 验证
-python scripts/bootstrap/sync_ai_memory.py
+.venv\Scripts\python.exe scripts/bootstrap/sync_ai_memory.py
 
 # 4. commit
-bash scripts/gaf-commit.sh -m "..."
+git commit -m "..."             # 不要 --no-verify; session 校验已由 pre-commit 的 check_session_active 覆盖 (gaf-commit.sh 仅 Linux/macOS)
 ```
 
-四步的规则正文（evidence 契约、lesson 门槛、提交纪律）分别在
-`docs/standards/`、`dev-skills/docs/lessons-rules.md` §2-§3、
+四步的规则正文（evidence 契约、lesson 门槛、提交纪律）分别在 `evidence/README.md`、
+`dev-skills/docs/lessons-rules.md` §2-§3、
 `dev-skills/docs/code-standards.md`「Git 提交操作纪律」，本文件只记本仓命令。

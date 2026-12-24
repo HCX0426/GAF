@@ -151,8 +151,8 @@ GAF 增量: 报告写进对应 spec 的 `docs/specs/active/`。
 
 ### 4.12 N## 出清机制（强制 — v9.2 Spec A）
 - **Active 硬上限 35 条**（`promote_lessons.py` `ACTIVE_N_CAP`）：超限时机械出清最陈旧条目到 archived-lessons.md
-- 出清判据（全满足）: last_triggered >30 天 && trigger_count ≤5 && 未被 rules 层引用（调参: 60→30 / 3→5）；棘轮语义——有候选未清则 check-cap 阻塞 commit，无可候选放行；编号永不复用
-- **新增门槛（强制 — 治理瘦身 gate-1）**: 新 N## 入库前必问"未来 30 天会触发 ≥3 次吗?"；不会 → 只进 lessons/，不进 rules + Active 索引；防"一次性事故 → 永久规则"膨胀；退役判据同 §4.12
+- 出清判据（全满足）: last_triggered >30 天 && trigger_count ≤5 && 未被 rules 层引用（阈值单一权威源在 `.ai-memory/meta/failure-modes.md` N## 出清节）；棘轮语义——有候选未清则 check-cap 阻塞 commit，无可候选放行；编号永不复用
+- **新增门槛（强制 — 治理瘦身 gate-1）**: 新 N## 入库前必问"未来 30 天会触发 ≥3 次吗?"；不会 → 只进 lessons/，不进 rules + Active 索引；防"一次性事故 → 永久规则"膨胀
 
 ## 5. 工具使用规范
 - HTTP 用 `Invoke-WebRequest`；单行命令用 `;` 连接；多行 Python 写临时 .py 执行

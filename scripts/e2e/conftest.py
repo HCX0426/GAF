@@ -1,9 +1,8 @@
 """conftest.py for e2e tests — shared fixtures and path setup.
 
-Lets pytest collect e2e tests from ``scripts/e2e/tests/`` while
-importing fixtures and helpers from ``scripts/e2e/`` and
-``scripts/``. We also force UTF-8 stdout (N92 CJK garble fix) and
-expose the 7 canonical scenario names.
+Lets pytest sessions rooted at the repo import fixtures and helpers from
+``scripts/e2e/`` and ``scripts/``. We also force UTF-8 stdout (N92 CJK
+garble fix).
 """
 from __future__ import annotations
 
@@ -21,17 +20,3 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-# 10 canonical scenarios (mirrors spec/tasks.md §3.2.2 + browser_login +
-# devices_control_mode + full_routes persisted case library).
-SCENARIO_NAMES = [
-    "cold_start",
-    "new_feature",
-    "bug_fix",
-    "documentation",
-    "refactor",
-    "cross_repo",
-    "collaboration",
-    "browser_login",
-    "devices_control_mode",
-    "full_routes",
-]

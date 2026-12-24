@@ -39,6 +39,10 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 `scripts/hooks/gaf_governance_batch.py` 的 `CHECKS` 与 `.pre-commit-config.yaml` 的 `args`，本文不复述。
 分流只记两条取舍：纯 verify 项搬到 pre-push 后失败会阻断 push；tree-modifying regen 见 §2。
 
+**`--skip` 与 `--select` 必须互补**：pre-push 的 `--select` 集合要等于 commit 的 `--skip` 集合。
+少一项就等于该检查两条路都不跑（2026-12-24 就发现 `bootstrap.sync_docs_index` 这样漏了
+——commit 跳过它，pre-push 又没选它）。核对方式：两个列表排序后逐行 diff，必须为空。
+
 **无 WARN 分级**（2026-12-24）：commit 热路径上的检查全部硬拦。原 `--warn` 降级段已删——
 失败即真问题的三项升为 hard，纯文档校验三项挪到 pre-push。`--warn` 参数机制仍在脚本里，
 但当前没有任何 check 使用它。

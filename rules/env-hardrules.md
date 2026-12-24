@@ -12,13 +12,13 @@ alwaysApply: true
 
 1. 所有 Python 命令必须 `.venv\Scripts\python.exe ...`（`uv sync` 装出的仓库内 venv；Linux/macOS 用 `.venv/bin/python`）
 2. 版本由 `pyproject.toml` + `uv.lock` 决定，规则里不写死；找不到 `.venv` 先跑 `uv sync --locked`
-3. 大/中修改开工前跑 `bash scripts/gaf_init.sh`
+3. 大/中修改开工前跑 `pwsh scripts/gaf_init.ps1`（Linux/macOS 用 `bash scripts/gaf_init.sh`）
 4. 多行 `python -c` 禁止 → 写临时 .py 再执行
 
 ## Shell 命令 (PowerShell) (N190)
 
 1. 禁止 bash heredoc `<<'EOF'`；禁止 `&&` / `||` 链式 → 用 `;` 分隔（不短路，链前先 `git status --short` 验证）
-2. commit message 用 `-m`（格式与 `git add`/`-F` 口径见下方「Commit message 纪律」指针）
+2. commit message 用 `-m`（多行用多个 `-m`；`-F`/`--allow-empty` 不禁，通用口径见下方「Commit message 纪律」指针）
 3. 禁止 Unix 命令 head/tail/find/grep/cat/sed/awk → 用 PowerShell 等价或 Grep/Glob 工具
 4. `gaf_init.ps1` 必须用 `pwsh`（PowerShell 7+）调用；`powershell` 5.1 因文件头 `#requires -Version 7.0` 失败，改用 `pwsh -NoProfile -File scripts/gaf_init.ps1`
 

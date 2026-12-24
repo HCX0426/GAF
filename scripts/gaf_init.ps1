@@ -1,4 +1,4 @@
-﻿# gaf_init.ps1 — v9.0 hard-constraint entry point (PowerShell 7.x equivalent of gaf_init.sh)
+# gaf_init.ps1 — v9.0 hard-constraint entry point (PowerShell 7.x equivalent of gaf_init.sh)
 # v9.0 restructure: fast/slow path split (gaf-workflow-v9-slim Task 1.8)
 #   - --fast (default): only L1 hard-load + session active (< 1s)
 #   - --full: pre-commit install + sync_ai_memory + L2 file existence
@@ -172,14 +172,6 @@ if ($L2_MISSING -eq 0) {
     Write-Host "✅ [$MODE] L2 hard-load OK: ai-operating-handbook.md + tech-stack.md (v9.5)"
 }
 
-# 3.7.2. (TD-324 spec-86, 2026-07-22) N181 紧急评估警告 — Active N## > 70 硬阈值
-# 非阻塞, 仅 WARN (project_rules.md §4.12); 详细评估跑 n181_retirement_eval.py
-$N181_THRESHOLD = 70
-if ($N_COUNT -gt $N181_THRESHOLD) {
-    Write-Host "⚠️ [$MODE] N181 紧急评估: Active N## $N_COUNT > $N181_THRESHOLD 硬阈值"
-    Write-Host "   (project_rules.md §4.12) — 跑 .venv\Scripts\python.exe scripts/governance/n181_retirement_eval.py 评估退役候选"
-}
-
 # 3.7.1. (spec 2026-07-17-ai-meta-rules-eval-and-fix Phase 2) L2 量化校验 — ai-operating-handbook.md Part 2 红线模式 grep
 # 失败行为: 警告 (非 exit 1, 因 L2 内容是 soft guidance, 与 L1 硬约束区分)
 # 阈值 20 行 (当前 40+, 留 50% 安全余量)
@@ -197,7 +189,7 @@ if (Test-Path $L2_FILE) {
     Write-Host "⚠️ [$MODE] L2 文件缺失: $L2_FILE"
 }
 
-# P5 治本机制 (2026-07-16): failure-modes.md 正文 ≤ p5_max_lines 行 (frontmatter 字段, 默认 120, TD-167 单一权威源)
+# P5 治本机制 (2026-07-16): failure-modes.md 正文 ≤ p5_max_lines 行 (frontmatter 字段, fallback 190, TD-167 单一权威源)
 # 计算方式: 总行数 - frontmatter 行数 (frontmatter 以 --- 开始和结束)
 $fmContent = Get-Content .ai-memory/meta/failure-modes.md
 $FM_TOTAL = $fmContent.Count
@@ -214,7 +206,7 @@ for ($i = 0; $i -lt $fmContent.Count; $i++) {
 }
 $FM_LINES = $FM_TOTAL - $FM_FRONTMATTER
 # Read p5_max_lines from frontmatter (single source of truth, TD-167)
-$FM_P5_MAX = 120
+$FM_P5_MAX = 190
 $fmOpenCount = 0
 for ($i = 0; $i -lt $fmContent.Count; $i++) {
     if ($fmContent[$i] -match '^---\s*$') {
