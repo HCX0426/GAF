@@ -1,14 +1,17 @@
-"""测试环境配置：InMemory Channel Layer，无 Redis 连接
+"""测试配置：唯一与运行环境不同的档，只把外部依赖换成内存实现。
 
-继承 dev.py 的所有配置，仅覆盖 CHANNEL_LAYERS 和 Celery backend
+继承 base.py 的全部配置，仅覆盖 CHANNEL_LAYERS 和 Celery backend
 为内存实现，避免 pytest 启动时连接 Redis 超时 (~53s 开销)。
+
+**这不是第二个运行环境**：单机安装只有 `config.settings` 一套。
+本文件只给 pytest 用，日常启动路径不该指到这里。
 
 用法:
     pytest --ds=config.settings.test ...
     或在 pyproject.toml 中设置 DJANGO_SETTINGS_MODULE = "config.settings.test"
 """
 
-from .dev import *  # noqa: F401,F403
+from .base import *  # noqa: F401,F403
 
 # 使用 InMemoryChannelLayer 替代 RedisChannelLayer，避免 Redis 连接超时
 # 测试运行在单进程内，InMemoryChannelLayer 完全满足需求

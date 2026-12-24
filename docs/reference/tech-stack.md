@@ -372,7 +372,7 @@ sync_docs_index --check (90 天 stale 警告)、doc_health_check (7 维度扫描
 | pytest 配置 | `pyproject.toml [tool.pytest.ini_options]` |
 | 前端依赖 | `frontend/package.json` |
 | pre-commit | `.pre-commit-config.yaml` |
-| Django settings | `backend/config/settings/dev.py` |
+| Django settings | `backend/config/settings/base.py`（单机安装唯一运行环境，无 dev/prod 之分；`test.py` 只给 pytest） |
 | Django urls | `backend/config/urls.py` + 各 app `urls.py` |
 | 后端 conftest | `backend/conftest.py` |
 | 服务管理页 (系统页签) | `/system/services` → `frontend/src/pages/System/ServicesPage.tsx` (API: `backend/monitors/views.py` `services_view`/`service_logs_view`) |

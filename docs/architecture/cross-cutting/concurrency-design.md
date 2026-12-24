@@ -386,7 +386,7 @@ class TaskExecutionViewSet(viewsets.ModelViewSet):
 
 ### 5.4 数据库连接池
 
-> 2026-08-03 spec: dev/prod 统一 SQLite + WAL，单机部署 < 100 并发。
+> SQLite + WAL，单机安装 < 100 并发（只有一套运行环境，无 dev/prod 之分）。
 > SQLite WAL 模式读写并发不阻塞，写性能 ~1000 TPS，读性能 ~10万 QPS。
 
 ```python

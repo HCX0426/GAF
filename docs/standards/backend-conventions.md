@@ -725,7 +725,7 @@ DATABASE_URL = env("DATABASE_URL")
 # ❌ 硬编码配置
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresql",  # 2026-08-03 已移除 PG, dev/prod 统一 SQLite+WAL
+        "ENGINE": "django.db.backends.postgresql",  # PG 已移除, 单机安装统一 SQLite+WAL
         "NAME": "gaf_prod",  # 写死
     }
 }

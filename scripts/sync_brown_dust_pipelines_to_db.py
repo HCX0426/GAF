@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path("backend").resolve()))
 
 import django
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 django.setup()
 
 from tasks.models import Task  # noqa: E402

@@ -152,12 +152,12 @@ plugins = ["mypy_django_plugin.main"]
 cache_dir = ".cache/mypy"
 
 [tool.django-stubs]
-django_settings_module = "config.settings.dev"
+django_settings_module = "config.settings"
 
 [tool.pytest.ini_options]
 # pytest 用 config.settings.test (InMemory ChannelLayer, 无 Redis 连接, 加速测试).
-# 运行环境 (manage.py / runserver) 各自硬编码 settings — 不受此处影响.
-# 对齐说明: test.py 继承 dev.py 仅覆盖 CHANNEL_LAYERS/Celery 为内存实现 (E, 2026-08-21).
+# 运行环境只有 config.settings 一套 (单机安装, 无 dev/prod 之分), 不受此处影响.
+# 对齐说明: test.py 继承 base.py 仅覆盖 CHANNEL_LAYERS/Celery 为内存实现.
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
 # Add backend/ to sys.path so Django settings module (config.settings.test)

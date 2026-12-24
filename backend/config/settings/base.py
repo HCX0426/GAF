@@ -13,11 +13,9 @@ load_dotenv(BASE_DIR.parent / ".env")
 SECRET_KEY = os.getenv(
     "SECRET_KEY", "django-insecure-gaf-dev-change-me-in-production"
 )
-# TD-334: 检测到不安全默认值时, 生产环境必须显式配置 SECRET_KEY
-if SECRET_KEY == "django-insecure-gaf-dev-change-me-in-production" and os.getenv("DJANGO_SETTINGS_MODULE", "").endswith("prod"):
-    raise RuntimeError("Production SECRET_KEY must be set via environment variable (DJANGO_SETTINGS_MODULE ends with 'prod').")
-
-# TD-334: DEBUG 默认 False (安全优先), dev.py 显式 True
+# 单机安装形态: 只有「本机是否开着调试」一个开关, 没有 dev/prod 两套环境.
+# DEBUG=True 时 daphne 会把静态文件与调试页一起交出去; 关掉即为正式运行.
+# .env.example 默认 DEBUG=True (本机自用), 换机器装时按需改.
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
 
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -102,7 +100,7 @@ DATABASES = {
     "default": {
         "ENGINE": os.getenv("DB_ENGINE", "django.db.backends.sqlite3"),
         "NAME": os.getenv("DB_NAME", BASE_DIR / "db.sqlite3"),
-        # 2026-08-03 spec: dev/prod 统一 SQLite + WAL, 单机部署 < 100 并发场景
+        # 单机安装: SQLite + WAL, 本机并发 < 100 场景
         # WAL 模式: 读写并发不阻塞, 写性能 ~1000 TPS
         # synchronous=NORMAL: 崩溃时可能丢最后一两个事务, 单机可接受
         # busy_timeout=5000: 写锁等待 5s, 避免 SQLITE_BUSY 立即失败
@@ -113,12 +111,11 @@ DATABASES = {
     }
 }
 
-# Cache — explicit LocMemCache for dev (default if not declared). Production
-# overrides this with Redis when REDIS_URL is set (see config/settings/prod.py).
+# Cache — 进程内 LocMemCache. 单机安装不共享缓存, 无需外部缓存服务.
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "gaf-dev-cache",
+        "LOCATION": "gaf-cache",
     }
 }
 
@@ -362,7 +359,7 @@ CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 # Device heartbeat polling interval in seconds.
 # Previous default was 2s which caused excessive adb subprocess spawning and
 # led to GPU driver crashes (black screen incident 2026-07-11). 30s is safe
-# for development; production may set a lower value via env var.
+# as a default; lower it via env var only after confirming adb can take it.
 GAF_HEARTBEAT_INTERVAL = int(os.getenv("GAF_HEARTBEAT_INTERVAL", "30"))
 
 # Log retention: LogEntry records older than this many days are deleted by

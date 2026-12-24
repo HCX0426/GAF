@@ -104,7 +104,7 @@ def main(argv=None) -> int:
     parser.add_argument('--top-k', type=int, default=5, help='retrieval depth (default 5)')
     parser.add_argument('--limit', type=int, default=50, help='max QASession ground-truth queries (default 50)')
     parser.add_argument('--similarity', type=float, default=0.3, help='difflib relevance threshold (default 0.3)')
-    parser.add_argument('--settings', default='config.settings.dev', help='Django settings module')
+    parser.add_argument('--settings', default='config.settings', help='Django settings module')
     args = parser.parse_args(argv)
 
     _setup_django(args.settings)
