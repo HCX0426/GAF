@@ -210,7 +210,7 @@ class TestMagpieModelsEndpoint(TestCase):
 
     def test_returns_model_ids_when_magpie_alive(self):
         """hello 认出 magpie 后拉 /v1/models, id 原样回传 (含路由分组名)。"""
-        hello = self._resp({'name': 'magpie'})
+        hello = self._resp({'name': 'magpie', 'version': '0.1.7463'})
         models = self._resp({'data': [{'id': 'openai/gpt-4o'}, {'id': 'deepseek-chat'}, {'nope': 1}]})
         with mock.patch('requests.get', side_effect=[hello, models]) as get:
             body = _unwrap(self.client.get(self.url))
@@ -237,12 +237,23 @@ class TestMagpieModelsEndpoint(TestCase):
 
     def test_probe_timeouts_are_under_one_second(self):
         """探活与拉目录都在设置页首屏同步跑, 超时不许超过 1s (TD-434)。"""
-        hello = self._resp({'name': 'magpie'})
+        hello = self._resp({'name': 'magpie', 'version': '0.1.7463'})
         models = self._resp({'data': [{'id': 'x'}]})
         with mock.patch('requests.get', side_effect=[hello, models]) as get:
             self.client.get(self.url)
         for call in get.call_args_list:
             self.assertLessEqual(call.kwargs['timeout'], 1.0, call)
+
+    def test_name_without_version_is_not_magpie(self):
+        """官方 hello 形状是 ``{name, version}``: 只有 name 不算网关。
+
+        只认 name 的话, 任何回 ``{"name": "magpie"}`` 的占位服务都会被当网关, 然后在
+        拉目录那一步才炸 —— 用户看到的是"网关起了但用不了"。
+        """
+        with mock.patch('requests.get', return_value=self._resp({'name': 'magpie'})):
+            body = _unwrap(self.client.get(self.url))
+        self.assertFalse(body['available'])
+        self.assertEqual(body['reason'], 'not_magpie')
 
     def test_catalog_carries_display_name_and_limits(self):
         """目录字段透传 (TD-432 ②): 选模型时看得见显示名与上下文长度。
@@ -251,7 +262,7 @@ class TestMagpieModelsEndpoint(TestCase):
         ``max_output_tokens`` / ``owned_by`` / ``reasoning`` 都要留下；缺的字段
         不塞空值（前端据此判断"网关没说"），没有 id 的行整行丢弃。
         """
-        hello = self._resp({'name': 'magpie'})
+        hello = self._resp({'name': 'magpie', 'version': '0.1.7463'})
         models = self._resp(
             {
                 'data': [

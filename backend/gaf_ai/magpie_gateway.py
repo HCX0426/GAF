@@ -1,0 +1,89 @@
+"""本机 magpie 网关的**唯一**事实源：端口、配置文件位置、应用名。
+
+为什么单独一个模块：``settings/views.py``（设置页的模型目录接口）与
+``agent/llm_adapter.py``（跑模型那一发）都要知道「网关在哪个端口、该报什么名字」。
+从前这段只在 ``settings/views.py`` 里，于是适配器那一发拿的是 ``not-needed`` ——
+目录请求按 ``gaf`` 记账、真正跑模型的那一发记到 ``not-needed`` 名下，用量页看不到它。
+
+口径照官方 ``docs/integrating.md`` §1「Talk to the gateway」
+（https://github.com/yetone/magpie/blob/main/docs/integrating.md）：
+
+- 网关监听 ``127.0.0.1:3425``，或 ``settings.json`` 里的 ``port``。
+- 该文件在 ``$XDG_CONFIG_HOME/magpie/settings.json``，未设该变量时
+  ``~/.config/magpie/settings.json``（Windows 上 ``.config`` 就在用户目录下，
+  **不要**换成 ``%APPDATA%`` —— 网关自己不这么放）。**只读，任何代码不得写它**。
+- key 写 ``magpie-<应用名>`` 才按应用名记账；不带 key 时按 ``User-Agent`` 第一词
+  记账，SDK 自带 UA 会被记成 SDK 名。
+"""
+
+import json
+import logging
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+logger = logging.getLogger(__name__)
+
+MAGPIE_DEFAULT_PORT = 3425
+
+#: 本应用在网关用量页里的名字（``Authorization: Bearer magpie-gaf`` ⇒ 记作 ``gaf``）。
+#: 网关接受任意 key，这一格只是让账目归到本应用名下。
+MAGPIE_APP_KEY = "magpie-gaf"
+
+
+def magpie_settings_path() -> Path:
+    """magpie 网关的 ``settings.json`` 路径（**只读，任何代码不得写它**）。
+
+    路径解析只此一处：别处禁止再拼 ``Path.home()/".config"``。
+    """
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "magpie" / "settings.json"
+
+
+def magpie_port() -> int:
+    """网关端口：读它自己的配置文件，读不到或值不合理就用缺省 3425。
+
+    任何异常都退回缺省 —— 网关没装是常态，不是故障。
+    """
+    try:
+        raw = json.loads(magpie_settings_path().read_text(encoding="utf-8"))
+        port = int(raw.get("port") or MAGPIE_DEFAULT_PORT)
+    except (OSError, ValueError, TypeError) as exc:
+        logger.debug("读取 magpie settings.json 失败, 用默认端口: %s", exc)
+        return MAGPIE_DEFAULT_PORT
+    return port if 0 < port < 65536 else MAGPIE_DEFAULT_PORT
+
+
+def magpie_base_url() -> str:
+    """本机网关的根（**不带** ``/v1``）；OpenAI 客户端自己拼 ``/v1``。"""
+    return f"http://127.0.0.1:{magpie_port()}"
+
+
+def is_magpie_endpoint(base_url: str | None) -> bool:
+    """这个 base 是不是本机网关。用于决定空 key 的兜底 —— 只有网关认 ``magpie-gaf``。
+
+    认 ``127.0.0.1`` 与 ``localhost``（同一条环回，网关绑哪个都一样），端口必须等于
+    ``magpie_port()``：写成 ``http://127.0.0.1:11434`` 的 Ollama 不算网关。
+    """
+    if not base_url:
+        return False
+    parsed = urlsplit(base_url.strip())
+    if parsed.scheme not in ("http", "https"):
+        return False
+    if (parsed.hostname or "").lower() not in ("127.0.0.1", "localhost"):
+        return False
+    return (parsed.port or 80) == magpie_port()
+
+
+def magpie_api_key(
+    base_url: str | None, configured: str | None, fallback: str = "not-needed"
+) -> str:
+    """这一发该带什么 key。
+
+    用户填了就用用户的；没填且端点是本机网关 ⇒ ``magpie-gaf``（用量才按本应用记账）；
+    其余情况用调用方给的 ``fallback`` —— 本地 Ollama 之类不校验 key，但 SDK 要求非空。
+    """
+    if configured:
+        return configured
+    return MAGPIE_APP_KEY if is_magpie_endpoint(base_url) else fallback

@@ -20,6 +20,10 @@ from django.db.migrations.recorder import MigrationRecorder
 from django.forms.models import model_to_dict
 from django.utils.timezone import now as django_now
 from drf_spectacular.utils import OpenApiTypes, extend_schema
+from gaf_ai.magpie_gateway import MAGPIE_APP_KEY
+from gaf_ai.magpie_gateway import MAGPIE_DEFAULT_PORT as MAGPIE_DEFAULT_PORT  # noqa: F401  re-export
+from gaf_ai.magpie_gateway import magpie_base_url as _magpie_base_url
+from gaf_ai.magpie_gateway import magpie_settings_path as magpie_settings_path  # noqa: F401  re-export
 from gaf_core.audit_constants import get_client_ip
 from gaf_core.mixins import (
     AuditAction,
@@ -315,40 +319,6 @@ def unattended_strategy_view(request):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-MAGPIE_DEFAULT_PORT = 3425
-
-
-def magpie_settings_path() -> Path:
-    """magpie 网关的 ``settings.json`` 路径（**只读，任何代码不得写它**）。
-
-    口径照官方 ``docs/integrating.md`` §1：``$XDG_CONFIG_HOME/magpie/settings.json``，
-    未设该变量时 ``~/.config/magpie/settings.json``（Windows 上 ``.config`` 就在用户
-    目录下，**不要**换成 ``%APPDATA%`` —— magpie 自己不这么放）。
-    路径解析只此一处：别处禁止再拼 ``Path.home()/".config"``。
-    """
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = Path(xdg) if xdg else Path.home() / ".config"
-    return base / "magpie" / "settings.json"
-
-
-def _magpie_base_url() -> str:
-    """本机 magpie 网关的 OpenAI 兼容 base。
-
-    端口读 ``magpie_settings_path()`` 的 ``port``; 该字段本机实测不存在,
-    网关固定在 3425, 因此读不到就用 3425 兜底。**只读不写**：magpie 是别人管的
-    配置，写它等于在两个应用之间制造第二个事实源。
-    """
-    port = MAGPIE_DEFAULT_PORT
-    try:
-        settings_file = magpie_settings_path()
-        if settings_file.exists():
-            raw = json.loads(settings_file.read_text(encoding="utf-8"))
-            port = int(raw.get("port") or port)
-    except (OSError, ValueError, TypeError) as exc:
-        logger.debug("读取 magpie settings.json 失败, 用默认端口: %s", exc)
-    return f"http://127.0.0.1:{port}"
-
-
 _MAGPIE_TIMEOUT_S = 1.0
 """magpie 探活与目录拉取的超时 (秒)。设置页打开时会同步等它, 收紧到 1s。"""
 
@@ -422,12 +392,15 @@ def magpie_models_view(request):
     try:
         hello = requests.get(f"{base}/api/hello", timeout=_MAGPIE_TIMEOUT_S)
         hello.raise_for_status()
-        if (hello.json() or {}).get("name") != "magpie":
+        # 官方形状是 ``{"name":"magpie","version":"…"}``：两格都要有。只看 name 的话，
+        # 任何回了 ``{"name":"magpie"}`` 的占位服务都会被当成网关，然后在拉目录时才炸。
+        hello_body = hello.json() or {}
+        if hello_body.get("name") != "magpie" or not hello_body.get("version"):
             result["reason"] = "not_magpie"
             return Response(result)
         resp = requests.get(
             f"{base}/v1/models",
-            headers={"Authorization": "Bearer magpie-gaf"},
+            headers={"Authorization": f"Bearer {MAGPIE_APP_KEY}"},
             timeout=_MAGPIE_TIMEOUT_S,
         )
         resp.raise_for_status()
@@ -895,7 +868,6 @@ def cleanup_view(request):
     }
     """
     # @api_view allowed: bulk delete operation with retention policy, not model CRUD
-    import os
     from datetime import timedelta
 
     from tasks.models import ExecutionStep, TaskExecution

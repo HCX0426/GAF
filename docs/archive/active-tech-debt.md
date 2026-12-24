@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (新增 TD-437/438; 现 4 项活跃: TD-426/427/437/438)"
+last_updated: "2026-12-26 (新增 TD-439/440; 现 6 项活跃: TD-426/427/437/438/439/440)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-26 (新增 TD-437/438; 现 4 项活跃: TD-426/427/437/43
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 4 项待办 (TD-426/427/437/438)
+> **状态**: 🔧 6 项待办 (TD-426/427/437/438/439/440)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -115,17 +115,45 @@ last_updated: "2026-12-26 (新增 TD-437/438; 现 4 项活跃: TD-426/427/437/43
 - **影响**: 同一改动被两套规则各判一次，口径不一致时结论互相打脸；维护要改两处
 - **修复方案**: 每组保留判据更全的那个（证据组取 `check_3step_evidence`、spec 组取 `check_spec_context`），把另一组的独有判据并进去后删掉被合并的钩子，同步改 `.pre-commit-config.yaml` / `gaf_governance_batch.py` CHECKS
 - **验证标准**: 两组各只剩 1 个钩子；门禁总数与合并前一致（被并判据不丢）；pre-commit 热路径全绿
-- **何时修**: 下次改门禁配置时顺带合并
+## TD-439: 出站 LLM 请求未绕系统代理 (🔧 待修)
+
+- **状态**: 🔧 待修
+- **优先级**: P2（本机网关 + 系统代理并存时会整路失败）
+- **登记时间**: 2026-12-26
+- **来源**: 对照 magpie 上游 `docs/integrating.md` 核对 LLM 出站路径
+- **症状**: `gaf_ai/qa_llm_client.py` 的两发 `requests.post` 都吃 `HTTP_PROXY` / `HTTPS_PROXY`。本机网关是 `127.0.0.1:3425`，机器上开了代理时这一发会被送进代理，网关回连不上或 502，报错却是"模型不可用"，看不出是代理的锅。
+- **根因**: 出站没有统一的会话构造，每个调用点自己 `requests.post`，漏了 `trust_env=False`
+- **影响**: 用量与降级原因都会误导排查；rolecard-agent 侧已有 `base/outbound.py` 收口，本仓没有
+- **修复方案**: 照 rolecard 的 `base/outbound.py` 建一个同形状的出站入口（`requests.Session` + `trust_env=False` + 固定 timeout），`qa_llm_client` 两处改走它；设置页探活与目录请求一并接入
+- **验证标准**: 设 `HTTPS_PROXY=http://127.0.0.1:9` 后跑 LLM 相关测试全绿；探活仍能命中本机网关
+- **何时修**: 下次动 `qa_llm_client` 时顺带做
 
 ---
 
-## 核对记录: LLM 配置对照 magpie 上游文档 (已对齐, 非债务)
+## TD-440: 模型目录下拉一次拉全就覆盖用户已选项 (🔧 待修)
 
-- **核对时间**: 2026-12-26
+- **状态**: 🔧 待修
+- **优先级**: P3（体验问题，不丢配置）
+- **登记时间**: 2026-12-26
+- **来源**: 同上，对照上游 `GET /v1/models` 形状时核对前端消费方式
+- **症状**: `frontend` 的 AI 配置页拿到目录后整段替换 `available_models`。用户手填过一个网关没报的模型名（或临时换了上游），只要目录刷新，下拉里就没有那一项了。
+- **根因**: 目录被当成唯一事实源，没把当前已选值并进候选
+- **影响**: 用户以为配置被清了；实际 DB 还在，但界面上选不回去
+- **修复方案**: 合并而非替换——`available_models = union(目录, [当前值])`；当前值不在目录里时给它加一个"自定义"标记
+- **验证标准**: 手填一个目录里没有的模型名 → 刷新目录 → 下拉仍能选中它
+- **何时修**: 下次改 AI 配置页时
+
+---
+
+## 核对记录: LLM 配置对照 magpie 上游文档 (2026-12-26 首核, 2026-12-26 补核)
+
+- **核对时间**: 2026-12-26 两轮
 - **来源**: 用户 2026-12-26「配置LLM这块两个项目也参考magpie的GitHub改吧」
-- **结论**: 本仓与 rolecard-agent 都已对齐上游 `docs/integrating.md` §1「Talk to the gateway」，无需改动。逐条对照：端口读 `settings.json` 的 `port`、缺省 3425；`GET /api/hello` 探活 ≤1s 且失败静默降级；`XDG_CONFIG_HOME/magpie` 优先、否则 `~/.config/magpie`（不用 `%APPDATA%`）；该文件只读；key 预填 `magpie-<应用名>`；网关作为**新增一档**供应商、不替换用户原有供应商；base 归一到 `/v1` 并砍掉六种精确后缀；免费路由 `group/cheap-first` 当普通模型名用、不抬 `max_tokens`。
+- **首核结论（已过期，保留作对照）**: 曾判"已完全对齐、无需改动"。**该结论不成立** —— 只比对了设置页那一路，漏了真正跑模型的那一路，见下面两条真缺陷。
+- **补核发现并已修**:
+  - 空 key 兜底一律 `not-needed`：设置页目录请求报 `Bearer magpie-gaf`（记作 `gaf`），跑模型那一发报 `not-needed`，同一应用在用量页分成两笔。修法：端口/路径/应用名收进 `gaf_ai/magpie_gateway.py` 单处定义，`magpie_api_key()` 按端点决定空 key 兜底（`gaf_ai/agent/llm_adapter.py`、`gaf_ai/llm_service.py` 两路都改走它）。
+  - 探活只校验 `name`：任何回 `{"name":"magpie"}` 的占位服务都被当网关，到拉目录才炸。修法：`name` 与 `version` 都要有。
+- **仍未跟的上游面**（记在 TD-439/440 与下面"刻意未跟"里，不是遗漏）：
+- **上游逐条对齐情况**: 端口读 `settings.json` 的 `port`、缺省 3425；`GET /api/hello` 探活 ≤1s 且失败静默降级；`XDG_CONFIG_HOME/magpie` 优先、否则 `~/.config/magpie`（不用 `%APPDATA%`）；该文件只读；key 预填 `magpie-<应用名>`；网关作为**新增一档**供应商、不替换用户原有供应商；base 归一到 `/v1` 并砍掉精确后缀；免费路由 `group/cheap-first` 当普通模型名用、不抬 `max_tokens`。
 - **实测**: 本机网关在线（`/api/hello` 回 `{"name":"magpie","version":"0.1.7463"}`）；`/v1/models` 返 14 条，首条 `group/cheap-first` 带 `display_name` / `context_window:512000` / `max_output_tokens:128000` / `reasoning_levels` / `modalities`，两个项目读的字段都在；`group/cheap-first` 在 `max_tokens=4096` 下回 200。
-- **刻意未跟的上游新面**（不是欠债，是取舍）：`?kind=image,video,…` 分类、`?format=text`、`/v1/models/{id}`、`X-Magpie-Session` / `X-Magpie-Account`、`/v1/magpie/*`（route/quotas/usage/limit）、`/v1/magpie/native/<provider>/<path>`、`POST /v1/magpie/usage/requests`、推理档位（`reasoning_levels`）。理由：两个项目只发 chat 请求、不做多模态与用量台账；要扩时按上游文档加，别自己发明字段。
-- **再核时机**: 上游 `docs/integrating.md` 的 §1 有改动时（尤其新增必填 header 或改动探活形状）。
-
----
+- **刻意未跟的上游新面**（不是欠债，是取舍）：`?kind=image,video,…` 分类（rolecard 侧按用途分档，另记）、`?format=text`、`/v1/models/{id}`、`X-Magpie-Session` / `X-Magpie-Account`、`/v1/magpie/*`（route/quotas/usage/limit）、`/v1/magpie/native/<provider>/<path>`、`POST /v1/magpie/usage/requests`、推理档位（`reasoning_levels`）。理由：两个项目只发 chat 请求、不做多模态与用量台账；要扩时按上游文档加，别自己发明字段。

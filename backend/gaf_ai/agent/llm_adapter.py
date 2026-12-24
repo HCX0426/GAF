@@ -23,6 +23,12 @@ def build_agent_llm() -> ChatOpenAI:
     """
     from gaf_ai.llm_service import _get_llm_config, _settings_get
 
+    # 空 key 的兜底：端点若指向本机 magpie 网关就报 ``magpie-gaf``。从前这里一律
+    # ``not-needed`` —— 用户没填 key 时那一发在用量页里记成 ``not-needed``，与设置页
+    # 目录请求的 ``gaf`` 对不上，等于这一路流量看不见。官方口径：不带
+    # ``magpie-<应用名>`` 就按 User-Agent 第一词记账，SDK 自带 UA 会被记成 SDK 名。
+    from gaf_ai.magpie_gateway import magpie_api_key
+
     # ChatOpenAI 也按 base_url + "/chat/completions" 拼, 与 OpenAIClient 同理,
     # 整条端点粘进来会拼重 —— 走同一个归一函数, 避免两条路径口径分叉 (TD-431)
     from gaf_ai.qa_llm_client import normalize_llm_base_url
@@ -58,10 +64,11 @@ def build_agent_llm() -> ChatOpenAI:
     # must match backend/config/settings/base.py L223.
     local_base = _settings_get('LLM_LOCAL_BASE_URL')
     if local_base:
+        local_base = normalize_llm_base_url(local_base)
         clients.append(ChatOpenAI(
             model=_settings_get('LLM_LOCAL_MODEL') or 'qwen2.5',
-            api_key=_settings_get('LLM_LOCAL_API_KEY') or 'not-needed',
-            base_url=normalize_llm_base_url(local_base),
+            api_key=magpie_api_key(local_base, _settings_get('LLM_LOCAL_API_KEY')),
+            base_url=local_base,
             temperature=0.3,
             max_tokens=1024,
         ))

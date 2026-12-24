@@ -238,11 +238,15 @@ def _get_llm_router():
     # ── Level 3: local (from LLM_LOCAL_* settings/env) ──
     # Local providers (Ollama, vLLM) often need no API key — use a
     # placeholder if none is set so OpenAIClient can still construct.
+    # 端点是本机 magpie 网关时那个占位换成 ``magpie-gaf``：网关按 key 记账，
+    # 占位名会让这一路流量在用量页里对不上应用（口径见 ``gaf_ai.magpie_gateway``）。
+    from gaf_ai.magpie_gateway import magpie_api_key
+
     local_base = _settings_get('LLM_LOCAL_BASE_URL')
     if local_base:
         try:
             local = OpenAIClient(
-                api_key=_settings_get('LLM_LOCAL_API_KEY', 'local'),
+                api_key=magpie_api_key(local_base, _settings_get('LLM_LOCAL_API_KEY', '')),
                 provider=_settings_get('LLM_LOCAL_PROVIDER', 'custom'),
                 base_url=local_base,
                 model=_settings_get('LLM_LOCAL_MODEL', 'llama3'),
