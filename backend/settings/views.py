@@ -349,6 +349,10 @@ def _magpie_base_url() -> str:
     return f"http://127.0.0.1:{port}"
 
 
+_MAGPIE_TIMEOUT_S = 1.0
+"""magpie 探活与目录拉取的超时 (秒)。设置页打开时会同步等它, 收紧到 1s。"""
+
+
 def _magpie_model_row(raw: object) -> dict | None:
     """把网关 ``/v1/models`` 的一行整理成本项目要的形状；没有 ``id`` 的行丢弃。
 
@@ -392,6 +396,9 @@ def magpie_models_view(request):
     响应里的 ``models`` 是字符串 id 列表（前端表单的既有形状），``catalog`` 是同一批
     模型的详细信息（显示名 / 上下文长度 / 供应商 / 是否支持推理），供下拉副标题用。
     ``models`` 与 ``catalog`` 的 id 集合恒等，前者只是后者的投影。
+
+    探活与拉目录都在设置页打开时**同步**跑，所以超时一律 ``<=1s``：网关卡住时宁可
+    这次拿不到目录，也不能让整个设置页跟着等。见 TD-434。
     """
     import requests
 
@@ -404,7 +411,7 @@ def magpie_models_view(request):
         "reason": None,
     }
     try:
-        hello = requests.get(f"{base}/api/hello", timeout=3)
+        hello = requests.get(f"{base}/api/hello", timeout=_MAGPIE_TIMEOUT_S)
         hello.raise_for_status()
         if (hello.json() or {}).get("name") != "magpie":
             result["reason"] = "not_magpie"
@@ -412,7 +419,7 @@ def magpie_models_view(request):
         resp = requests.get(
             f"{base}/v1/models",
             headers={"Authorization": "Bearer magpie-gaf"},
-            timeout=3,
+            timeout=_MAGPIE_TIMEOUT_S,
         )
         resp.raise_for_status()
         data = resp.json() or {}

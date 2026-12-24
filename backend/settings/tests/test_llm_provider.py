@@ -235,6 +235,15 @@ class TestMagpieModelsEndpoint(TestCase):
         self.assertFalse(body['available'])
         self.assertEqual(body['reason'], 'not_magpie')
 
+    def test_probe_timeouts_are_under_one_second(self):
+        """探活与拉目录都在设置页首屏同步跑, 超时不许超过 1s (TD-434)。"""
+        hello = self._resp({'name': 'magpie'})
+        models = self._resp({'data': [{'id': 'x'}]})
+        with mock.patch('requests.get', side_effect=[hello, models]) as get:
+            self.client.get(self.url)
+        for call in get.call_args_list:
+            self.assertLessEqual(call.kwargs['timeout'], 1.0, call)
+
     def test_catalog_carries_display_name_and_limits(self):
         """目录字段透传 (TD-432 ②): 选模型时看得见显示名与上下文长度。
 

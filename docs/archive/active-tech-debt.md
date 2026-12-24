@@ -48,7 +48,7 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
 
 ---
 
-## TD-433: magpie 网关的「按应用记账」只覆盖探活那一发，真正跑模型时没带网关 key（可观测性）
+## TD-433: magpie 接入对齐官方文档的最后两步 — 跑模型那一发没带网关 key（可观测性）
 
 - **状态**: 🔧 待修
 - **优先级**: P3（不影响功能，只影响 Usage 页的归因）
@@ -69,6 +69,10 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
 - **验证标准**: 跑一次问答后，magpie Usage 页出现以 `gaf` 归因的记录；
   新增测试在 `settings/tests/test_llm_provider.py` 或 `gaf_ai/tests/` 里绿。
 - **何时修**: 下一轮 LLM 配置对齐时（低优先，单机自用不阻塞）
+- **同批已做（2026-12-25）**: 探活与拉目录的超时从 3s 收到 1s（`_MAGPIE_TIMEOUT_S`）。
+  这两发都在设置页首屏同步跑，3s 卡顿用户能感觉到。补了
+  `test_probe_timeouts_are_under_one_second` 钉住上限。口径见
+  `dev-skills/docs/project-integration.md` §6.1 第 4 条。
 
 ---
 
