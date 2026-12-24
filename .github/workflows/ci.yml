@@ -40,6 +40,9 @@ jobs:
         run: uv run --no-sync ruff check backend/
       # `--full`：manifest 里只有 syntax-check 是 fast 档，`--ci`（默认 fast 档）
       # 等于只跑一次 compileall——2026-12-24 前这条 job 一直是空转。
+      # 唯一全量回归：本地 pre-push 只跑 7 项治理检查（纯文档/索引校验），
+      # 不含 pytest 门禁，所以这条 step 删掉等于全量测试信号归零，别删。
+      # （往 pre-push 补 pytest 会把每次 push 拖长十几分钟，用户要求钩子别太多。）
       - name: Full gate (backend + worker + scripts pytest)
         shell: pwsh
         run: uv run --no-sync python dev-skills/scripts/gate.py --manifest gate-manifest.json --full
