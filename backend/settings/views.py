@@ -360,6 +360,15 @@ def _magpie_model_row(raw: object) -> dict | None:
     显示名）、``context_window`` / ``max_output_tokens``（用户判断能不能塞下长文）、
     ``owned_by``（哪个供应商）、``reasoning``（能不能开推理档）。原样透传整个对象
     会把网关的内部字段漏进本项目契约，也会随网关升级漂移。
+
+    **只拉 chat 是有意的**：网关的 ``/v1/models`` 默认只列 chat 模型，图像/嵌入/语音
+    要 ``?kind=image,…`` 才出现；本项目只发 chat 请求，所以不传 ``kind``。要扩类别时
+    改这里的请求参数与 ``catalog`` 的前端形状一起动，别只改一边。
+
+    **推理档位（``reasoning_levels`` / ``supported_reasoning_levels``）刻意不收**：
+    网关会列出 ``low`` / ``high`` / ``xhigh`` 这类档位，但本项目发请求时不带
+    ``reasoning_effort``（思考开关在 langchain 侧，不在这个表单里），收进来只能显示、
+    用不上，等于多一个会说谎的字段。要真开档位，得先让请求侧能发，再回来加这一格。
     """
     if not isinstance(raw, dict):
         return None
