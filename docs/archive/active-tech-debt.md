@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
+last_updated: "2026-12-26 (LLM 配置对照 magpie 上游文档: 两仓已对齐, 记入核对记录)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -91,4 +91,13 @@ last_updated: "2026-12-25 (TD-432 闭环: magpie 接入对齐官方文档)"
 - **何时修**: 下一轮开新功能 spec 前先做（并行分派要靠它，越早越省）
 
 ---
-
+## 核对记录: LLM 配置对照 magpie 上游文档 (已对齐, 非债务)
+
+- **核对时间**: 2026-12-26
+- **来源**: 用户 2026-12-26「配置LLM这块两个项目也参考magpie的GitHub改吧」
+- **结论**: 本仓与 rolecard-agent 都已对齐上游 `docs/integrating.md` §1「Talk to the gateway」，无需改动。逐条对照：端口读 `settings.json` 的 `port`、缺省 3425；`GET /api/hello` 探活 ≤1s 且失败静默降级；`XDG_CONFIG_HOME/magpie` 优先、否则 `~/.config/magpie`（不用 `%APPDATA%`）；该文件只读；key 预填 `magpie-<应用名>`；网关作为**新增一档**供应商、不替换用户原有供应商；base 归一到 `/v1` 并砍掉六种精确后缀；免费路由 `group/cheap-first` 当普通模型名用、不抬 `max_tokens`。
+- **实测**: 本机网关在线（`/api/hello` 回 `{"name":"magpie","version":"0.1.7463"}`）；`/v1/models` 返 14 条，首条 `group/cheap-first` 带 `display_name` / `context_window:512000` / `max_output_tokens:128000` / `reasoning_levels` / `modalities`，两个项目读的字段都在；`group/cheap-first` 在 `max_tokens=4096` 下回 200。
+- **刻意未跟的上游新面**（不是欠债，是取舍）：`?kind=image,video,…` 分类、`?format=text`、`/v1/models/{id}`、`X-Magpie-Session` / `X-Magpie-Account`、`/v1/magpie/*`（route/quotas/usage/limit）、`/v1/magpie/native/<provider>/<path>`、`POST /v1/magpie/usage/requests`、推理档位（`reasoning_levels`）。理由：两个项目只发 chat 请求、不做多模态与用量台账；要扩时按上游文档加，别自己发明字段。
+- **再核时机**: 上游 `docs/integrating.md` 的 §1 有改动时（尤其新增必填 header 或改动探活形状）。
+
+---
