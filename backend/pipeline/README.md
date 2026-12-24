@@ -17,7 +17,6 @@ Pipeline 图与任务链：可视化流程（节点 + 边）、录制转 Pipelin
 - `recording_converter.py`：把录制数据转成 Pipeline，与 worker 端实现镜像，改动要双份同步。
 - `estimator.py`：按节点估算耗时；`validators.py`：图合法性 + 环检测。
 - 管理命令：`run_pipeline`、`import_routine`。
-- 不管：单任务派发（`tasks.dispatch_task`）、定时窗口（`scheduler`）。
 
 ## 依赖
 
@@ -35,6 +34,12 @@ Pipeline 图与任务链：可视化流程（节点 + 边）、录制转 Pipelin
 
 6 个 model，迁移 10 个。注意表名跨 app：`TaskChain`/`TaskChainNode` 仍是 `tasks_*` 前缀，
 `TaskChainExecution` 是 `pipeline_*`。
+
+## 不管什么
+
+- 单任务派发与执行状态机（`tasks.dispatch_task`）。
+- 定时窗口与无人值守会话（`scheduler`）。
+- 节点内部的行为实现；节点只声明调用什么技能。
 
 ## 测试
 

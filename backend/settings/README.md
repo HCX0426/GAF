@@ -15,7 +15,6 @@
   `wait-when-background/`、`diagnostic/`、`cleanup/`、`config-generator/`、`config-migration/`。
 - **别和 `backend/config/settings/` 搞混**：那个是 Django 配置包（base/dev/test/prod），
   这个是 Django app（`settings` 在 `INSTALLED_APPS` 里）。
-- 不管：账号级偏好（`accounts`）、通知偏好（`notifications`）。
 
 ## 依赖
 
@@ -30,6 +29,12 @@
 
 `UnattendedStrategy`(settings_unattended_strategy)、`LLMConfig`(settings_llm_config)、
 `FeatureFlag`(feature_flag)、`AppSettings`(tasks_appsettings)。迁移 9 个。
+
+## 不管什么
+
+- 账号级偏好（`accounts`）。
+- 通知偏好与告警规则（`notifications`、`monitors`）。
+- Django 项目配置本身（`config/settings/`），两者同名不同物。
 
 ## 测试
 

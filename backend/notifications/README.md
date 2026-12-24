@@ -14,7 +14,6 @@
 - `AlertRule`（表 `alert_rule`）：告警触发规则。
 - `NotificationPreference`：五个开关——`desktop_notification`、`sound_alert`、`system_notification`、
   `alert_notification`、`community_notification`。
-- 不管：告警升级（`monitors.tasks`）、事件产生（`monitors.bus`）。
 
 ## 依赖
 
@@ -30,6 +29,12 @@
 ## 数据模型
 
 `Notification`、`WebhookConfig`、`AlertRule`(alert_rule)、`NotificationPreference`。迁移 3 个。
+
+## 不管什么
+
+- 告警升级与规则触发（`monitors.tasks`）。
+- 事件产生与 SLA 判定（`monitors.bus`）。
+- 设备在线状态判定（`workers`）。
 
 ## 测试
 

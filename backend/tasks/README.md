@@ -20,7 +20,6 @@
 - `status_constants.py`：执行状态取值的唯一权威源，别在别处硬编码字符串。
 - `analytics_views.py`：执行分析/日报/趋势，`executions` 的两套 URL 都指向这里。
 - `execution_views.py` / `resource_views.py` / `backup_views.py`：把视图按资源再拆开的文件。
-- 不管：链式编排（`pipeline`）、定时窗口与无人值守（`scheduler`）、协议帧收发（`protocol`）。
 
 ## 依赖
 
@@ -45,6 +44,12 @@
 
 11 个 model，60 个迁移。表名多为 `tasks_*`，例外：`MarketplaceItem` → `marketplace_item`、
 `MarketplaceReview` → `marketplace_review`；`Task`、`TaskExecution`、`CustomTask` 用默认表名。
+
+## 不管什么
+
+- 链式编排与节点顺序（`pipeline`）。
+- 定时窗口与无人值守（`scheduler`）。
+- 协议帧收发（`protocol`）、跨平台截图与输入（`device_bridge`）。
 
 ## 测试
 

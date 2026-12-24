@@ -14,7 +14,6 @@
 - 质量评估：`RecognizerBenchmark`、`TemplateEffectiveness`（表 `tasks_templateeffectiveness`，
   历史遗留前缀，别改）。
 - `validators.py`：Schema、版本号、完整性校验。
-- 不管：任务如何使用资源包（`tasks`）、游戏档案（`gamestate`）。
 
 ## 依赖
 
@@ -33,6 +32,12 @@
 
 `ResourcePack`、`Tag`、`Template`、`TemplateVersion`、`TemplateAnnotation`、`RecognizerBenchmark`、
 `TemplateEffectiveness`。迁移 9 个。
+
+## 不管什么
+
+- 任务如何使用资源包（`tasks`）。
+- 游戏档案与状态规则（`gamestate`）。
+- 模板图匹配算法；本 app 只存与分发。
 
 ## 测试
 

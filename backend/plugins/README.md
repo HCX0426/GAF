@@ -12,7 +12,6 @@
 - `PluginPackage`：包元数据；`PluginHook`：hook 注册；`PluginSandbox`：沙箱执行记录。
 - 安装路径：`settings.BASE_DIR/plugins_data/<name>/<version>`（`views.py` 380/458/566 行）。
 - 视图：`upload/`、`<pk>/{install,uninstall,toggle,reload,sandbox-exec}/`、根列表。
-- 不管：技能（`skills` 是另一套，YAML 驱动）、AI 自定义技能（`gaf_ai`）。
 
 ## 依赖
 
@@ -27,6 +26,12 @@
 
 `PluginHook`(plugins_pluginhook)、`PluginPackage`(plugins_pluginpackage)、`PluginSandbox`(plugins_pluginsandbox)。
 迁移 2 个。
+
+## 不管什么
+
+- 技能定义（`skills`，YAML 驱动）。
+- AI 自定义技能（`gaf_ai.CustomSkill`，另一套）。
+- 插件运行时的设备访问；一律经 `device_bridge` 与 `workers`。
 
 ## 测试
 

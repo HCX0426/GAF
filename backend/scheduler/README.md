@@ -16,7 +16,6 @@
 - `recovery_engine.py`：5 层恢复（步骤 → 任务 → 应用 → 设备 → 系统）。
 - `tasks.py`：`tick_unattended_session`（60s 驱动无人值守循环）、`detect_app_freeze`（60s）、
   `on_chain_execution_completed`（由信号调用，不在 Beat 表）。
-- 不管：单次任务怎么派发（`tasks`）、链怎么跑（`pipeline`）。
 
 ## 依赖
 
@@ -35,6 +34,12 @@
 ## 数据模型
 
 7 个 model，表名统一 `scheduler_*`（`scheduler_unattended_session` 带旋转索引）。迁移 13 个。
+
+## 不管什么
+
+- 单次任务怎么派发（`tasks`）。
+- 链怎么跑（`pipeline`）。
+- 设备在不在线（`workers`），本 app 只按结果调度。
 
 ## 测试
 

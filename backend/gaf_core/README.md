@@ -19,7 +19,6 @@
 - 其他：`responses.py`、`exceptions.py`、`error_codes.py`、`error_messages.py`、
   `mixins/`（`AuditMixin`、`JWTAuthMixin`）、`utils/tokens.py`、`async_utils.py`（有界 group_send）、
   `startup_checks.py`、`debug_path.py`（与 worker 端镜像，需双份同步）、`inproc_scheduler.py`。
-- 不管：业务日志内容（各 app 自己写）、通知投递（`notifications`）。
 
 ## 依赖
 
@@ -35,6 +34,12 @@
 ## 数据模型
 
 `LogEntry`（表 `core_log_entry`，**已废弃只读**，docstring 写明新代码不得写入）。迁移 4 个。
+
+## 不管什么
+
+- 业务日志的文案与内容（各 app 自己写）。
+- 通知投递与告警升级（`notifications`、`monitors`）。
+- Celery Beat 的常驻调度；单机由 `inproc_scheduler.py` 在进程内替代。
 
 ## 测试
 

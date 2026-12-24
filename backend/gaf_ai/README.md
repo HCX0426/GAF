@@ -19,7 +19,6 @@ AI 能力总集：LLM 路由与调用、RAG 检索、LangGraph ReAct Agent、问
   `skill_tool_adapter.py`、`llm_adapter.py`、`views.py`、`mcp/`（MCP server 与 client）。
 - QA：`qa_views.py`、`qa_llm_client.py`、`qa_cost_control.py`、`qa_context_builder.py`、`qa_serializers.py`。
 - 其他：`pipeline_guard.py`、`evaluation.py`、`context_collector.py`、`feature_flags.py`。
-- 不管：Pipeline 执行（`pipeline`）、技能 YAML（`skills`）。
 
 ## 依赖
 
@@ -40,6 +39,12 @@ AI 能力总集：LLM 路由与调用、RAG 检索、LangGraph ReAct Agent、问
 
 `CustomSkill`(ai_custom_skill)、`ModelEvaluation`、`ModelEvaluationResult`、`QASession`、
 `QAMessage`、`LLMUsageLog`。迁移 11 个（`ai_*` 前缀保留，只改了 app_label）。
+
+## 不管什么
+
+- Pipeline 图执行（`pipeline`）。
+- 技能 YAML 定义与匹配（`skills`，与 `CustomSkill` 是两套）。
+- 站内通知投递（`notifications`）。
 
 ## 测试
 

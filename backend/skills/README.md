@@ -14,7 +14,6 @@
 - `engine.py`：按关键词与场景挑技能。
 - `executor.py`：按 YAML 步骤执行（当前唯一的执行路径）。
 - 市场：`SkillDefinition`、`SkillMarketItem`（表 `skills_marketitem`）、`SkillMarketReview`。
-- 不管：Pipeline 图（`pipeline`）、AI 自定义技能（`gaf_ai.CustomSkill` 是另一套，别混）。
 
 ## 依赖
 
@@ -29,6 +28,12 @@
 ## 数据模型
 
 `SkillDefinition`、`SkillMarketItem`、`SkillMarketReview`。迁移 4 个。
+
+## 不管什么
+
+- Pipeline 图与节点编排（`pipeline`）。
+- AI 自定义技能（`gaf_ai.CustomSkill`，另一套，别混）。
+- 插件热加载（`plugins`）。
 
 ## 测试
 

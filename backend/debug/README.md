@@ -14,7 +14,6 @@
 - `CrashReport`：前端崩溃上报；`BackupRecord`（表 `debug_backuprecord`）：备份留痕。
 - 注意：`backend/debug/` 下还混着 16 个日期目录（`20260816`…`20261224`）的运行时产物，
   与代码同目录，清理前先确认无引用。
-- 不管：日志采集本身（`gaf_core.handlers` / `gaf_core.log_files`）。
 
 ## 依赖
 
@@ -30,6 +29,12 @@
 ## 数据模型
 
 `DebugLogArchive`、`LLMAnalysisResult`、`BackupRecord`(debug_backuprecord)、`CrashReport`。迁移 3 个。
+
+## 不管什么
+
+- 日志采集与检索本身（`gaf_core/handlers.py`、`gaf_core/log_files.py`）。
+- 运行期性能指标与看门狗（`gaf_core/perf_monitor.py`）。
+- 崩溃堆栈的自动修复，只做打包与人工/LLM 分析。
 
 ## 测试
 

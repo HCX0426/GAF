@@ -15,7 +15,6 @@
 - `GameVersionCheck`（表 `gamestate_game_version_check`）：版本核对。
 - bind/unbind 子动作：`bind-task`/`unbind-task`、`bind-task-chain`/`unbind-task-chain`、
   `bind-account`/`unbind-account`。
-- 不管：任务执行（`tasks`）、链编排（`pipeline`）、设备控制（`workers`）。
 - 注意：本 app 引 `pipeline` 8 次，是它依赖最重的外部模块，边界偏了。
 
 ## 依赖
@@ -32,6 +31,12 @@
 
 `GameProfile`(game_profile)、`GameStateRule`、`GameStateSnapshot`、`GameVersionCheck`。迁移 10 个
 （含删 `ScreenState`、`default_routine` → `TaskChain` 的收敛）。
+
+## 不管什么
+
+- 任务执行与状态机（`tasks`）。
+- 链式编排（`pipeline`）。
+- 设备控制与截图（`workers`、`device_bridge`）。
 
 ## 测试
 

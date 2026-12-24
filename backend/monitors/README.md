@@ -14,7 +14,6 @@
 - `archival.py`：`ArchiveService`——执行记录 >30 天归档、监控事件 >90 天删除。
 - 视图组：`status/`、`services/`（含 `logs/`、`restart/`）、`alerts/`、`alerts/history/`、
   `device-health/`、`diagnose/`、`fix/`、`chain-health/`。
-- 不管：通知渠道投递（`notifications`）、执行本身（`tasks`）。
 
 ## 依赖
 
@@ -30,6 +29,12 @@
 
 `SLAMetric`(monitors_slametric)、`MonitorRule`(默认表名)、`MonitorEvent`(monitors_monitorevent)。
 迁移 9 个。
+
+## 不管什么
+
+- 通知渠道投递（`notifications`）。
+- 执行本身与超时判定（`tasks.monitor_service`）。
+- 设备心跳采集（`workers`），本 app 只消费。
 
 ## 测试
 

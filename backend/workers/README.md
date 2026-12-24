@@ -19,8 +19,6 @@ WebSocket：`routing.py` → `ws/devices/<device_id>/adb-logs/`（`AdbLogStreamC
 - `game_binding.py`：设备 ↔ GameProfile 绑定（懒加载，避开循环导入）。
 - `signals.py`：`Device` 保存后广播 `device.updated`。
 
-不管：任务派发与执行（`tasks`）、协议帧解析（`protocol`）、跨平台截图/输入实现（`device_bridge`）。
-
 ## 依赖
 
 依赖：`device_bridge` 32、`accounts` 16、`protocol` 10、`gaf_core` 9、`gamestate` 5、`settings` 4、
@@ -40,6 +38,12 @@ WebSocket：`routing.py` → `ws/devices/<device_id>/adb-logs/`（`AdbLogStreamC
 ## 数据模型
 
 `Worker`(workers_worker)、`Device`(默认表名 `workers_device`)、`DeviceGroup`(workers_devicegroup)。迁移 21 个。
+
+## 不管什么
+
+- 任务派发与执行（`tasks`）。
+- 协议帧解析（`protocol`）。
+- 跨平台截图/输入实现（`device_bridge`）；本 app 只登记与转发。
 
 ## 测试
 

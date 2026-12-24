@@ -28,6 +28,12 @@
 
 无。
 
+## 不管什么
+
+- 任何业务逻辑——视图全在 `tasks/analytics_views.py`，改行为去那里。
+- 数据模型与迁移；本 app 无 models，不要为它新建。
+- 新增 URL 前缀；只保留历史兼容的两条。
+
 ## 测试
 
 `backend/executions/tests/`（1 个文件，测的是 `/api/v2/executions/` 与 analytics 路由）：

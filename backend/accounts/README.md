@@ -16,8 +16,6 @@
 - OAuth：GitHub / Google 登录在 `oauth_views.py`。
 - `services.py` 的 `LogService` 把审计事件推到 protocol 的广播通道。
 
-不管：Worker 令牌生命周期（已抽到 `workers/worker_service.py`）、任务执行、设备控制。
-
 ## 依赖
 
 依赖：`workers`、`resources`、`gamestate`、`settings`、`scheduler`、`tasks`、`gaf_core`、`protocol`、
@@ -38,6 +36,12 @@
 
 `User`(accounts_user)、`GameAccount`、`GameAccountGroup`(accounts_gameaccount_group)、
 `LoginHistory`、`UserSession`、`AuditLog`(audit_log)。迁移 22 个。
+
+## 不管什么
+
+- Worker 令牌的签发/校验/吊销（`workers/worker_service.py`）。
+- 任务执行、设备控制、协议帧收发。
+- 站内通知与告警升级（`notifications`、`monitors`）。
 
 ## 测试
 

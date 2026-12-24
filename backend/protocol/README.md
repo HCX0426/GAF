@@ -17,7 +17,6 @@ Agent 通信协议层：WebSocket 帧收发、帧日志、会话、压缩、配�
   自动带 `trace_id`。
 - `message_compressor.py`：MessagePack + zlib，>1KB 才压，Hello 阶段协商。
 - `quota.py`：按连接的资源配额；`schemas.py` / `constants.py`：帧结构与会话常量。
-- 不管：任务状态机（`tasks`）、设备控制（`workers` / `device_bridge`）。
 
 ## 依赖
 
@@ -33,6 +32,12 @@ Agent 通信协议层：WebSocket 帧收发、帧日志、会话、压缩、配�
 ## 数据模型
 
 `WorkerSession`(protocol_workersession)、`MessageFrameLog`(protocol_messageframelog)。迁移 4 个。
+
+## 不管什么
+
+- 任务状态机与超时（`tasks`）。
+- 设备控制与截图（`workers`、`device_bridge`）。
+- 业务消息的内容语义；本层只管帧格式、会话与配额。
 
 ## 测试
 

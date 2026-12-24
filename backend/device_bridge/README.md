@@ -15,7 +15,6 @@
 - `platforms/macos/`、`platforms/linux/`：同名三件套（screenshot / input / discovery）。
 - `discovery/windows.py`、`discovery/emulator.py`、`discovery/emulator_lifecycle.py`：模拟器启停。
 - `maa_converter.py`：把内部描述转成 MaaFramework Pipeline JSON。
-- 不管：设备记录与权限（`workers`）、协议帧（`protocol`）、执行节点语义。
   包名里的「bridge」不代表有 `Bridge` 类，别去找。
 
 ## 依赖
@@ -30,6 +29,12 @@
 ## 数据模型
 
 无（无 ORM）。
+
+## 不管什么
+
+- 设备记录、权限与心跳（`workers`）。
+- 协议帧与 WS 会话（`protocol`）。
+- 任务派发与执行语义（`tasks`）；本包只提供平台能力。
 
 ## 测试
 
