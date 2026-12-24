@@ -1,16 +1,22 @@
-"""e2e/run_all.py — End-to-end runner for the 7 canonical AI scenarios.
+"""e2e/run_all.py — End-to-end runner for the registered AI scenarios.
 
 M2.B deliverable: a single entry point that exercises the orchestrator
 plus every companion skill against a mock Agent and writes a
 per-scenario verdict to stdout **and** to ``.trash/.e2e-failures.log`` if
-anything goes wrong. The 7 scenarios are pinned in
-``spec/tasks.md §3.2.2`` and re-exported from ``conftest.py``.
+anything goes wrong. The scenario list is ``SCENARIOS`` below — the only
+source of truth; nothing else hard-codes the count.
+
+Browser scenarios need Playwright + a matching Chromium build. When the
+browser binary is missing, ``run_all`` reports ``SKIP`` (environment
+gap) instead of ``FAIL`` — otherwise every machine without
+``playwright install`` would carry a permanently red suite.
 
 Usage::
 
-    python scripts/e2e/run_all.py           # run all 7 scenarios
+    python scripts/e2e/run_all.py            # run every registered scenario
     python scripts/e2e/run_all.py cold_start # run a single scenario
-    python scripts/e2e/run_all.py --strict  # non-zero exit on any failure
+    python scripts/e2e/run_all.py --strict   # non-zero exit on any failure
+    python scripts/e2e/run_all.py --list     # print scenario names
 
 The runner is deliberately a plain Python script (not a pytest module)
 so it can be wired into the ``[manual]`` pre-commit stage and into CI
@@ -53,6 +59,52 @@ FAILURE_LOG_NAME = ".trash/.e2e-failures.log"
 WHY_SKIPPED_NAME = "ops/why-skipped.md"
 WHY_SKIPPED_DEDUP_HOURS = 24
 SCENARIOS: dict[str, Callable[[Path], tuple[bool, str]]] = {}
+
+# Scenarios that drive a real browser through Playwright. They are reported
+# as SKIP (not FAIL) when the Chromium build is not installed locally, so a
+# missing ``playwright install`` never turns into a permanently red suite.
+BROWSER_SCENARIOS = frozenset({
+    "browser_login",
+    "devices_control_mode",
+    "ai_qa_chat",
+    "full_routes",
+})
+
+# Playwright raises this exact message when the browser binary is absent.
+_BROWSER_MISSING_MARKERS = (
+    "Executable doesn't exist at",
+    "Looks like Playwright was just installed or updated",
+)
+
+
+def browser_available() -> bool:
+    """Return True when Playwright can launch Chromium on this machine.
+
+    Two-stage check: first look for an installed ``chromium-*`` build under
+    the Playwright cache (no subprocess, no noise when nothing is installed),
+    then launch and immediately close a headless browser to confirm the
+    build actually matches the installed Playwright version.
+    """
+    # Playwright's default cache location on Windows.
+    cache = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "ms-playwright"
+    try:
+        if not any(Path(cache).glob("chromium-*")):
+            return False
+    except OSError:
+        return False
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            p.chromium.launch(headless=True).close()
+        return True
+    except Exception:  # noqa: BLE001 — any failure means "not usable here"
+        return False
+
+
+def _is_browser_missing(detail: str) -> bool:
+    """True when a scenario failed because the browser binary is missing."""
+    return any(marker in detail for marker in _BROWSER_MISSING_MARKERS)
 
 
 def register(name: str) -> Callable[[Callable[[Path], tuple[bool, str]]], Callable[[Path], tuple[bool, str]]]:
@@ -431,27 +483,58 @@ def _recent_why_skipped_scenarios(target: Path, hours: int = 24) -> set[str]:
 
 
 def run_all(repo: Path, only: list[str] | None = None, strict: bool = False) -> int:
-    """Run all (or ``only``) registered scenarios; return 0 on full success."""
+    """Run all (or ``only``) registered scenarios; return 0 on full success.
+
+    Browser scenarios whose Chromium build is missing are reported as
+    ``SKIP`` and excluded from the pass/fail tally (environment gap, not a
+    code defect). ``--strict`` still exits non-zero on real failures.
+    """
     targets = only or list(SCENARIOS.keys())
     failures: list[tuple[str, str]] = []
+    skipped: list[str] = []
     started = time.perf_counter()
     print(f"[e2e] running {len(targets)} scenario(s) against {repo}")
+
+    # Probe the browser once, not once per browser scenario.
+    browser_ok: bool | None = None
+    if any(n in BROWSER_SCENARIOS for n in targets):
+        browser_ok = browser_available()
+        if not browser_ok:
+            print(
+                "  (no usable Chromium for this Playwright build -> browser "
+                "scenarios reported SKIP; run `playwright install chromium`)"
+            )
+
     for name in targets:
         if name not in SCENARIOS:
             print(f"  - {name:14s} SKIP  (unknown scenario)")
+            continue
+        if name in BROWSER_SCENARIOS and browser_ok is False:
+            print(f"  - {name:14s} SKIP  (no usable Chromium)")
+            skipped.append(name)
             continue
         try:
             ok, detail = SCENARIOS[name](repo)
         except Exception as exc:  # noqa: BLE001
             ok, detail = False, f"exception: {exc}\n{traceback.format_exc(limit=2)}"
+        if not ok and name in BROWSER_SCENARIOS and _is_browser_missing(detail):
+            # Probe said the browser was there but the launch still failed
+            # (version drift mid-run) — treat as an environment gap too.
+            print(f"  - {name:14s} SKIP  (Chromium build mismatch)")
+            skipped.append(name)
+            continue
         marker = "OK  " if ok else "FAIL"
         print(f"  - {name:14s} {marker}  {detail}")
         if not ok:
             failures.append((name, detail))
+
     elapsed = time.perf_counter() - started
-    summary = (
-        f"[e2e] {len(targets) - len(failures)}/{len(targets)} passed in {elapsed:.3f}s"
+    executed = len(targets) - len(skipped) - sum(
+        1 for n in targets if n not in SCENARIOS
     )
+    summary = f"[e2e] {executed - len(failures)}/{executed} passed in {elapsed:.3f}s"
+    if skipped:
+        summary += f"  ({len(skipped)} skipped: no usable Chromium)"
     if failures:
         _write_failure_log(repo, failures)
         _write_why_skipped(repo, failures)
@@ -462,11 +545,11 @@ def run_all(repo: Path, only: list[str] | None = None, strict: bool = False) -> 
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the 7 e2e scenarios")
+    parser = argparse.ArgumentParser(description="Run the registered e2e scenarios")
     parser.add_argument(
         "scenarios",
         nargs="*",
-        help="Subset of scenario names to run (default: all 7).",
+        help="Subset of scenario names to run (default: all registered).",
     )
     parser.add_argument(
         "--strict",

@@ -213,13 +213,14 @@ npm run test:coverage
 
 - Playwright `sync_playwright`（非 async），headless 默认开
 - 场景文件在 `scripts/e2e/scenarios/`（6 个 .py 场景文件），通过 `scripts/e2e/run_all.py <name>` 调用
-- `run_all.py` 通过 `@register` 装饰器注册共 10 个场景：7 个内联定义在 `run_all.py`（cold_start / new_feature / bug_fix / documentation / refactor / cross_repo / collaboration）+ 3 个从 `scenarios/` 导入（browser_login / devices_control_mode / ai_qa_chat）
+- 场景清单以 `run_all.py` 的 `@register` 注册表为唯一事实源，`run_all.py --list` 输出实际名单；本文不写死数量（加场景只改注册处）
+- 浏览器场景集合 = `run_all.py` 的 `BROWSER_SCENARIOS`；本机 Chromium 版本不匹配时这些场景报 `SKIP`（环境缺口），不计入 `--strict` 的失败判定
 
 ```powershell
 # 单场景
 .venv\Scripts\python.exe scripts/e2e/run_all.py browser_login
 
-# 全部 10 场景
+# 全部已注册场景
 .venv\Scripts\python.exe scripts/e2e/run_all.py
 
 # 非零退出码（CI 用）

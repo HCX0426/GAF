@@ -12,6 +12,7 @@ directly here rather than re-implementing the logic.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -32,9 +33,9 @@ _SCRIPTS = _REPO_ROOT / "scripts"
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
-import pytest
+import pytest  # noqa: E402
 
-from scripts.e2e.run_all import SCENARIOS, run_all  # noqa: E402
+from scripts.e2e.run_all import BROWSER_SCENARIOS, SCENARIOS, run_all  # noqa: E402
 
 pytestmark = pytest.mark.e2e
 
@@ -77,19 +78,16 @@ class E2ERunnerTests(unittest.TestCase):
     """Test the run_all() harness itself."""
 
     def test_run_all_returns_zero_on_full_success(self) -> None:
-        # Playwright scenarios (browser_login, devices_control_mode,
-        # ai_qa_chat) launch a browser subprocess which pytest's
-        # SelectorEventLoop cannot create on Windows
-        # (NotImplementedError from _make_subprocess_transport). They
-        # are covered end-to-end by test_cli_strict_all_passes, which
-        # runs run_all.py as a fresh subprocess with the default
-        # ProactorEventLoop. Here we exercise the run_all() harness
-        # in-process with the non-Playwright scenarios only.
-        non_playwright = [
-            n for n in SCENARIOS
-            if n not in {"browser_login", "devices_control_mode", "ai_qa_chat"}
-        ]
-        code = run_all(REPO, only=non_playwright, strict=True)
+        # Playwright scenarios launch a browser subprocess, which pytest's
+        # SelectorEventLoop cannot create on Windows (NotImplementedError
+        # from _make_subprocess_transport). They are covered end-to-end by
+        # test_cli_strict_all_passes, which runs run_all.py as a fresh
+        # subprocess with the default ProactorEventLoop. Here we exercise
+        # the run_all() harness in-process with the non-browser scenarios.
+        # The list comes from BROWSER_SCENARIOS so new browser scenarios are
+        # excluded automatically.
+        non_browser = [n for n in SCENARIOS if n not in BROWSER_SCENARIOS]
+        code = run_all(REPO, only=non_browser, strict=True)
         self.assertEqual(code, 0)
 
     def test_run_all_subselection(self) -> None:
@@ -107,7 +105,7 @@ class E2ECLITests(unittest.TestCase):
     """End-to-end CLI smoke tests: invoke run_all.py as a subprocess."""
 
     def test_cli_list(self) -> None:
-        """``python scripts/e2e/run_all.py --list`` lists all 10 scenarios."""
+        """``python scripts/e2e/run_all.py --list`` lists every registered scenario."""
         proc = subprocess.run(
             [sys.executable, str(REPO / "scripts" / "e2e" / "run_all.py"), "--list"],
             capture_output=True,
@@ -118,17 +116,21 @@ class E2ECLITests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         names = proc.stdout.strip().splitlines()
-        # 7 original scenarios + 3 Playwright scenarios added later
-        # (browser_login, devices_control_mode, ai_qa_chat).
-        self.assertEqual(len(names), 10)
+        # Count and membership come from SCENARIOS: adding a scenario must
+        # not require editing this test.
+        self.assertEqual(sorted(names), sorted(SCENARIOS))
         for expected in ("cold_start", "new_feature", "bug_fix",
                           "documentation", "refactor", "cross_repo",
-                          "browser_login", "devices_control_mode",
-                          "ai_qa_chat", "collaboration"):
+                          "collaboration"):
             self.assertIn(expected, names)
 
     def test_cli_strict_all_passes(self) -> None:
-        """``--strict`` exits 0 when all 10 scenarios pass."""
+        """``--strict`` exits 0 when every runnable scenario passes.
+
+        Scenarios whose Chromium build is missing are reported SKIP and
+        excluded from the tally, so a machine without ``playwright install``
+        does not get a permanently red suite.
+        """
         proc = subprocess.run(
             [sys.executable, str(REPO / "scripts" / "e2e" / "run_all.py"), "--strict"],
             capture_output=True,
@@ -138,7 +140,16 @@ class E2ECLITests(unittest.TestCase):
             timeout=60,
         )
         self.assertEqual(proc.returncode, 0, msg=proc.stdout + "\n" + proc.stderr)
-        self.assertIn("10/10 passed", proc.stdout)
+        # Tally is "<passed>/<executed>"; browser scenarios skipped for a
+        # missing Chromium are excluded from both numbers, so the run is
+        # green either way. Assert the shape and that nothing failed.
+        summary = re.search(r"\[e2e\] (\d+)/(\d+) passed", proc.stdout)
+        self.assertIsNotNone(summary, msg=proc.stdout)
+        passed, executed = (int(g) for g in summary.groups())
+        self.assertEqual(passed, executed, msg=proc.stdout)
+        self.assertGreaterEqual(
+            executed, len([n for n in SCENARIOS if n not in BROWSER_SCENARIOS])
+        )
 
     def test_cli_subselection(self) -> None:
         """``run_all.py cold_start`` runs a single scenario."""
@@ -228,12 +239,19 @@ class N91HookMappingTests(unittest.TestCase):
         self.assertIn("N150", workflow)
 
     def test_n91_referenced_in_failure_modes(self) -> None:
-        # v9.1 slim-down: N## index moved from project_rules.md §5.8 to
-        # failure-modes.md (single source of truth).
+        # N91 was retired out of the Active index in failure-modes.md
+        # (v9.2 cap/retirement work); its row now lives in
+        # archived-lessons.md, which is the single source for archived N##.
+        archived_index = (REPO / ".ai-memory" / "meta" / "archived-lessons.md").read_text(
+            encoding="utf-8", errors="replace",
+        )
+        self.assertIn("N91", archived_index)
+        # The live index must NOT still claim N91 as Active, otherwise the
+        # two files disagree about where the row lives.
         failure_modes = (REPO / ".ai-memory" / "meta" / "failure-modes.md").read_text(
             encoding="utf-8", errors="replace",
         )
-        self.assertIn("N91", failure_modes)
+        self.assertNotIn("| N91 |", failure_modes)
         # The N91 hook-ID mapping table is archived under
         # archived-yn-matrices/_workflow-reflection.md.
         archived = (
