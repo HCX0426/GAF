@@ -14,14 +14,16 @@
 
 set -e
 
-# Parse args: --fast (default) / --full
+# Parse args: --fast (default) / --full / --sync-context
 MODE="fast"
+SYNC_CONTEXT=0
 for arg in "$@"; do
     case "$arg" in
         --fast) MODE="fast" ;;
         --full) MODE="full" ;;
         --check-env) MODE="check-env" ;;
-        *) echo "⚠️ Unknown arg: $arg (supported: --fast / --full / --check-env)";;
+        --sync-context) SYNC_CONTEXT=1 ;;
+        *) echo "⚠️ Unknown arg: $arg (supported: --fast / --full / --check-env / --sync-context)";;
     esac
 done
 echo "🚀 gaf_init [$MODE] start (v9.0)"
@@ -93,14 +95,6 @@ if [[ "$MODE" == "full" ]]; then
         echo "⚠️ [$MODE] dev-skills 未挂载,请运行: git submodule update --init dev-skills"
     fi
 
-    # 3.5.5. (L2 session-context) Auto-generate .ai-memory/ref/session-context.md —
-    # compact project snapshot (env / apps / recent commits / active TD & roadmap)
-    # that AI loads at the start of each session.
-    if [[ -f "scripts/bootstrap/sync_session_context.py" ]]; then
-        echo "🔧 [$MODE] sync_session_context running..."
-        "$GAF_ENV_PY" scripts/bootstrap/sync_session_context.py 2>&1 | head -10 || true
-    fi
-
     # 3.5.6. (C1 治本机制 2026-07-16) Auto-build .ai-memory/ semantic index for hybrid search.
     # Incremental update (mtime-based); skip if chromadb not installed.
     if [[ -f "scripts/bootstrap/build_memory_index.py" ]]; then
@@ -144,6 +138,19 @@ if [[ "$MODE" == "full" ]]; then
 
 fi
 # ===== FULL-ONLY BLOCK END =====
+
+# 3.5.5. (L2 session-context) 快照重建 — 只由 --sync-context 触发。
+# 它每次都会改写 tracked 的 .ai-memory/ref/session-context.md（内容含最近 5 个
+# commit 和 active TD 数），留在 --full 里等于「跑一次启动就多一份脏工作树」，
+# 每笔提交都得连带这个文件。默认 --full 因此不再碰它；需要刷新时显式加开关。
+if [[ "$SYNC_CONTEXT" == "1" ]]; then
+    if [[ -f "scripts/bootstrap/sync_session_context.py" ]]; then
+        echo "🔧 [$MODE] sync_session_context running (--sync-context)..."
+        "$GAF_ENV_PY" scripts/bootstrap/sync_session_context.py 2>&1 | head -10 || true
+    else
+        echo "⚠️ [$MODE] scripts/bootstrap/sync_session_context.py 缺失, 跳过"
+    fi
+fi
 
 # 3.7. (M0.M) L1 硬加载 failure-modes.md — AI 启动必读 (兜底, always run)
 # 失败 exit 1, 不允许 fallback (硬约束, 区别于 soft guidance)
@@ -236,5 +243,8 @@ else
     echo "   - L2 files: 2 files present (ai-operating-handbook.md + tech-stack.md, v9.5)"
     echo "   - session: active (24h)"
     echo "   - encoding: UTF-8 forced"
+    if [[ "$SYNC_CONTEXT" != "1" ]]; then
+        echo "   - 跳过: sync_session_context (会改写 tracked 文件; 需要时加 --sync-context)"
+    fi
 fi
 echo "============================================================"

@@ -11,13 +11,15 @@
 
 $ErrorActionPreference = "Stop"
 
-# Parse args: --fast (default) / --full
+# Parse args: --fast (default) / --full / -SyncContext
 $MODE = "fast"
+$SYNC_CONTEXT = $false
 foreach ($arg in $args) {
     switch ($arg) {
         "--fast" { $MODE = "fast" }
         "--full" { $MODE = "full" }
-        default { Write-Host "⚠️ Unknown arg: $arg (supported: --fast / --full)" }
+        "-SyncContext" { $SYNC_CONTEXT = $true }
+        default { Write-Host "⚠️ Unknown arg: $arg (supported: --fast / --full / -SyncContext)" }
     }
 }
 Write-Host "🚀 gaf_init [$MODE] start (v9.0, PowerShell)"
@@ -51,22 +53,24 @@ if ($LASTEXITCODE -ne 0) {
 # ===== FULL-ONLY BLOCK START =====
 if ($MODE -eq "full") {
 
-    # 2.5. (N93 fix) Auto-install pre-commit if missing — avoid forcing user to run pip install.
-    $precommitCmd = Get-Command pre-commit -ErrorAction SilentlyContinue
-    if (-not $precommitCmd) {
-        Write-Host "🔧 [$MODE] pre-commit 未安装,自动安装中(避免让用户手动跑)..."
-        & $GafEnvPython -m pip install --quiet pre-commit
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "❌ pre-commit 安装失败,run: uv sync --locked --extra dev (或 uv tool install pre-commit)"
-            exit 1
-        }
-        Write-Host "✅ [$MODE] pre-commit 已自动安装"
+    # 2.5. pre-commit 位置解析 — 先看 .venv\Scripts（uv 装的入口,不在 PATH 上）,再看 PATH。
+    # 旧版只查 PATH:uv 环境里 pre-commit 明明装在 .venv\Scripts 却判成"未安装",
+    # 接着去跑 `python -m pip install`,而 uv 造的 venv 默认没有 pip → 整个 --full 在
+    # 这里 exit 1,后面的 sync_ai_memory / docs-index / doc_health 全被跳过。查两处即可,
+    # 也不需要再自动安装:依赖由 `uv sync --locked --extra dev` 装。
+    $precommitExe = Join-Path $PSScriptRoot "..\.venv\Scripts\pre-commit.exe"
+    if (-not (Test-Path $precommitExe)) {
+        $precommitExe = (Get-Command pre-commit -ErrorAction SilentlyContinue)?.Source
+    }
+    if (-not $precommitExe) {
+        Write-Host "❌ [$MODE] pre-commit 未安装,run: uv sync --locked --extra dev"
+        exit 1
     }
 
     # 2.6. (N93 fix) Auto-run pre-commit install if hook not present — avoid forcing user to run.
     if ((Test-Path .git) -and -not (Test-Path .git/hooks/pre-commit)) {
         Write-Host "🔧 [$MODE] pre-commit hook 未安装,自动执行 pre-commit install..."
-        pre-commit install
+        & $precommitExe install
         if ($LASTEXITCODE -ne 0) {
             Write-Host "❌ pre-commit install 失败,run: pre-commit install"
             exit 1
@@ -85,12 +89,6 @@ if ($MODE -eq "full") {
         Write-Host "🔧 [$MODE] dev-skills 已挂载 (新框架 L0 入口就位)"
     } else {
         Write-Host "⚠️ [$MODE] dev-skills 未挂载,请运行: git submodule update --init dev-skills"
-    }
-
-    # 3.5.5. (L2 session-context) Auto-generate .ai-memory/ref/session-context.md
-    if (Test-Path "scripts/bootstrap/sync_session_context.py") {
-        Write-Host "🔧 [$MODE] sync_session_context running..."
-        & $GafEnvPython scripts/bootstrap/sync_session_context.py 2>&1 | Select-Object -First 10
     }
 
     # 3.5.6. (C1 治本机制 2026-07-16) Auto-build .ai-memory/ semantic index for hybrid search.
@@ -138,6 +136,19 @@ if ($MODE -eq "full") {
 }
 # ===== FULL-ONLY BLOCK END =====
 
+# 3.5.5. (L2 session-context) 快照重建 — 只由 -SyncContext 触发。
+# 它每次都会改写 tracked 的 .ai-memory/ref/session-context.md（内容含最近 5 个
+# commit 和 active TD 数），留在 --full 里等于「跑一次启动就多一份脏工作树」，
+# 每笔提交都得连带这个文件。默认 --full 因此不再碰它；需要刷新时显式加开关。
+if ($SYNC_CONTEXT) {
+    if (Test-Path "scripts/bootstrap/sync_session_context.py") {
+        Write-Host "🔧 [$MODE] sync_session_context running (-SyncContext)..."
+        & $GafEnvPython scripts/bootstrap/sync_session_context.py 2>&1 | Select-Object -First 10
+    } else {
+        Write-Host "⚠️ [$MODE] scripts/bootstrap/sync_session_context.py 缺失, 跳过"
+    }
+}
+
 # 3.7. (M0.M) L1 硬加载 failure-modes.md — AI 启动必读 (兜底, always run)
 # 失败 exit 1, 不允许 fallback (硬约束, 区别于 soft guidance)
 if (-not (Test-Path ".ai-memory/meta/failure-modes.md")) {
@@ -145,8 +156,28 @@ if (-not (Test-Path ".ai-memory/meta/failure-modes.md")) {
     Write-Host "   修复: 从 git history 恢复, 或跑 gaf_init.ps1 在 GAF 根目录"
     exit 1
 }
-$fmMatches = Select-String -Path ".ai-memory/meta/failure-modes.md" -Pattern '^\| N[0-9]+' -AllMatches
-$N_COUNT = if ($fmMatches) { $fmMatches.Matches.Count } else { 0 }
+
+# 这个文件在启动链里只读一次:下面三处校验(条目数 / 正文行数 / p5_max_lines)
+# 全部复用同一份行数组,一遍扫完。旧版 Select-String + Get-Content + 两轮 for
+# 合计读了 3 遍 33KB, 单次 0.9s 的 --fast 里占掉 40ms 左右。
+# ReadAllLines 与 Get-Content 的行切分语义一致(末尾换行不产生空元素)。
+$fmLines = [System.IO.File]::ReadAllLines(".ai-memory/meta/failure-modes.md")
+$FM_TOTAL = $fmLines.Count
+$N_COUNT = 0
+$FM_FRONTMATTER = 0   # 第二个 --- 之后的正文起始行号(1-based)
+$fmFence = 0
+$FM_P5_MAX = 190      # fallback, 权威值取自 frontmatter 的 p5_max_lines (TD-167)
+for ($i = 0; $i -lt $FM_TOTAL; $i++) {
+    $line = $fmLines[$i]
+    if ($line -match '^\| N[0-9]+') { $N_COUNT++ }
+    if ($line -match '^---\s*$') {
+        $fmFence++
+        if ($fmFence -eq 2) { $FM_FRONTMATTER = $i + 1 }
+    } elseif ($fmFence -eq 1 -and $line -match '^p5_max_lines:\s*(\d+)') {
+        $FM_P5_MAX = [int]$Matches[1]
+    }
+}
+
 if ($N_COUNT -lt 5) {
     Write-Host "❌ [$MODE] L1 硬加载失败: failure-modes.md 不足 5 个 N## entry (实际 $N_COUNT)"
     Write-Host "   修复: 检查 .ai-memory/meta/failure-modes.md 是否完整"
@@ -191,33 +222,7 @@ if (Test-Path $L2_FILE) {
 
 # P5 治本机制 (2026-07-16): failure-modes.md 正文 ≤ p5_max_lines 行 (frontmatter 字段, fallback 190, TD-167 单一权威源)
 # 计算方式: 总行数 - frontmatter 行数 (frontmatter 以 --- 开始和结束)
-$fmContent = Get-Content .ai-memory/meta/failure-modes.md
-$FM_TOTAL = $fmContent.Count
-$FM_FRONTMATTER = 0
-$fmCloseCount = 0
-for ($i = 0; $i -lt $fmContent.Count; $i++) {
-    if ($fmContent[$i] -match '^---\s*$') {
-        $fmCloseCount++
-        if ($fmCloseCount -eq 2) {
-            $FM_FRONTMATTER = $i + 1
-            break
-        }
-    }
-}
 $FM_LINES = $FM_TOTAL - $FM_FRONTMATTER
-# Read p5_max_lines from frontmatter (single source of truth, TD-167)
-$FM_P5_MAX = 190
-$fmOpenCount = 0
-for ($i = 0; $i -lt $fmContent.Count; $i++) {
-    if ($fmContent[$i] -match '^---\s*$') {
-        $fmOpenCount++
-        if ($fmOpenCount -eq 2) { break }
-        continue
-    }
-    if ($fmOpenCount -eq 1 -and $fmContent[$i] -match '^p5_max_lines:\s*(\d+)') {
-        $FM_P5_MAX = [int]$Matches[1]
-    }
-}
 if ($FM_LINES -gt $FM_P5_MAX) {
     Write-Host "⚠️ [$MODE] P5 警告: failure-modes.md 正文 $FM_LINES 行 (总 $FM_TOTAL - frontmatter $FM_FRONTMATTER) > $FM_P5_MAX 行硬上限"
     Write-Host "   修复: .venv\Scripts\python.exe scripts/lessons/promote_lessons.py --enforce-limits --apply"
@@ -251,5 +256,8 @@ if ($MODE -eq "fast") {
     Write-Host "   - L2 files: 2 files present (ai-operating-handbook.md + tech-stack.md, v9.5)"
     Write-Host "   - session: active (24h)"
     Write-Host "   - encoding: UTF-8 forced"
+    if (-not $SYNC_CONTEXT) {
+        Write-Host "   - 跳过: sync_session_context (会改写 tracked 文件; 需要时加 -SyncContext)"
+    }
 }
 Write-Host "============================================================"
