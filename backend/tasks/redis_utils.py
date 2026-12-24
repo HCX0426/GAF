@@ -25,8 +25,8 @@ _REDIS_PROBED: bool = False
 def get_redis_client() -> Any | None:
     """Return a shared Redis client, or ``None`` if Redis is unavailable.
 
-    Reads ``REDIS_URL`` from the environment (same convention as Django
-    CACHES in ``config/settings/prod.py``). When unset, falls back to
+    Reads ``REDIS_URL`` from the environment (same convention as the
+    channel layer in ``config/settings/base.py``). When unset, falls back to
     ``localhost:6379``. The connection attempt is cached at module scope
     so repeated calls don't retry.
 
