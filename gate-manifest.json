@@ -8,7 +8,7 @@
     },
     {
       "name": "backend-pytest",
-      "command": "uv run --no-sync pytest backend/ -n 4 --maxfail=20 -q",
+      "command": "uv run --no-sync pytest backend/ -n 4 --maxfail=20 -q --cov=backend --cov-report=json:build/coverage.json && python dev-skills/scripts/coverage_checks.py floor --root .",
       "mode": "full",
       "timeout": 600
     },

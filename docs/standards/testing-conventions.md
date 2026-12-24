@@ -7,8 +7,8 @@ key_decisions:
   - 测试文件位置：<app>/tests/test_<module>.py；集成测试包 __init__.py 必含 TD-068 throttle 补丁
   - 前端用 Vitest + jsdom + @testing-library/react，测试文件同级 __tests__/
   - E2E 分两层：Python Playwright（scripts/e2e/scenarios/）+ TypeScript Playwright（frontend/e2e/）
-  - 后端覆盖率 fail_under=30（pyproject.toml），前端 vitest 阈值 lines=40
-  - 覆盖率目前**不进门禁**——当前状态、原因与接入方案见 §6
+  - 后端覆盖率 fail_under=53（pyproject.toml），前端 vitest 阈值 lines=33
+  - 覆盖率在全量档门禁里跑（快档 / pre-commit 不跑），口径见 §6
 ---
 
 # GAF Testing Conventions
@@ -133,13 +133,13 @@ class TaskDispatchTest(TestCase):
 ### 2.7 覆盖率
 
 ```powershell
-.venv\Scripts\python.exe -m coverage run manage.py test
-.venv\Scripts\python.exe -m coverage report
+uv run --no-sync pytest backend -q --cov=backend --cov-report=json:build/coverage.json --cov-report=term-missing
 ```
 
 - 配置在 `pyproject.toml [tool.coverage.run]` / `[tool.coverage.report]`
-- `fail_under = 30`（起步基线，逐步提高）
-- `source = ["backend"]`，排除 migrations/tests/settings/admin/apps
+- `fail_under = 53`（2026-12-25 实测 57.12%，向下取整到 5 的倍数 55 再减 2）
+- `source = ["backend"]`，排除 migrations/tests（含顶层 `backend/tests/`）/settings/admin/apps
+- 平时不必手动跑：`gate.py --full` 的 backend-pytest 步会跑（见 §6）
 
 ## 3. 前端测试规范
 
@@ -204,8 +204,9 @@ test("initial state", () => {
 npm run test:coverage
 ```
 
-- 阈值起步：lines=40, branches=30, functions=35, statements=40（逐步提高）
-- 同样**没有机制在跑**，见 §6。
+- 只给全局行覆盖率立线：lines=33（2026-12-25 实测 39.38%，同法取 35−2）；
+  branches/functions/statements 不立线，单文件线等 `useUploadFlow.ts` 补完再加
+- 在 full 档门禁的 frontend 臂跑，见 §6。
 
 ## 4. E2E 测试规范
 
@@ -440,18 +441,19 @@ def test_create_permission(role, method, expected):
 
 | 层 | 工具 | 配置位置 | 阈值 |
 |----|------|---------|------|
-| 后端 | coverage.py | `pyproject.toml [tool.coverage.report]` | `fail_under = 30`（逐步提高） |
-| 前端 | Vitest coverage | `vitest.config.ts` | lines=40, branches=30, functions=35, statements=40 |
+| 后端 | coverage.py + `pytest-cov` | `pyproject.toml [tool.coverage.report]` | `fail_under = 53` |
+| 前端 | Vitest coverage | `vitest.config.ts` | 全局 lines=33 |
 | E2E | （不统计覆盖率） | — | 场景通过率 100% |
 
-- **当前状态：没有机制在跑**。`pyproject.toml` 的 `fail_under = 30` 只是配置，门禁
-  （`gate-manifest.json`）没有 `--cov`、`pre-commit` 没有、CI 也没有；`pytest-cov`
-  未在依赖里。所以上面两个阈值现在不产生任何拦截效果。
-- 需要时手动跑（`.venv\Scripts\python.exe -m coverage run manage.py test` +
-  `coverage report`）；把它接进门禁的方案与代价登记在 TD-429。
-- 一旦真正接入，口径按 `dev-skills/skills/quality-gates/SKILL.md` §6.2
-  （`coverage_checks.py`：分模块地板 + 改动行覆盖率），不要只靠全局 `fail_under`
-  ——平均值高不等于没有文件在烂。
+- **接在哪一档**：`gate-manifest.json` 的 `backend-pytest`（`mode: full`）带
+  `--cov=backend --cov-report=json:build/coverage.json`，随后串联
+  `dev-skills/scripts/coverage_checks.py floor`；CI 的 full gate 一臂因此自动带上。
+- **快档、pre-commit、前端 CI 不带 `--cov`**：覆盖率要全量跑才有意义，受影响子集
+  与热路径都只求快（钩子不要太多；`--cov` 实测给全量档加约 40 秒）。
+- 除全局 `fail_under` 外还有 `coverage-checks.json` 的分模块地板
+  （口径见 `dev-skills/skills/quality-gates/SKILL.md` §6.2）——平均值高不等于
+  没有文件在烂。`diff` 子命令（改动行覆盖率）需要基线 ref，CI 浅克隆拿不到，
+  暂不进门禁，本地可手动跑。
 
 ## §7 agent 节点测试规范
 

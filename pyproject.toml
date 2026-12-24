@@ -64,6 +64,9 @@ dev = [
     # Cuts full backend pytest from 526s → ~150-200s (3-4x speedup on 4-8 cores).
     # Used with `-n auto` flag in N177 full-suite regression command.
     "pytest-xdist>=3.5,<4.0",
+    # 覆盖率真接进门禁（full 档 backend-pytest 步 + coverage_checks.py）。
+    # 只装在 dev extra 里：运行时不 import，缺了不影响服务起不来。
+    "pytest-cov>=6.0,<7.0",
     "factory-boy>=3.3,<4.0",
     "playwright>=1.40,<2.0",
 ]
@@ -191,6 +194,9 @@ source = ["backend"]
 omit = [
     "backend/*/migrations/*",
     "backend/*/tests/*",
+    # 顶层测试目录（backend/tests/）不归 ``backend/*/tests/*`` 管 —— 少写这一行
+    # 就让 1545 条测试代码进了分母（占 5.4%），把「生产代码覆盖率」抬高 2.3 个点。
+    "backend/tests/*",
     "backend/config/settings/*",
     "backend/config/wsgi.py",
     "backend/config/asgi.py",
@@ -210,5 +216,8 @@ exclude_lines = [
     "class .*\\bProtocol\\):",
     "@(abc\\.)?abstractmethod",
 ]
-fail_under = 30
+# 量出来的现状减一点呼吸空间，不是拍的：2026-12-25 全量 2311 用例实测 57.12%，
+# 向下取整到 5 的倍数 = 55，再减 2 = 53。改这个值前先重新量：
+# `--cov=backend --cov-report=json:build/coverage.json`。
+fail_under = 53
 show_missing = true

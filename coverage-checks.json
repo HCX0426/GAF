@@ -1,0 +1,17 @@
+{
+  "coverage_data": "build/coverage.json",
+  "floor": {
+    "min_percent": 73,
+    "include": [
+      "backend/gamestate/",
+      "backend/plugins/",
+      "backend/config/"
+    ]
+  },
+  "diff": {
+    "min_percent": 50,
+    "base": "origin/main",
+    "include": ["backend/"],
+    "measurable_extensions": [".py"]
+  }
+}

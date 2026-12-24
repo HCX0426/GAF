@@ -62,8 +62,11 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
-      - name: Unit tests
-        run: npm run test
+      # 带覆盖率跑（vitest.config.ts thresholds.lines）：一条命令既跑用例又判阈值，
+      # 不额外多一臂。这一臂没有 dev-skills 子模块，跑不了 coverage_checks.py，
+      # 前端只靠 vitest 自己的全局行线兜底。
+      - name: Unit tests (with coverage thresholds)
+        run: npm run test:coverage
       # 构建本身含 `tsc -b`，故不再单设 typecheck job。
       - name: Build (tsc -b && vite build)
         run: npm run build
