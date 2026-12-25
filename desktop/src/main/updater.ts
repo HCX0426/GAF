@@ -54,6 +54,7 @@ import path from 'path';
 
 import { logLine } from './log';
 import {
+  allowDowngradeForChannel,
   feedForChannel,
   isRestorableSnapshot,
   mirrorFeed,
@@ -314,6 +315,7 @@ export function createUpdater(options: UpdaterOptions): Updater {
     const feed = feedForChannel(prefs.channel);
     autoUpdater.channel = feed.channel;
     autoUpdater.allowPrerelease = feed.allowPrerelease;
+    autoUpdater.allowDowngrade = allowDowngradeForChannel(feed.channel, app.getVersion());
 
     const mirror = mirrorFeed(prefs.mirror);
     if (mirror.provider === 'generic') {

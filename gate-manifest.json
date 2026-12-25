@@ -26,7 +26,7 @@
     },
     {
       "name": "scripts-pytest",
-      "command": "uv run --no-sync pytest scripts/tests/ -n 4 --maxfail=10 -q",
+      "command": "uv run --no-sync pytest scripts/tests/ -n 0 --maxfail=10 -q",
       "mode": "full",
       "timeout": 600
     },

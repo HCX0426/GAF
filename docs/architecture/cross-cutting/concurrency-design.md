@@ -19,7 +19,7 @@ last_updated: 2026-08-02
 |----|----------|----------|------|
 | `WorkerSelector` 类 | 任务分配时按能力+负载选 Agent | `backend/tasks/worker_selector.py` — 类已实现并接入 `dispatch_task`（Phase 5.2，commit `-`） | ✅ 已实现并接入 |
 | `ConcurrencyController` 类 | 控制每 Agent 最大任务数 | `backend/tasks/concurrency_controller.py` — 类已实现（Phase 5.3，commit `-`），**已接入 `dispatch_task`**（`tasks.py:109-110` 调用 `can_assign` 过滤，`tasks.py:156` 调用 `assign`）+ `AgentConsumer`（task.completed/task.failed 时 release）+ force-terminate 路径（`services/monitor_service.py` cancel/execution/heartbeat timeouts） | ✅ 已实现并接入 |
-| `ScreenshotCache` / `RedisScreenshotCache` | 截图缓存 | `worker/src/devices/screenshot_cache.py` — 类已实现（Phase 3.3，commit `-`），**未接入 `ScreenshotManager.capture()` 热路径** | 🔧 helper 就绪，集成待办 |
+| `ScreenshotCache` | 进程内截图缓存 | `worker/src/devices/screenshot_cache.py` + `worker/src/client/handler.py` — TTL + LRU 缓存已接入截图流 | ✅ 已实现并接入 |
 | `MessageCompressor` | WebSocket 消息压缩 | `backend/protocol/message_compressor.py` + `worker/src/utils/message_compressor.py` — 双端镜像已实现并接入 `AgentConsumer.send()` + `AgentConnection.send_message()` (spec-42, 2026-07-20, Hello/Hello.ack 协商 + msgpack+zlib 压缩 + 端到端测试 12/12 passed) | ✅ 已实现并接入 (spec-42) |
 | 数据库索引 | TaskExecution/TaskStep/MonitorEvent 索引 | 索引在 migration 中定义，与文档基本一致 | ✅ 一致 |
 | 查询优化 | select_related/prefetch_related | `TaskExecutionViewSet.get_queryset` 实现了优化 | ✅ 一致 |
@@ -163,10 +163,10 @@ class ConcurrencyController:
 
 ### 3.1 缓存架构
 
-> **TTL 口径 (D21 归一)**: 两层缓存 TTL 独立——Worker 本地 `ScreenshotCache` 用**秒**（`config.cache_ttl`，N196 默认 300s，env `GAF_AGENT_CACHE_TTL`）；后端 Redis 端缓存用**毫秒**（`SCREENSHOT_CACHE_TTL`）。下文 50ms 为早期示意值，非实现常量。
+> **TTL 口径**: 单机形态只保留 Worker 本地 `ScreenshotCache`，TTL 用**秒**（`config.cache_ttl`，默认 300s，env `GAF_AGENT_CACHE_TTL`），不依赖外部缓存服务。
 
 ```
-Agent 截图 → 本地 ScreenshotCache (秒级, config.cache_ttl=300) → Server → Redis Cache (毫秒级) → WebSocket → Client
+Agent 截图 → 进程内 ScreenshotCache（秒级，config.cache_ttl=300）→ JPEG → WebSocket → Client
 ```
 
 ### 3.2 缓存实现
@@ -208,28 +208,9 @@ class ScreenshotCache:
             self._cache.pop(device_id, None)
 ```
 
-### 3.3 Redis 端缓存
+### 3.3 后端缓存（历史，已移除）
 
-```python
-class RedisScreenshotCache:
-    """Redis 截图缓存（毫秒级，与 Worker 本地 ScreenshotCache 秒级 TTL 独立）"""
-
-    SCREENSHOT_PREFIX = "screenshot:"
-    TTL = 0.1  # 100ms
-
-    def __init__(self, redis_client):
-        self._redis = redis_client
-
-    def get(self, device_id: str) -> bytes | None:
-        """从 Redis 获取截图"""
-        key = f"{self.SCREENSHOT_PREFIX}{device_id}"
-        return self._redis.get(key)
-
-    def set(self, device_id: str, data: bytes) -> None:
-        """存入 Redis"""
-        key = f"{self.SCREENSHOT_PREFIX}{device_id}"
-        self._redis.setex(key, int(self.TTL * 1000), data)
-```
+早期设计中的 `RedisScreenshotCache` 已随单机形态移除 Redis 一并删除；当前截图缓存只在 Worker 进程内使用。
 
 ---
 
@@ -328,7 +309,7 @@ DATABASE_INDEXES = {
 | prefetch_related | 预加载多对多 | Task → TaskSteps |
 | only/defer | 延迟加载大字段 | 列表页不加载 log 字段 |
 | 分页查询 | 统一分页 | 所有列表 API |
-| 缓存 | Redis 缓存热点数据 | Agent 状态、配置 |
+| 缓存 | 进程内缓存热点数据（不依赖 Redis） | Agent 状态、配置 |
 
 ### 5.3 查询优化示例
 

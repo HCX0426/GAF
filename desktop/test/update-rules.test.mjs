@@ -15,6 +15,7 @@ const {
   UPDATE_PREF_DEFAULTS,
   UPDATE_CHECK_INTERVALS,
   UPDATE_CHANNELS,
+  allowDowngradeForChannel,
   decideVersion,
   feedForChannel,
   isNewer,
@@ -75,6 +76,12 @@ test('单轨判定：整包比线上旧才装', () => {
   assert.equal(decideVersion({ current: '2.0.1', remote: '2.0.1' }), false);
   assert.equal(decideVersion({ current: '2.0.2', remote: '2.0.1' }), false);
   assert.equal(decideVersion({ current: '2.0.0', remote: null }), false);
+});
+
+test('稳定版不把更旧 Release 当更新；仅 beta 或预发布回落允许降级', () => {
+  assert.equal(allowDowngradeForChannel('latest', '2.0.1'), false);
+  assert.equal(allowDowngradeForChannel('latest', '2.0.1-beta.1'), true);
+  assert.equal(allowDowngradeForChannel('beta', '2.0.1'), true);
 });
 
 test('装完必须重启：用户已在退出时不跟安装器抢文件', () => {

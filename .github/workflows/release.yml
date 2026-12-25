@@ -2,7 +2,7 @@ name: GAF Release
 
 # 单机安装形态: 用户从 GitHub Release 下 `GAF-Setup-<版本>.exe`, 双击装完即用。
 # 安装包内容 = Electron 壳 + Django 后端工程 + 前端构建产物 + 便携 Python 运行时,
-# 目标机器不需要装 Python / Node / Redis, 也不需要公网。
+# 目标机器不需要装 Python / Node, 也不需要公网。
 #
 # 触发: 推 `v*` 标签 (唯一发布路径), 或手动指定版本重跑。
 # 不发 push / PR / 定时: 那些触发只烧 runner, 质量判据权威是本地 gate.py。

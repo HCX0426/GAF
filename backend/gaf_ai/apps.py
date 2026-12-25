@@ -1,10 +1,41 @@
 import logging
+import math
 import os
+import sys
 import threading
+import time
 
 from django.apps import AppConfig
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_RAG_WARMUP_DELAY_SECONDS = 10.0
+
+
+def resolve_rag_warmup_delay() -> float:
+    """Resolve the pre-warm delay without letting bad env input break startup."""
+    raw = os.environ.get(
+        "GAF_RAG_WARMUP_DELAY", str(DEFAULT_RAG_WARMUP_DELAY_SECONDS)
+    )
+    try:
+        delay = float(raw)
+        if not math.isfinite(delay) or delay < 0:
+            raise ValueError
+        return delay
+    except ValueError:
+        logger.warning(
+            "Invalid GAF_RAG_WARMUP_DELAY=%r; falling back to %.0fs",
+            raw,
+            DEFAULT_RAG_WARMUP_DELAY_SECONDS,
+        )
+        return DEFAULT_RAG_WARMUP_DELAY_SECONDS
+
+
+def should_skip_rag_warmup() -> bool:
+    configured = os.environ.get("GAF_DISABLE_RAG_WARMUP")
+    if configured is not None:
+        return configured == "1"
+    return "pytest" in sys.modules or any("pytest" in arg for arg in sys.argv)
 
 
 class GafAiConfig(AppConfig):
@@ -34,16 +65,25 @@ class GafAiConfig(AppConfig):
         ``gaf_ai.rag.get_rag_retriever`` serializes an in-flight warmup with
         any early caller.
 
-        Skipped when ``GAF_DISABLE_RAG_WARMUP=1`` (set by backend/conftest.py
-        for pytest): every xdist worker would otherwise load its own copy of
-        the ONNX model and contend for the GIL. RAG users still get the
-        retriever lazily through ``get_rag_retriever()``.
+        Skipped in pytest processes (or when ``GAF_DISABLE_RAG_WARMUP=1``):
+        every xdist worker would otherwise load its own copy of the ONNX model
+        and contend for the GIL. RAG users still get the retriever lazily
+        through ``get_rag_retriever()``.
         """
-        if os.environ.get("GAF_DISABLE_RAG_WARMUP") == "1":
-            logger.debug("RAG warmup disabled by GAF_DISABLE_RAG_WARMUP")
+        if should_skip_rag_warmup():
+            logger.debug("RAG warmup disabled in the current test/skip context")
             return
 
+        delay = resolve_rag_warmup_delay()
+
         def _warmup() -> None:
+            # ready() runs before Daphne starts listening. Give the event loop and
+            # first screens a quiet window so loading the ONNX model does not hold
+            # the GIL during startup; RAG still warms in the background for normal
+            # use. The thread is a daemon, so a quick exit never waits for this sleep.
+            if delay:
+                logger.info("RAG warmup delayed for %.1fs", delay)
+                time.sleep(delay)
             try:
                 from gaf_ai.rag import warmup_rag_retriever
                 warmup_rag_retriever()

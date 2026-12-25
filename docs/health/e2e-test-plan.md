@@ -216,7 +216,7 @@ last_updated: 2026-09-01
 | J-07 | 备份                   | 管理员  | /system/backup 全量备份+恢复                                   | ✅ 真实备份成功+zip 下载; 定时备份入口已加(scheduled\_backup 每日 02:30)                                |                         ✅ CURR-R4                         |
 | J-08 | 功能开关                 | —    | /system/feature-flags 新建(灰度 100→50)                      | 3 条数据+灰度生效                                                                           |                           ✅ CURR                          |
 | J-09 | 审计日志                 | 有记录  | /system/audit-log 筛选+详情抽屉                                | 201 条 11 页；详情 JSON                                                                   |                           ✅ CURR                          |
-| J-10 | 服务管理                 | 管理员  | /system/services 5 服务卡片渲染 + 查看日志 Drawer + 仅报错过滤 + 健康快照计数 | 卡片含 redis/backend/worker/frontend/daemon; 服务报错计数仅统计真实服务故障(前端 error\_boundary 上报行不计入) | ✅ 2026-08-29 (TD-419 mock spec 2 例 + 健康快照噪声修复后实测 count=0) |
+| J-10 | 服务管理                 | 管理员  | /system/services 5 服务卡片渲染 + 查看日志 Drawer + 仅报错过滤 + 健康快照计数 | 卡片含 backend/worker/frontend/daemon/llm; 服务报错计数仅统计真实服务故障(前端 error\_boundary 上报行不计入) | ✅ 2026-08-29 (TD-419 mock spec 2 例 + 健康快照噪声修复后实测 count=0) |
 
 ## K. 核心链路 (3)
 

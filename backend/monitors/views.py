@@ -139,8 +139,7 @@ class MonitorRuleViewSet(AuditMixin, viewsets.ModelViewSet):
                 )
         else:
             # Broadcast to all online agents. Walk the Agent table to enumerate
-            # known agent_ids rather than relying on a channel-layer registry
-            # (which differs between InMemoryChannelLayer and RedisChannelLayer).
+            # known agent_ids rather than relying on a channel-layer registry.
             online_agents = Worker.objects.filter(status='online')
             for agent in online_agents:
                 group_name = f'agent_{agent.agent_id}'
@@ -434,7 +433,7 @@ def system_status_view(request):
 _DEBUG_ROOT = Path(__file__).resolve().parents[2] / "debug"
 _DAEMON_PID_FILE = _DEBUG_ROOT / "gaf_daemon.pid"
 
-SERVICE_ORDER = ["redis", "backend", "worker", "frontend"]
+SERVICE_ORDER = ["backend", "worker", "frontend"]
 
 
 def _llm_service_row() -> dict:
@@ -585,7 +584,7 @@ def service_restart_view(request):
     服务重启控制 API (spec 2026-08-30-services-restart-control).
 
     POST /api/v2/monitors/services/restart/
-    body: {"service": "backend"|"agent"|"frontend"|"redis"|"all"} (默认 all)
+    body: {"service": "backend"|"worker"|"frontend"|"all"} (默认 all)
     写入 daemon 控制文件 (debug/daemon-ctl.json), daemon 看门狗下一轮消费执行.
     返回 202 (已受理), 实际重启由 daemon 异步完成, 状态经 services/ 轮询可见.
     """
@@ -908,7 +907,7 @@ def diagnose_view(request):
     一键诊断 API，检测系统常见问题。
 
     GET /api/v2/monitors/diagnose/
-    检测 ADB 连接、端口占用、Redis、数据库、Agent 进程等常见问题。
+    检测 ADB 连接、端口占用、数据库、Agent 进程等常见问题。
     """
     # @api_view allowed: multi-check running subprocess (adb), sockets, DB probes, not model CRUD
     import shutil

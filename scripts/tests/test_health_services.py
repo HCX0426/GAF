@@ -169,18 +169,143 @@ class TestScanLogErrors:
 
 class TestWriteSnapshot:
     def test_extra_merged(self, isolated_debug, tmp_path):
-        snapshot = {'redis': health.Health(service='redis', healthy=True, detail='ok', ts=1.0)}
-        health.write_health_snapshot(snapshot, extra={'log_errors': {'redis': {'count': 1}}})
+        snapshot = {'backend': health.Health(service='backend', healthy=True, detail='ok', ts=1.0)}
+        health.write_health_snapshot(snapshot, extra={'log_errors': {'backend': {'count': 1}}})
         payload = (tmp_path / 'health-status.json').read_text(encoding='utf-8')
         assert '"log_errors"' in payload
         assert '"services"' in payload
         assert '"updated_at"' in payload
 
     def test_without_extra(self, isolated_debug, tmp_path):
-        snapshot = {'redis': health.Health(service='redis', healthy=True, detail='ok', ts=1.0)}
+        snapshot = {'backend': health.Health(service='backend', healthy=True, detail='ok', ts=1.0)}
         health.write_health_snapshot(snapshot)
         payload = (tmp_path / 'health-status.json').read_text(encoding='utf-8')
         assert '"log_errors"' not in payload
+
+
+class TestServeModeHealth:
+    def test_check_frontend_static_probes_backend_port(self):
+        with patch.object(health, '_http_get', return_value=200) as http_get:
+            result = health.check_frontend(
+                {'backend': 18000, 'frontend': 15173},
+                serve_mode='static',
+            )
+
+        http_get.assert_called_once_with('http://127.0.0.1:18000/')
+        assert result.healthy is True
+        assert result.detail.startswith('静态同源 HTTP 200')
+
+    def test_check_frontend_dev_keeps_vite_port(self):
+        with patch.object(health, '_http_get', return_value=200) as http_get:
+            result = health.check_frontend(
+                {'backend': 18000, 'frontend': 15173},
+                serve_mode='dev',
+            )
+
+        http_get.assert_called_once_with('http://127.0.0.1:15173/')
+        assert result.healthy is True
+
+    def test_check_frontend_static_503_is_unhealthy(self):
+        with patch.object(health, '_http_get', return_value=503):
+            result = health.check_frontend(
+                {'backend': 18000, 'frontend': 15173},
+                serve_mode='static',
+            )
+
+        assert result.healthy is False
+        assert 'HTTP 503 @ http://127.0.0.1:18000/' in result.detail
+
+    @pytest.mark.parametrize(
+        ('serve_mode', 'expected_url'),
+        [
+            ('static', 'http://127.0.0.1:18000/'),
+            ('dev', 'http://127.0.0.1:15173/'),
+        ],
+    )
+    def test_check_all_forwards_serve_mode(self, serve_mode, expected_url):
+        backend = health.Health(service='backend', healthy=True, detail='ok', ts=1.0)
+        worker = health.Health(service='worker', healthy=True, detail='ok', ts=1.0)
+        with (
+            patch.dict(
+                health.CHECKERS,
+                {
+                    'backend': MagicMock(return_value=backend),
+                    'worker': MagicMock(return_value=worker),
+                },
+            ),
+            patch.object(health, '_http_get', return_value=200) as http_get,
+        ):
+            snapshot = health.check_all(
+                {'backend': 18000, 'frontend': 15173},
+                serve_mode=serve_mode,
+            )
+
+        http_get.assert_called_once_with(expected_url)
+        assert snapshot['frontend'].healthy is True
+
+    def test_daemon_health_loop_uses_actual_serve_mode(self):
+        import gaf_daemon
+
+        runner = object.__new__(gaf_daemon.DaemonRunner)
+        runner.manager = MagicMock()
+        runner.manager.get_status.return_value = {}
+        runner.manager.services = {}
+        snapshot = {
+            'backend': health.Health(service='backend', healthy=True, detail='ok', ts=1.0),
+        }
+
+        with (
+            patch.object(gaf_daemon, '_decide_serve_mode', return_value=('static', 'test')),
+            patch.object(gaf_daemon, 'check_all', return_value=snapshot) as check_all,
+            patch.object(gaf_daemon, 'scan_log_errors', return_value={'count': 0}),
+            patch.object(gaf_daemon, 'write_health_snapshot') as write_snapshot,
+        ):
+            runner._run_health_checks()
+
+        check_all.assert_called_once_with(serve_mode='static')
+        write_snapshot.assert_called_once()
+
+    def test_daemon_status_static_uses_same_origin_health(self):
+        import gaf_daemon
+
+        snapshot = {
+            'backend': health.Health(service='backend', healthy=True, detail='ok', ts=1.0),
+            'worker': health.Health(service='worker', healthy=True, detail='ok', ts=1.0),
+            'frontend': health.Health(
+                service='frontend',
+                healthy=True,
+                detail='静态同源 HTTP 200 @ http://127.0.0.1:18000/',
+                ts=1.0,
+            ),
+        }
+        dist_index = MagicMock()
+        dist_index.is_file.return_value = True
+        dist_index.parent = Path('/fake/frontend/dist')
+
+        with (
+            patch.object(gaf_daemon, 'check_daemon_running', return_value=123),
+            patch.object(
+                gaf_daemon,
+                'load_config',
+                return_value={'backend_port': 18000, 'frontend_port': 15173},
+            ),
+            patch.object(gaf_daemon, '_port_listening', return_value=True) as listening,
+            patch.object(gaf_daemon, '_decide_serve_mode', return_value=('static', 'dist ok')),
+            patch.object(gaf_daemon, 'FRONTEND_DIST_INDEX', dist_index),
+            patch.object(gaf_daemon, 'check_all', return_value=snapshot) as check_all,
+            patch.object(gaf_daemon, 'logger'),
+        ):
+            result = gaf_daemon.print_daemon_status(with_health=True)
+
+        listening.assert_called_once_with(18000)
+        check_all.assert_called_once_with(serve_mode='static')
+        assert result['frontend'] is True
+        assert result['health']['frontend']['healthy'] is True
+
+
+def test_checkers_cover_only_local_services():
+    assert set(health.CHECKERS) == {'backend', 'worker', 'frontend'}
+    assert 'na' not in health.Health(service='backend', healthy=True).to_dict()
 
 
 class TestCheckWorker:

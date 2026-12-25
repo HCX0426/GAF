@@ -14,10 +14,10 @@
 ## 职责
 
 - 日志：`handlers.py`（文件 handler）、`task_logger.py`、`frontend_logger.py`、
-  `log_files.py`（`SERVICE_ORDER = [redis, backend, agent, frontend, daemon]`）。
+  `log_files.py`（`SERVICE_ORDER = [backend, worker, frontend, daemon]`，`agent` 为兼容别名）。
 - 追踪：`tracing/`（`context.py` 生成/传播 trace_id，`middleware.py`、`channels_middleware.py`）。
 - 其他：`responses.py`、`exceptions.py`、`error_codes.py`、`error_messages.py`、
-  `mixins/`（`AuditMixin`、`JWTAuthMixin`）、`utils/tokens.py`、`async_utils.py`（有界 group_send）、
+  `mixins/`（`AuditMixin`、`JWTAuthMixin`）、`utils/tokens.py`、
   `startup_checks.py`、`debug_path.py`（与 worker 端镜像，需双份同步）、`inproc_scheduler.py`。
 
 ## 依赖

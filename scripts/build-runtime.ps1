@@ -123,8 +123,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "依赖安装失败 (exit=$LASTEXITCODE)"
 }
 
-# 拷进解释器自身的 site-packages (覆盖同名文件, 保留 PBS 自带的 pip 等)。
-# PBS 每次 -Force 重下解释器都会把这些依赖一起清掉, 所以这一步不能省。
+# 用本次锁文件导出的完整集合替换 site-packages。只做覆盖复制会让已经从
+# pyproject/uv.lock 删除的包永久留在便携运行时里，安装包也无法反映当前依赖。
+# 临时 venv 自带 pip，足以保留安装版运行时需要的解释器工具。
+if (Test-Path $SitePackages) {
+    [System.IO.Directory]::Delete($SitePackages, $true)
+}
+New-Item -ItemType Directory -Path $SitePackages -Force | Out-Null
 Copy-Item (Join-Path $StageSite '*') $SitePackages -Recurse -Force
 [System.IO.Directory]::Delete($StageVenv, $true)
 [System.IO.File]::Delete($ReqFile)

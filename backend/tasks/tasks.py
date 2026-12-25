@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import os
 import uuid
@@ -9,27 +8,12 @@ from channels.layers import get_channel_layer
 logger = logging.getLogger(__name__)
 
 
-async def _group_send_with_timeout(channel_layer, group, message, timeout=5.0):
-    await asyncio.wait_for(channel_layer.group_send(group, message), timeout=timeout)
-
-
 def safe_group_send(group, message, timeout=5.0):
-    """Send a channels group message with a hard timeout (TD-396 follow-up).
+    """Send a group message through the process-local channel layer."""
+    from config.channel_layer import send_group_sync
 
-    A wedged channels_redis connection (half-open TCP: server closed but the
-    client socket is unaware) makes ``group_send`` await forever — and the
-    coroutine can ignore cooperative cancellation. So we run it on a shared
-    worker thread and apply a wall-clock deadline: on timeout the caller
-    gets a ``TimeoutError`` while the stuck worker is abandoned, keeping the
-    request thread alive instead of freezing the backend.
-    """
-    from gaf_core.async_utils import call_async_with_timeout
-
-    async def _send():
-        channel_layer = get_channel_layer()
-        await _group_send_with_timeout(channel_layer, group, message, timeout)
-
-    call_async_with_timeout(_send, timeout=timeout)
+    channel_layer = get_channel_layer()
+    send_group_sync(channel_layer, group, message, timeout=timeout)
 
 
 def _build_device_info_for_execution(execution):
@@ -538,8 +522,7 @@ def dispatch_task(self, execution_id, start_step_index=0, previous_results=None,
             },
         )
     except Exception as exc:
-        # TD-396 跟进: group_send 可能在 channels_redis 半开连接上无限挂起;
-        # safe_group_send 已用 wait_for 限制. 走到这里说明派发确实失败 —
+        # 走到这里说明进程内广播失败 —
         # 标记 FAILED + 释放 agent/device/并发槽, 且绝不 re-raise (eager 模式
         # 下 celery retry 会在请求线程内同步 sleep, 看起来像 backend 挂死).
         logger.error(

@@ -1,7 +1,7 @@
 /**
  * 后端子进程管理
  *
- * 单机安装形态: 用户双击图标就要能用, 不装 Python、不装 Node、不装 Redis、
+ * 单机安装形态: 用户双击图标就要能用, 不装 Python、不装 Node、无需 Redis、
  * 不开公网。后端 (daphne) 由 Electron 壳拉起, 退出时连整棵
  * 进程树一起回收。
  *
@@ -80,6 +80,86 @@ const BACKEND_HOST = '127.0.0.1';
 const HEALTH_TIMEOUT_MS = 90_000;
 const HEALTH_INTERVAL_MS = 500;
 
+/** 创建可识别的取消异常；正常退出时调用方据此安静收尾。 */
+function createAbortError(message = '后端启动已取消'): Error {
+  const error = new Error(message);
+  error.name = 'AbortError';
+  return error;
+}
+
+/** 取消信号已经触发时，不再进入任何会派生进程或发起请求的下一步。 */
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  const reason = signal.reason;
+  throw reason instanceof Error ? reason : createAbortError();
+}
+
+/** 给不支持取消的异步操作补一层退出护栏，保证取消后立即结束等待。 */
+function waitWithSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      cleanup();
+      reject(signal.reason);
+    };
+    const cleanup = () => signal.removeEventListener('abort', onAbort);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        cleanup();
+        resolve(value);
+      },
+      (error) => {
+        cleanup();
+        reject(error);
+      },
+    );
+  });
+}
+
+/** 单次 HTTP 请求的超时信号，同时响应整个启动过程的取消信号。 */
+function createRequestSignal(
+  parent: AbortSignal,
+  timeoutMs: number,
+): { signal: AbortSignal; dispose: () => void } {
+  const controller = new AbortController();
+  const onAbort = () => controller.abort(parent.reason);
+  parent.addEventListener('abort', onAbort, { once: true });
+  if (parent.aborted) controller.abort(parent.reason);
+  const timer = setTimeout(() => {
+    const error = new Error(`请求超过 ${timeoutMs}ms`);
+    error.name = 'TimeoutError';
+    controller.abort(error);
+  }, timeoutMs);
+  timer.unref?.();
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      clearTimeout(timer);
+      parent.removeEventListener('abort', onAbort);
+    },
+  };
+}
+
+/** 可取消的延迟；退出时清掉定时器，不留晚到回调。 */
+function waitFor(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      cleanup();
+      reject(signal.reason);
+    };
+    const cleanup = () => signal.removeEventListener('abort', onAbort);
+    const timer = setTimeout(() => {
+      cleanup();
+      resolve();
+    }, ms);
+    timer.unref?.();
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 /** 一份安装目录的路径解析结果 */
 export interface RuntimeLayout {
   /** 应用资源根 (打包态 = process.resourcesPath, 开发态 = 仓库根) */
@@ -126,17 +206,61 @@ export function isPackagedRuntime(layout: RuntimeLayout): boolean {
  * 绑定的端口照样能连上, 但 bind 不了。所以这里实际 listen 一次再关掉。
  * 绑不上(含 EACCES 保留段)一律当不可用。
  */
-function canBindPort(port: number, host = BACKEND_HOST): Promise<boolean> {
-  return new Promise((resolve) => {
+function canBindPort(
+  port: number,
+  host = BACKEND_HOST,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  try {
+    throwIfAborted(signal);
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return new Promise((resolve, reject) => {
     const server = net.createServer();
+    let settled = false;
+    const cleanup = () => {
+      signal?.removeEventListener('abort', onAbort);
+      server.removeListener('error', onError);
+      server.removeListener('listening', onListening);
+    };
     const done = (result: boolean) => {
-      server.removeAllListeners();
+      if (settled) return;
+      settled = true;
+      cleanup();
       resolve(result);
     };
-    server.once('error', () => done(false));
-    server.once('listening', () => {
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      const closePending = () => {
+        try {
+          server.close();
+        } catch {
+          // 监听尚未真正建立或已经关闭，没有需要回收的句柄。
+        }
+      };
+      if (server.listening) closePending();
+      else server.once('listening', closePending);
+      server.once('error', () => {});
+      reject(signal?.reason ?? createAbortError());
+    };
+    const onError = () => done(false);
+    const onListening = () => {
+      if (settled) {
+        try {
+          server.close();
+        } catch {
+          // 已经关闭。
+        }
+        return;
+      }
       server.close(() => done(true));
-    });
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    server.once('error', onError);
+    server.once('listening', onListening);
     server.listen(port, host);
   });
 }
@@ -148,9 +272,16 @@ function canBindPort(port: number, host = BACKEND_HOST): Promise<boolean> {
  * 一致); 被占用就顺延, 找到的第一个写进 {@link backendPort}。整段都占满属于
  * 极端情况, 直接抛错让上层弹可读提示, 不要静默退到"随机端口"。
  */
-export async function findFreePort(start = PREFERRED_BACKEND_PORT): Promise<number> {
+export async function findFreePort(
+  start = PREFERRED_BACKEND_PORT,
+  signal?: AbortSignal,
+): Promise<number> {
   for (let port = start; port < start + BACKEND_PORT_SEARCH_LIMIT; port += 1) {
-    if (await canBindPort(port)) return port;
+    throwIfAborted(signal);
+    if (await canBindPort(port, BACKEND_HOST, signal)) {
+      throwIfAborted(signal);
+      return port;
+    }
   }
   throw new Error(
     `${start}-${start + BACKEND_PORT_SEARCH_LIMIT - 1} 端口段全被占用, 起不了后端。` +
@@ -163,21 +294,31 @@ export async function findFreePort(start = PREFERRED_BACKEND_PORT): Promise<numb
  *
  * 光"端口有人听"不能复用: 用户机器上任何 Web 服务都可能占着 8000, 复用了
  * 就是把 GAF 的窗口指到别人的服务上, 界面空白而日志里一句错都没有。
- * `/system/healthz/` 是本应用的探针 (返回 `{status, checks:{db,redis}}`),
+ * `/system/healthz/` 是本应用的探针 (返回 `{status, checks:{db}}`),
  * 响应形状对得上才认。健康检查降级成 503 也算"是我们的" —— 状态码不代表
- * 身份, 形状才代表。checks.redis 在后端口径里指缓存写读往返(进程内
- * LocMemCache 也是 pass), 不表示 Redis 是否安装; 通道层降级成进程内的
- * 事实由 `SystemHealthView` 报 warning, 这里不据此判身份或可用性。
+ * 身份, 形状才代表。这里只认身份, 不据此判断数据库是否已经可用。
  */
-async function isOurBackend(port: number): Promise<boolean> {
+async function isOurBackend(port: number, signal: AbortSignal): Promise<boolean> {
+  throwIfAborted(signal);
+  const request = createRequestSignal(signal, 2000);
   try {
-    const res = await fetch(`http://${BACKEND_HOST}:${port}/api/v2/system/healthz/`, {
-      signal: AbortSignal.timeout(2000),
-    });
-    const body = (await res.json()) as { status?: unknown; checks?: unknown };
+    const res = await waitWithSignal(
+      fetch(`http://${BACKEND_HOST}:${port}/api/v2/system/healthz/`, {
+        signal: request.signal,
+      }),
+      request.signal,
+    );
+    const body = (await waitWithSignal(
+      res.json() as Promise<{ status?: unknown; checks?: unknown }>,
+      request.signal,
+    )) as { status?: unknown; checks?: unknown };
+    throwIfAborted(signal);
     return typeof body?.status === 'string' && typeof body?.checks === 'object' && body.checks !== null;
-  } catch {
+  } catch (error) {
+    if (signal.aborted) throw signal.reason;
     return false;
+  } finally {
+    request.dispose();
   }
 }
 
@@ -191,14 +332,21 @@ async function isOurBackend(port: number): Promise<boolean> {
  * 3. 首选端口被别的程序占着 → 顺延找空端口, 并记一条日志说明为什么换了
  *    (换端口是用户可见的变化, 不能悄悄发生)。
  */
-async function selectBackendPort(): Promise<{ port: number; reused: boolean }> {
-  if (await canBindPort(PREFERRED_BACKEND_PORT)) {
+async function selectBackendPort(
+  signal: AbortSignal,
+): Promise<{ port: number; reused: boolean }> {
+  throwIfAborted(signal);
+  if (await canBindPort(PREFERRED_BACKEND_PORT, BACKEND_HOST, signal)) {
+    throwIfAborted(signal);
     return { port: PREFERRED_BACKEND_PORT, reused: false };
   }
-  if (await isOurBackend(PREFERRED_BACKEND_PORT)) {
+  throwIfAborted(signal);
+  if (await isOurBackend(PREFERRED_BACKEND_PORT, signal)) {
+    throwIfAborted(signal);
     return { port: PREFERRED_BACKEND_PORT, reused: true };
   }
-  const port = await findFreePort(PREFERRED_BACKEND_PORT + 1);
+  const port = await findFreePort(PREFERRED_BACKEND_PORT + 1, signal);
+  throwIfAborted(signal);
   console.warn(
     `[backend] ${PREFERRED_BACKEND_PORT} 已被别的程序占用, 改用 ${port} (界面与后端都已指向新端口)`,
   );
@@ -207,6 +355,8 @@ async function selectBackendPort(): Promise<{ port: number; reused: boolean }> {
 
 /** 子进程收集器: 记下所有 spawn 出来的进程, 退出时统一回收 */
 const children = new Set<ChildProcess>();
+const expectedStops = new WeakSet<ChildProcess>();
+const activeStartups = new Set<AbortController>();
 let shuttingDown = false;
 let daphneChild: ChildProcess | null = null;
 let daphneStartedAt = 0;
@@ -247,7 +397,11 @@ export function stopBackend(): void {
     respawnTimer = null;
   }
   daphneChild = null;
+  for (const controller of activeStartups) {
+    controller.abort(createAbortError());
+  }
   for (const child of children) {
+    expectedStops.add(child);
     killTree(child.pid);
   }
   children.clear();
@@ -267,6 +421,7 @@ export function restartBackend(): void {
   shuttingDown = false;
   respawnAttempts = 0;
   void startBackend().catch((err) => {
+    if (shuttingDown && err instanceof Error && err.name === 'AbortError') return;
     console.error('[backend] 中止更新后拉回后端失败:', err instanceof Error ? err.message : err);
   });
 }
@@ -277,7 +432,9 @@ function spawnChild(
   command: string,
   args: string[],
   options: { cwd: string; env: NodeJS.ProcessEnv },
+  signal?: AbortSignal,
 ): ChildProcess {
+  throwIfAborted(signal);
   const child = spawn(command, args, {
     cwd: options.cwd,
     env: options.env,
@@ -294,7 +451,7 @@ function spawnChild(
   });
   child.on('exit', (code, signal) => {
     children.delete(child);
-    if (!shuttingDown) {
+    if (label !== 'daphne' && code !== 0 && !shuttingDown && !expectedStops.has(child)) {
       console.error(`[${label}] 进程退出 code=${code} signal=${signal}`);
     }
     if (label === 'daphne') onDaphneExit(child, code, signal);
@@ -406,7 +563,8 @@ function scheduleRespawn(reason?: string): void {
  * 启动库里什么都没变。判据是指纹而不是「表存不存在」—— 后者会把升级包新增的迁移
  * 静默跳过, 症状是启动正常、某张表缺字段, 报错要到很久以后才浮现。
  */
-async function migrateOnce(layout: RuntimeLayout): Promise<void> {
+async function migrateOnce(layout: RuntimeLayout, signal: AbortSignal): Promise<void> {
+  throwIfAborted(signal);
   const backendDir = path.join(layout.appRoot, 'backend');
   // 开发态没有 GAF_DATA_DIR, 库就落在 backend/ 里, 指纹也跟着落那儿。
   const dataDir = app.isPackaged ? app.getPath('userData') : layout.appRoot;
@@ -416,41 +574,82 @@ async function migrateOnce(layout: RuntimeLayout): Promise<void> {
     return;
   }
 
+  throwIfAborted(signal);
   await new Promise<void>((resolve, reject) => {
     const child = spawnChild(
       'migrate',
       layout.pythonExe,
       ['manage.py', 'migrate', '--noinput'],
       { cwd: backendDir, env: backendEnv(layout) },
+      signal,
     );
-    child.on('exit', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`数据库初始化失败 (migrate 退出码 ${code})`));
-    });
-    child.on('error', (err) => reject(new Error(`数据库初始化失败: ${err.message}`)));
+    let settled = false;
+    const cleanup = () => {
+      signal.removeEventListener('abort', onAbort);
+      child.removeListener('exit', onExit);
+      child.removeListener('error', onError);
+    };
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error);
+      else resolve();
+    };
+    const onAbort = () => finish(signal.reason);
+    const onExit = (code: number | null) => {
+      if (signal.aborted) {
+        finish(signal.reason);
+        return;
+      }
+      finish(code === 0 ? undefined : new Error(`数据库初始化失败 (migrate 退出码 ${code})`));
+    };
+    const onError = (err: Error) => {
+      if (signal.aborted) {
+        finish(signal.reason);
+        return;
+      }
+      finish(new Error(`数据库初始化失败: ${err.message}`));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    child.once('exit', onExit);
+    child.once('error', onError);
   });
 
+  throwIfAborted(signal);
   // 跑完才记指纹: 半途失败不能留下「已迁移」的假信号。
   recordMigrated(dataDir, backendDir);
 }
 
 /** 轮询后端健康端点, 直到可用或超时 */
-async function waitHealthy(debugDir: string): Promise<void> {
+async function waitHealthy(debugDir: string, signal: AbortSignal): Promise<void> {
   const port = getBackendPort();
   const url = `http://${BACKEND_HOST}:${port}/api/v2/system/healthz/`;
   const deadline = Date.now() + HEALTH_TIMEOUT_MS;
   while (Date.now() < deadline) {
+    throwIfAborted(signal);
+    const request = createRequestSignal(signal, 2000);
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
+      const res = await waitWithSignal(fetch(url, { signal: request.signal }), request.signal);
       if (res.ok) {
-        const body = (await res.json()) as { status?: unknown; checks?: { db?: unknown } };
-        if (body?.status === 'pass' && body?.checks?.db === 'pass') return;
+        const body = (await waitWithSignal(
+          res.json() as Promise<{ status?: unknown; checks?: { db?: unknown } }>,
+          request.signal,
+        )) as { status?: unknown; checks?: { db?: unknown } };
+        if (body?.status === 'pass' && body?.checks?.db === 'pass') {
+          throwIfAborted(signal);
+          return;
+        }
       }
-    } catch {
+    } catch (error) {
+      if (signal.aborted) throw signal.reason;
       // 还没起来, 继续等
+    } finally {
+      request.dispose();
     }
-    await new Promise((r) => setTimeout(r, HEALTH_INTERVAL_MS));
+    await waitFor(HEALTH_INTERVAL_MS, signal);
   }
+  throwIfAborted(signal);
   throw new Error(
     `后端在 ${HEALTH_TIMEOUT_MS / 1000} 秒内没有就绪 (端口 ${port})。\n` +
       `日志: ${path.join(debugDir, 'logs')}`,
@@ -470,37 +669,49 @@ async function waitHealthy(debugDir: string): Promise<void> {
 export async function startBackend(): Promise<void> {
   const layout = resolveRuntimeLayout();
   if (!isPackagedRuntime(layout)) return;
+  if (shuttingDown) throw createAbortError();
 
-  const { port, reused } = await selectBackendPort();
-  backendPort = port;
+  const controller = new AbortController();
+  const signal = controller.signal;
+  activeStartups.add(controller);
+  try {
+    const { port, reused } = await selectBackendPort(signal);
+    throwIfAborted(signal);
+    backendPort = port;
 
-  if (reused) {
-    console.log(`[backend] ${port} 上已有一份 GAF 后端在听, 复用`);
-    return;
-  }
+    if (reused) {
+      console.log(`[backend] ${port} 上已有一份 GAF 后端在听, 复用`);
+      return;
+    }
 
-  if (!fs.existsSync(layout.pythonExe)) {
-    throw new Error(
-      `安装不完整: 找不到 Python 运行时 ${layout.pythonExe}。请重新安装 GAF。`,
+    if (!fs.existsSync(layout.pythonExe)) {
+      throw new Error(
+        `安装不完整: 找不到 Python 运行时 ${layout.pythonExe}。请重新安装 GAF。`,
+      );
+    }
+
+    await migrateOnce(layout, signal);
+    throwIfAborted(signal);
+
+    const env = backendEnv(layout);
+    const backendDir = path.join(layout.appRoot, 'backend');
+
+    // daphne 是 ASGI server, 同源托管 API + 前端产物 (GAF_SERVE_MODE=static)
+    daphneChild = spawnChild(
+      'daphne',
+      layout.pythonExe,
+      ['-m', 'daphne', '-b', BACKEND_HOST, '-p', String(port), 'config.asgi:application'],
+      { cwd: backendDir, env },
+      signal,
     );
+    daphneStartedAt = Date.now();
+    respawnAttempts = 0;
+
+    await waitHealthy(env.DEBUG_DIR || path.join(layout.appRoot, 'debug'), signal);
+    throwIfAborted(signal);
+  } finally {
+    activeStartups.delete(controller);
   }
-
-  await migrateOnce(layout);
-
-  const env = backendEnv(layout);
-  const backendDir = path.join(layout.appRoot, 'backend');
-
-  // daphne 是 ASGI server, 同源托管 API + 前端产物 (GAF_SERVE_MODE=static)
-  daphneChild = spawnChild(
-    'daphne',
-    layout.pythonExe,
-    ['-m', 'daphne', '-b', BACKEND_HOST, '-p', String(port), 'config.asgi:application'],
-    { cwd: backendDir, env },
-  );
-  daphneStartedAt = Date.now();
-  respawnAttempts = 0;
-
-  await waitHealthy(env.DEBUG_DIR || path.join(layout.appRoot, 'debug'));
 }
 
 /**

@@ -41,7 +41,7 @@ last_manual_edit: 2026-07-19
 | Python | 3.11 | 3.12 | 极低 |
 | Django | 5.2 | 6.0 | 中 (REST framework 必升) |
 | DRF | 3.15 | 4.0 | 中 (SimpleJWT 5.3 升 6) |
-| Channels | 4.1 | 5.0 | 中 (inmemory 变 redis-first) |
+| Channels | 4.1 | 5.0 | 中（升级前需验证进程内 channel layer 兼容性） |
 | React | 19.2 | 20.0 | 低 (Antd 6 兼容) |
 | Vite | 8.0 | 9.0 | 低 (Node 20+ 即可) |
 | Antd | 6.4 | 7.0 | 高 (token API 变) |
@@ -73,7 +73,7 @@ last_manual_edit: 2026-07-19
 
 | 改动 | 影响范围 | 修复 |
 |------|----------|------|
-| InMemoryChannelLayer 弃用 | `GAF_CHANNEL_LAYER=memory` 降级档 | 升 5.0 前确认降级路径：仍须保留 `channels_redis` 依赖，缺 Redis 时降级到进程内层会直接 ImportError |
+| 进程内 channel layer 行为变化 | 单机固定运行的自定义线程安全包装 | 升 5.0 前跑实时推送与调度测试，确认当前层实现仍可用 |
 | `AsyncWebsocketConsumer` 默认 reconnect | consumers | 已有 reconnect logic |
 
 ### 1.4 Python 3.11 → 3.12

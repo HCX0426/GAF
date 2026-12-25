@@ -1387,8 +1387,8 @@ class MessageHandler:
         # we reuse the cached encoded bytes (skipping the expensive
         # cv2.imencode call). On a miss we encode as before and store the
         # result so the next capture of the same frame hits the cache.
-        # Cache failures (Redis down, set raises, etc.) are non-fatal — the
-        # encode path still runs and the frame still goes out.
+        # Cache failures are non-fatal — the encode path still runs and the
+        # frame still goes out.
         cache = get_default_cache()
         cached_buf = cache.get(device.device_id, frame_hash)
         if cached_buf is not None:
@@ -1403,9 +1403,8 @@ class MessageHandler:
             if not ok:
                 logger.warning("[AGENT] 截图流: JPEG 编码失败 device=%s", device.device_id)
                 return True  # capture succeeded, encode failed
-            # Cache the encoded JPEG for future reuse. Convert numpy
-            # ndarray → bytes via tobytes() since ScreenshotCache.set
-            # stores bytes (and Redis setex rejects ndarray).
+            # Cache the encoded JPEG for future reuse. Convert numpy ndarray
+            # → bytes via tobytes() because ScreenshotCache stores bytes.
             try:
                 cache.set(device.device_id, frame_hash, buf.tobytes())
             except Exception as cache_exc:

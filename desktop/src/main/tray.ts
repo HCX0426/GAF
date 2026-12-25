@@ -10,6 +10,7 @@ import { loadConfig, saveConfig } from './config';
 import type { Updater, UpdateState } from './updater';
 
 let tray: Tray | null = null;
+let refreshMenu: (() => void) | null = null;
 
 /** 间隔的中文标签：分钟档只在 30 上说得通，其余按小时更好读。 */
 function intervalLabel(minutes: number): string {
@@ -22,7 +23,11 @@ function channelLabel(channel: UpdateChannel): string {
 }
 
 /** 创建系统托盘 */
-export function createTray(mainWindow: BrowserWindow, updater: Updater | null = null): Tray {
+export function createTray(
+  mainWindow: BrowserWindow,
+  updater: Updater | null = null,
+  updatesReady: () => boolean = () => true,
+): Tray {
   const iconPath = path.join(__dirname, '../../resources/tray-icon.png');
   const icon = nativeImage.createFromPath(iconPath);
 
@@ -49,7 +54,9 @@ export function createTray(mainWindow: BrowserWindow, updater: Updater | null = 
       { type: 'separator' },
     ];
 
-    if (state === null) {
+    if (!updatesReady()) {
+      items.push({ label: '应用启动完成后可检查更新', enabled: false });
+    } else if (state === null) {
       // dev 态（未打包）：整条更新链不装配，"看得见但永远无效"的条目比没有更糟。
       items.push({ label: '检查更新（仅安装版可用）', enabled: false });
     } else {
@@ -119,8 +126,10 @@ export function createTray(mainWindow: BrowserWindow, updater: Updater | null = 
 
   tray.setContextMenu(buildMenu());
   // 每次右键前重建一次，读到的是最新状态。
-  tray.on('right-click', () => tray?.setContextMenu(buildMenu()));
+  refreshMenu = () => tray?.setContextMenu(buildMenu());
+  tray.on('right-click', refreshMenu);
   updater?.onStateChange(() => {
+    refreshMenu?.();
     if (tray) tray.setToolTip(`GAF - ${updater.state().kind === 'ready' ? '有新版本待安装' : '通用自动化框架'}`);
   });
 
@@ -130,6 +139,11 @@ export function createTray(mainWindow: BrowserWindow, updater: Updater | null = 
   });
 
   return tray;
+}
+
+/** 启动完成/外部状态切换后主动重建托盘菜单，溢出区不会触发 right-click 事件。 */
+export function refreshTrayMenu(): void {
+  refreshMenu?.();
 }
 
 /** 显示托盘通知 */

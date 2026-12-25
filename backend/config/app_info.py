@@ -5,7 +5,7 @@
 import os
 
 APP_NAME = 'GAF'
-APP_VERSION = '2.0.0'
+APP_VERSION = '2.0.1'
 
 # API 版本前缀 — 从环境变量读取，修改此处即可同步所有层
 # 格式如 "api/v2"，不要带首尾斜杠

@@ -1,17 +1,18 @@
 /**
  * Electron 主进程入口
  *
- * 单机安装形态的生命周期: 抢单实例锁 → 拉起后端 → 开窗口。
+ * 单机安装形态的生命周期: 抢单实例锁 → 开加载窗口并拉起后端 → 就绪后导航。
  * 后端由 {@link startBackend} 管, 退出由 {@link registerBackendCleanup} 回收。
  */
 import { app, BrowserWindow, dialog } from 'electron';
-import { createMainWindow } from './window';
-import { createTray } from './tray';
+import { createMainWindow, hideMainWindow, navigateMainWindow } from './window';
+import { createTray, refreshTrayMenu } from './tray';
 import { registerIpcHandlers } from './ipc';
 import { installLogTee, logLine } from './log';
 import { loadConfig } from './config';
 import { createUpdater, latestSnapshotDb, updaterAvailable, type Updater } from './updater';
 import { coordinateBeforeQuit, createQuitState } from './quitRules';
+import { runStartupFlow } from './startupFlow';
 import {
   getBackendPort,
   registerBackendCleanup,
@@ -26,6 +27,7 @@ app.setName('GAF');
 
 let mainWindow: BrowserWindow | null = null;
 let updater: Updater | null = null;
+let startupReady = false;
 const quitState = createQuitState();
 
 /**
@@ -33,12 +35,16 @@ const quitState = createQuitState();
  * 更新流程中止时会再次 `app.quit()`；那时它不再接管，走普通收尾。
  */
 app.on('before-quit', (event) => {
+  logLine('shell', '收到退出请求');
   coordinateBeforeQuit(
     event,
     () => updater?.onQuitAttempt() ?? false,
     () => quitState.markQuitting(),
     stopBackend,
   );
+});
+app.on('will-quit', () => {
+  logLine('shell', '主进程即将退出');
 });
 
 /**
@@ -52,7 +58,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
       mainWindow.focus();
@@ -65,54 +71,70 @@ if (!app.requestSingleInstanceLock()) {
   logLine('shell', `GAF ${app.getVersion()} 启动 (packaged=${app.isPackaged})`);
 
   registerBackendCleanup();
-  bootstrap();
+  void bootstrap();
 }
 
-/** 应用就绪 → 起后端 → 开窗口 */
+/** 应用就绪 → 先开加载窗口，随后并行起后端 → 就绪后导航。 */
 async function bootstrap(): Promise<void> {
   await app.whenReady();
 
-  try {
-    await startBackend();
-  } catch (err) {
-    // 后端起不来就没有可用界面: 给可读错误而不是一个白窗口
-    const base = err instanceof Error ? err.message : String(err);
-    // 升级完起不来的第一嫌疑是 `migrate`。升级前留过库快照的话，把还原路径直接
-    // 写进对话框 —— 用户不会知道 `GAF-update-snapshots` 这个目录存在，更不会想到
-    // 那是他唯一的回滚路径。
-    const snapshot = latestSnapshotDb();
-    const hint = snapshot
-      ? `\n\n上一次升级前的数据库快照:\n${snapshot}\n` +
-        `把它复制回 ${app.getPath('userData')}\\db.sqlite3 即可回滚到升级前。`
-      : '';
-    const message = base + hint;
-    dialog.showErrorBox('GAF 启动失败', message);
-    stopBackend();
-    app.exit(1);
-    return;
-  }
-
-  mainWindow = createMainWindow(quitState);
-  updater = updaterAvailable()
-    ? createUpdater({
-        prefs: () => loadConfig().updates,
-        stopBackend,
-        restartBackend,
-        backendPort: () => getBackendPort(),
-      })
-    : null;
-  createTray(mainWindow, updater);
-  registerIpcHandlers(mainWindow, updater);
+  const startupWindow = await runStartupFlow({
+    isQuitting: () => quitState.isQuitting,
+    createWindow: () => {
+      const window = createMainWindow(quitState, 'startup');
+      mainWindow = window;
+      logLine('shell', '加载窗口已创建');
+      // 加载页期间就装好托盘与 IPC：默认最小化到托盘，若等后端就绪才建托盘，
+      // 用户点 X 后窗口会消失却没有入口恢复。
+      updater = updaterAvailable()
+        ? createUpdater({
+            prefs: () => loadConfig().updates,
+            stopBackend,
+            restartBackend,
+            backendPort: () => getBackendPort(),
+          })
+        : null;
+      createTray(window, updater, () => startupReady);
+      registerIpcHandlers(window, updater);
+      return window;
+    },
+    startBackend,
+    hideWindow: hideMainWindow,
+    navigate: navigateMainWindow,
+    onBackendError: (err) => {
+      // 后端起不来就没有可用界面: 先藏掉加载窗，避免它盖住可读错误框。
+      const base = err instanceof Error ? err.message : String(err);
+      logLine('shell', `启动失败: ${base}`);
+      // 升级完起不来的第一嫌疑是 `migrate`。升级前留过库快照的话，把还原路径直接
+      // 写进对话框 —— 用户不会知道 `GAF-update-snapshots` 这个目录存在，更不会想到
+      // 那是他唯一的回滚路径。
+      const snapshot = latestSnapshotDb();
+      const hint = snapshot
+        ? `\n\n上一次升级前的数据库快照:\n${snapshot}\n` +
+          `把它复制回 ${app.getPath('userData')}\\db.sqlite3 即可回滚到升级前。`
+        : '';
+      dialog.showErrorBox('GAF 启动失败', base + hint);
+      stopBackend();
+      app.exit(1);
+    },
+  });
+  if (!startupWindow) return;
+  mainWindow = startupWindow;
+  startupReady = true;
+  logLine('shell', '首屏已加载');
+  refreshTrayMenu();
 
   // 开机检查看开关，定时检查**不看**：那个开关管的是"开机查一次"，而应用挂在托盘里
   // 几天不重启是常态，只有开机检查的机器永远收不到中间发的那版。
   if (updater) {
-    if (loadConfig().updates.checkOnStartup) updater.check('startup');
+    if (loadConfig().updates.checkOnStartup && updater.state().kind === 'idle') {
+      updater.check('startup');
+    }
     updater.startPeriodicCheck();
   }
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (!quitState.isQuitting && BrowserWindow.getAllWindows().length === 0) {
       mainWindow = createMainWindow(quitState);
     }
   });

@@ -1,24 +1,20 @@
 /**
  * InfraHealthPanel — base facility health panel
  *
- * from GET /api/v2/accounts/init/health/ get 8 item base facility check result,
+ * from GET /api/v2/accounts/init/health/ get base facility check results,
  * with card + list form show every item status light, metric value and message.
- * supports every 10 seconds auto refresh and manual refresh, exception item show suggested operation Alert.
+ * supports every 30 seconds auto refresh and manual refresh, exception item show suggested operation Alert.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { API_PREFIX } from '@/config/app';
-import { buildAuthHeaders } from '@/utils/tokenStore';
+import { getSystemHealth, type HealthResponse as ApiHealthResponse } from '@/api/init';
 import { Card, Badge, Tag, Button, Alert, Statistic, Spin, Space, Row, Col, Typography } from 'antd';
 import {
   DatabaseOutlined,
-  CloudServerOutlined,
   ThunderboltOutlined,
   WifiOutlined,
   HddOutlined,
   MobileOutlined,
-  TeamOutlined,
-  ClockCircleOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
 
@@ -65,14 +61,49 @@ const STATUS_TAG_COLOR: Record<string, string> = {
 /** each check item to corresponding icon */
 const CHECK_ICONS: Record<string, React.ReactNode> = {
   database: <DatabaseOutlined />,
-  redis: <CloudServerOutlined />,
   celery: <ThunderboltOutlined />,
   websocket: <WifiOutlined />,
   disk: <HddOutlined />,
   memory: <MobileOutlined />,
-  agent_online: <TeamOutlined />,
-  celery_beat: <ClockCircleOutlined />,
 };
+
+const API_STATUS_MAP: Record<ApiHealthResponse['db'], HealthCheckItem['status']> = {
+  pass: 'healthy',
+  warning: 'warning',
+  fail: 'critical',
+};
+
+function toHealthCheck(
+  key: string,
+  name: string,
+  status: ApiHealthResponse['db'],
+  message: string,
+): HealthCheckItem {
+  const normalized = API_STATUS_MAP[status] ?? 'critical';
+  return {
+    key,
+    name,
+    status: normalized,
+    value: STATUS_LABEL_MAP[normalized],
+    message: message || '未返回状态信息',
+  };
+}
+
+function buildHealthResponse(source: ApiHealthResponse): HealthResponse {
+  const checks = [
+    toHealthCheck('database', '数据库', source.db, source.db_message),
+    toHealthCheck('celery', '任务队列', source.celery, source.celery_message),
+    toHealthCheck('websocket', 'WebSocket', source.ws, source.ws_message),
+    toHealthCheck('disk', '磁盘空间', source.disk, source.disk_message),
+    toHealthCheck('memory', '内存', source.memory, source.memory_message),
+  ];
+  const status = checks.some((item) => item.status === 'critical')
+    ? 'critical'
+    : checks.some((item) => item.status === 'warning')
+      ? 'warning'
+      : 'healthy';
+  return { status, checks, timestamp: new Date().toISOString() };
+}
 
 /**
  * from after end get health check data
@@ -80,16 +111,9 @@ const CHECK_ICONS: Record<string, React.ReactNode> = {
  */
 async function fetchHealthData(): Promise<HealthResponse | null> {
   try {
-    // TD-304 fix (spec-63): 修 URL /api/system/health/ → /api/v2/accounts/init/health/ + 加 buildAuthHeaders
-    const res = await fetch(`${API_PREFIX}/accounts/init/health/`, { headers: buildAuthHeaders() });
-    if (res.ok) {
-      const json = await res.json();
-      // F7 fix (2026-08-28): 接口空态/字段缺失时返回 null，防止 data.checks.filter 崩溃
-      if (!json || typeof json !== 'object' || !Array.isArray(json.checks)) {
-        return null;
-      }
-      return json as HealthResponse;
-    }
+    const json = await getSystemHealth();
+    if (!json || typeof json !== 'object') return null;
+    return buildHealthResponse(json);
   } catch {
     // API unavailable when return null
   }
@@ -116,7 +140,7 @@ export function InfraHealthPanel() {
   /** first load + fixed when poll */
   useEffect(() => {
     loadHealth();
-    // 30s polling (down from 10s). Infrastructure health (Redis/Celery/DB)
+    // 30s polling (down from 10s). Infrastructure health (DB/task queue/WebSocket)
     // does not fluctuate sub-10s; manual refresh is available for on-demand.
     timerRef.current = setInterval(loadHealth, 30000);
     return () => {

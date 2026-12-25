@@ -23,10 +23,10 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 load_dotenv(BASE_DIR.parent / ".env")
 
 # 装到别人机器上时 .env 里大概率还是仓库里的占位密钥 —— 那是公开的, 等于
-# 没有密钥。占位值一律换成首启生成的随机值并落盘到项目根 .secret_key, 用户
+# 没有密钥。占位值一律换成首启生成的随机值并落盘到数据根 .secret_key, 用户
 # 什么都不用改就能用; 想自带密钥仍可写 SECRET_KEY。详见 runtime_defaults。
 SECRET_KEY = runtime_defaults.resolve_secret_key(
-    os.getenv("SECRET_KEY"), BASE_DIR
+    os.getenv("SECRET_KEY"), DATA_DIR
 )
 # 单机安装形态: 只有「本机是否开着调试」一个开关, 没有 dev/prod 两套环境.
 # DEBUG=True 时 daphne 会把静态文件与调试页一起交出去; 关掉即为正式运行.
@@ -344,56 +344,25 @@ SIMPLE_JWT = {
 # 30 days * 24h * 2 refreshes/h = ~1440 refreshes vs ~2880 at 15min.
 # Less refresh = less chance of concurrent refresh race condition.
 
-# 单机安装的用户机器上不一定有 Redis, 所以这里默认 auto: 探一次端口, 通则用
-# Redis, 不通就降级成进程内 channel layer 并打 WARN。显式设
-# GAF_CHANNEL_LAYER=redis 表示"我确实要 Redis", 那连不上就直接启动失败,
-# 免得静默降级后排查半天。判定逻辑与理由见 runtime_defaults。
-CHANNEL_LAYERS_HOST = os.getenv("CHANNEL_LAYERS_HOST", runtime_defaults.REDIS_DEFAULT_HOST)
-CHANNEL_LAYERS_PORT = int(os.getenv("CHANNEL_LAYERS_PORT", str(runtime_defaults.REDIS_DEFAULT_PORT)))
-
-# pytest 用 config.settings.test, 它自带内存 channel layer; 这里再花 0.2s
-# 探一次端口纯属浪费, 直接给内存档。
-_LOADING_TEST_SETTINGS = os.getenv("DJANGO_SETTINGS_MODULE", "").endswith(".test")
-
-CHANNEL_LAYER_DECISION = runtime_defaults.resolve_channel_layer(
-    "memory" if _LOADING_TEST_SETTINGS else os.getenv("GAF_CHANNEL_LAYER"),
-    CHANNEL_LAYERS_HOST,
-    CHANNEL_LAYERS_PORT,
-)
-
-_CHANNEL_CONFIG = runtime_defaults.channel_layer_config(
-    CHANNEL_LAYER_DECISION, CHANNEL_LAYERS_HOST, CHANNEL_LAYERS_PORT
-)
+# 单机单进程形态固定使用线程安全的内存 channel layer，不探测端口，也不降级。
 CHANNEL_LAYERS = {
     "default": {
-        "BACKEND": CHANNEL_LAYER_DECISION.backend,
-        # 内存档没有 CONFIG (原因见 channel_layer_config)。
-        **({"CONFIG": _CHANNEL_CONFIG} if _CHANNEL_CONFIG else {}),
+        "BACKEND": "config.channel_layer.ThreadSafeInMemoryChannelLayer",
     }
 }
 
-# Celery 在本产品里恒为 eager(任务在 daphne 进程内同步跑), broker 实际不发
-# 消息; 但启动时 Django/Celery 仍会解析这两个 URL, 指着连不上的 redis 会报错。
-# 所以跟 channel layer 同进同退。
-_default_broker, _default_result_backend = runtime_defaults.resolve_celery_urls(
-    CHANNEL_LAYER_DECISION, CHANNEL_LAYERS_HOST
-)
-CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", _default_broker)
-CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", _default_result_backend)
+# Celery 在本产品里恒为 eager(任务在 daphne 进程内同步跑)，broker/result
+# 固定使用内存实现，不需要额外消息队列。
+CELERY_BROKER_URL = "memory://"
+CELERY_RESULT_BACKEND = "cache+memory://"
+GAF_CELERY_MODE = "eager"
+CELERY_TASK_ALWAYS_EAGER = True
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
-# Celery 执行模式: "eager" (单机安装唯一形态, 任务在 daphne 进程内同步执行)
-# 或 "celery" (需要独立 Worker + Beat 进程, 本产品不再提供 —— GAF 没有分布式部署).
-# 默认 eager; 定时任务由 gaf_core.inproc_scheduler 在同一进程里跑, 不另起进程.
-GAF_CELERY_MODE = os.getenv("GAF_CELERY_MODE", "eager").lower()
-CELERY_TASK_ALWAYS_EAGER = (GAF_CELERY_MODE == "eager")
-# 只在 GAF_CELERY_MODE=celery (本产品不提供) 时才有意义 —— 那时真 Beat 进程
-# 从这里挑调度器类。eager 模式下没有任何代码读它: 单机调度走
-# gaf_core.inproc_scheduler, 它直接读 celery.py 的 beat_schedule 字典。
-# django_celery_beat 这个 app 本身仍要装 —— 它拥有 PeriodicTask 表,
-# tasks/beat.py 的 sync_scheduled_tasks 在往里写。
+# 单机形态没有独立 Worker/Beat 进程；定时任务由 gaf_core.inproc_scheduler
+# 在同一进程里跑。django_celery_beat 仍保留 PeriodicTask 表供调度同步。
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 
 # ---------- Device Health ----------

@@ -6,6 +6,7 @@ AI 可调试性: 前端日志中心/服务管理/AI 通过一个检索层访问*
 布局:
 - 服务终端捕获: ``debug/system/services/<name>.log`` (+ .log.1 轮转备份, daemon 写)
 - 原生日志:      ``debug/<YYYYMMDD>/<app>/system/...`` (django.log / agent.log / daemon.log)
+  Worker 原生日志目录历史沿用了 ``agent``，对外服务名统一为 ``worker``（``agent`` 仅作兼容别名）。
 
 本模块被两处消费:
 - ``gaf_core.views.FileLogQueryView`` (GET /api/v2/logs/files/)
@@ -33,7 +34,18 @@ if str(_SCRIPTS_DIR) not in _sys.path:
     _sys.path.insert(0, str(_SCRIPTS_DIR))
 from services.log_scan import ERROR_PATTERNS, is_error_line  # noqa: E402,F401
 
-SERVICE_ORDER = ["redis", "backend", "agent", "frontend", "daemon"]
+SERVICE_ORDER = ["backend", "worker", "frontend", "daemon"]
+SERVICE_ALIASES = {"agent": "worker"}
+
+
+def normalize_service_name(name: str) -> str:
+    """Map legacy service names to their current canonical names."""
+    return SERVICE_ALIASES.get(name, name)
+
+
+def is_supported_service(name: str) -> bool:
+    """Return whether a service name is canonical or a supported alias."""
+    return name in SERVICE_ORDER or name in SERVICE_ALIASES
 
 
 def latest_day_dir(debug_root: Path | None = None) -> Path | None:
@@ -70,16 +82,17 @@ def resolve_service_log_files(name: str, date: str | None = None) -> list[Path]:
     """定位服务日志文件列表 (终端捕获优先, 原生日志 fallback).
 
     Args:
-        name: 服务名 (redis/backend/agent/frontend/daemon, 或追加自定义)
+        name: 服务名 (backend/worker/frontend/daemon；agent 是 worker 的兼容别名)
         date: 'YYYY-MM-DD' 指定日期 (None = 最新一天, 仅原生日志生效)
     """
+    service = normalize_service_name(name)
     candidates = [
-        _SERVICE_LOG_DIR / f"{name}.log",
-        _SERVICE_LOG_DIR / f"{name}.log.1",
+        _SERVICE_LOG_DIR / f"{service}.log",
+        _SERVICE_LOG_DIR / f"{service}.log.1",
     ]
     day = _day_dir_for(date)
     if day is not None:
-        if name == "backend":
+        if service == "backend":
             system_dir = day / "backend" / "system"
             if system_dir.is_dir():
                 logs = sorted(
@@ -88,9 +101,9 @@ def resolve_service_log_files(name: str, date: str | None = None) -> list[Path]:
                     reverse=True,
                 )[:4]
                 candidates.extend(logs)
-        elif name == "agent":
+        elif service == "worker":
             candidates.append(day / "agent" / "system" / "agent.log")
-        elif name == "daemon":
+        elif service == "daemon":
             candidates.append(day / "backend" / "system" / "daemon.log")
     return [p for p in candidates if p.exists()]
 

@@ -102,16 +102,16 @@ debug/
 
 ### gaf_daemon.py
 
-服务管理脚本 `scripts/gaf_daemon.py` 统一管理 3 个必需服务（Redis 可选，装了才多一个）:
+服务管理脚本 `scripts/gaf_daemon.py` 统一管理 backend 与 worker；调试形态再启动 frontend：
 
 1. **Backend (Daphne)** — ASGI 服务器，支持 WebSocket
 2. **Agent** — 任务执行引擎
 3. **Frontend (Vite)** — 前端开发服务器
-4. **Redis**（可选）— Channel Layer / 缓存；未安装时该服务从启动计划中摘掉，
-   backend 降级为进程内 channel layer
 
-启动顺序: [Redis] → Backend → Agent → Frontend
-停止顺序: Frontend → Agent → Backend → [Redis]
+Channel Layer 与 Celery 固定使用进程内实现，不启动 Redis。
+
+启动顺序: Backend → Agent → Frontend
+停止顺序: Frontend → Agent → Backend
 
 ### 环境变量传递
 

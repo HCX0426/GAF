@@ -58,7 +58,6 @@ GAF 管控**这台机器上**连着（或在本机跑着）的安卓设备与模
 | 操作系统 | Windows 10 64-bit | Windows 11 64-bit |
 | Python | 3.11 | 3.11 |
 | Node.js | 20 LTS | 20 LTS |
-| Redis | 可选 | 可选（缺则自动降级为进程内 channel layer，见 §2.1.1） |
 | 内存 | 4 GB | 8 GB |
 | 磁盘 | 2 GB | 10 GB |
 
@@ -76,7 +75,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
   `-RootDir` 或 `GAF_ENV_ROOT` 可改），装到用户目录下，不需要管理员写系统目录
 - 用 Miniconda 提供基础 Python 3.11（不创建 conda env）
 - `uv sync` 把依赖同步到仓库内 `.venv`（dev + worker extras）
-- 默认不装 Redis（单机形态不需要，见 §2.1.1）；需要时加 `-IncludeRedis`
+- 后端所需的 channel layer 与任务队列都在进程内运行，不安装或启动 Redis
 
 > **环境隔离口径**：运行环境只有仓库 `.venv` 一个。历史上的 `venv gaf-agent`
 > 双环境与 conda env `gaf` 都已废弃 —— opencv 差异实测不存在（worker 没用 GUI 函数），
@@ -104,7 +103,7 @@ cd ..
 cd frontend; npm install; cd ..
 ```
 
-Redis 不在清单里 —— 单机形态用进程内 channel layer（见 §2.1.1）。
+不需要额外安装或启动 Redis（见 §2.1.1）。
 Linux / macOS 不在支持范围内：设备控制层虽有 `backend/device_bridge/platforms/`
 下的实现，但安装与启动只支持 Windows（见 §0 定位）。
 
@@ -121,38 +120,22 @@ Linux / macOS 不在支持范围内：设备控制层虽有 `backend/device_brid
 |------|------|------|------|
 | Windows | `python scripts/gaf_daemon.py start` | `python scripts/gaf_daemon.py stop` | 自动杀已有实例，保证唯一；看门狗 + 重启 + 健康探针 |
 
-启动后拉起 4 个进程（Redis 只在找到 `redis-server` 时才算一个）：
+调试形态会拉起 3 个进程；发布静态形态由 backend 同源托管前端，只拉起 backend 与 worker：
 
 | 进程 | 端口 | 说明 |
 |------|------|------|
-| Redis | `:6379` | **可选**。Channels WS layer；daemon 找到 `redis-server` 才拉起，找不到就跳过 |
 | backend | `:8000` | daphne；**定时任务在同一进程内跑**（见 §2.3） |
 | worker | — | `python -m src`，执行设备控制与 Pipeline |
-| frontend | `:5173` | Vite dev server |
+| frontend | `:5173` | 仅调试形态启动的 Vite dev server |
 
-#### 2.1.1 Redis 缺失时的自动降级
+#### 2.1.1 固定进程内运行（无 Redis）
 
-单机安装的机器上不一定有 Redis，所以 backend 默认 `GAF_CHANNEL_LAYER=auto`：
-启动时用标准库 socket 探一次 `6379`（超时 0.2s），通则用 `channels_redis`，
-不通则换成 `channels.layers.InMemoryChannelLayer`。Celery 已 eager（broker
-不发消息），`gaf_core.inproc_scheduler` 也在 backend 进程内跑定时任务，daphne
-单进程 —— 进程内 channel layer 完全够用。
+单机形态固定使用 `config.channel_layer.ThreadSafeInMemoryChannelLayer`（所有线程/事件循环经同一私有循环串行访问）；Celery 固定使用
+`memory://` / `cache+memory://` 与 eager 模式，`gaf_core.inproc_scheduler`
+也在 backend 进程内跑定时任务。不需要 Redis、端口探测、降级开关或健康检查项。
 
-三档语义：
-
-| `GAF_CHANNEL_LAYER` | 行为 |
-|---|---|
-| `auto`（默认） | 探测；通则 Redis，不通降级 + WARN 日志 |
-| `redis` | 强制 Redis；连不上**直接启动失败**（显式选择要显式失败） |
-| `memory` | 强制进程内，不探测 |
-
-降级是可见的，不静默：启动日志写一行 WARN，`SystemHealthView` 的 `redis`
-字段给 `warning` 并说明「进程内 channel layer，无跨进程推送」，daemon 的
-健康探针在没装 `redis-cli` 时判 healthy 并标注「未安装 Redis」而不是 fail
-（否则看门狗会去重启一个不存在的服务）。
-
-判定逻辑的单一实现在 `backend/config/settings/runtime_defaults.py`，测试在
-`backend/tests/test_runtime_defaults.py` 与 `test_settings_wiring.py`。
+唯一配置在 `backend/config/settings/base.py`，接线测试在
+`backend/tests/test_settings_wiring.py`。
 
 backend 的 `INSTALLED_APPS` 注册的是 `config.apps.LazyDaphneConfig` 而不是裸 `"daphne"`：
 上游 `daphne/apps.py` 在导入时就会 `import daphne.server`，把 twisted 拖进每个进程
@@ -171,8 +154,8 @@ GAF_INPROC_SCHEDULER=1   # 启用进程内调度
 
 于是：
 - **不需要 celery worker 进程，也不需要 celery beat 进程**，两个都不用装、不用起。
-- `GAF_CELERY_MODE` 默认 `eager`（`CELERY_TASK_ALWAYS_EAGER=True`）：任务在请求线程内
-  同步执行。单机没有 worker 池，这个语义保持不变。
+- Celery 固定使用 `memory://` / `cache+memory://` 与 eager 模式
+  （`CELERY_TASK_ALWAYS_EAGER=True`）：任务在请求线程内同步执行。
 - `django_celery_beat` 仍在用（`backend/tasks/beat.py` 的 `BeatSchedulerService` 写
   `PeriodicTask`，用户自定义定时任务依赖它），只是不再需要独立的 beat 进程。
 
@@ -194,8 +177,7 @@ cd <项目根>\worker
 cd <项目根>\frontend; npm run dev
 ```
 
-Redis 不在这份清单里 —— 单机形态默认用进程内 channel layer；真要单独起，
-按 §1.2 用 `-IncludeRedis` 装到环境根后从那里启动。
+无需额外启动 Redis：channel layer、任务队列与定时调度都在 backend 进程内完成。
 
 ### 2.4 Worker 单例保护
 
@@ -211,7 +193,6 @@ Redis 不在这份清单里 —— 单机形态默认用进程内 channel layer�
 |------|---------|---------------|
 | 后端 HTTP | 8000 | `BACKEND_PORT` |
 | 前端 dev（调试形态才起） | 5173 | `FRONTEND_PORT` |
-| Redis（可选） | 6379 | `REDIS_URL` / `CHANNEL_LAYERS_PORT` |
 
 日常访问：**只有一个端口 `http://127.0.0.1:8000`**。发布形态下前端产物由 daphne
 同源托管，不需要第二个进程，也不需要 Node 运行时。桌面客户端（Electron）装好后
@@ -313,8 +294,8 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 ## 6. 运行形态 × 服务必要性矩阵（与 overview §十五 同步）
 
 > **核心结论**：发布形态是**单机安装包**（Electron 壳 + 便携 Python 运行时），
-> 只起 **backend 一个进程**，由它同源托管前端产物；redis 缺失时自动降级内存
-> channel layer。可缩减的是 redis、AI/LLM、GafDaemon 这几类。
+> 只起 **backend 一个进程**，由它同源托管前端产物；channel layer 与任务队列固定
+> 在进程内运行。可缩减的是 AI/LLM、GafDaemon 这几类。
 > 代码事实：`scripts/gaf_daemon.py build_services()`（`GAF_SERVE_MODE=static`
 > 时不起 frontend 服务；进程内调度器取代了原来的 celery 双进程）。
 
@@ -332,9 +313,8 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 
 | 服务 | 进程 | 纯手动 | 多设备 | 无人值守 / 定时 | 可缩减性 |
 |------|------|:------:|:------:|:---------------:|----------|
-| **redis** | `redis-server :6379` | 可选 | 可选 | 可选 | 没装自动降级进程内 channel layer + 缓存；装了就多一份跨进程广播 |
 | **backend** | daphne `:8000` | 必需 | 必需 | 必需 | 不可省（含进程内调度器） |
-| **worker** | `python -m src` | 无独立进程 | 无独立进程 | 无独立进程 | `GAF_CELERY_MODE` 默认 `eager`，任务在 backend 进程内同步执行；仅当显式切到 celery 模式才需要 |
+| **worker** | `python -m src` | 无独立进程 | 无独立进程 | 无独立进程 | Celery 固定 eager + memory，任务在 backend 进程内同步执行 |
 | **frontend** | 静态产物经 daphne `:8000` 同源托管 | 无独立进程 | 无独立进程 | 无独立进程 | 发布形态默认；调试形态才起 vite dev `:5173` |
 | **AI/LLM + RAG** | gaf_ai app（进程内） | 可选 | 可选 | 可选 | 关 FeatureFlag / 不配 LLM key 即省 |
 | **GafDaemon** | `scripts/gaf_daemon.py` | 可选（推荐） | 可选（推荐） | 推荐 | 手动起服务可省 |
@@ -344,9 +324,9 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 
 1. **纯手动线性任务**：只留 **backend 1 个进程**（前端同源托管，任务 eager 执行）。
 2. **要定时/无人值守**：什么都不用加 —— 进程内调度器已按 `beat_schedule` 跑全部定时任务。
-3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、redis（自动降级内存层，代价是
-   进程重启丢 WS 广播与缓存）、worker（eager 模式下不需要）、GafDaemon（装 Electron 后由壳代管）。
-4. **不可裁的骨架**：backend —— 其余都能由它代管或自动降级，与设备数量无关。
+3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、worker（eager 模式下不需要）、
+   GafDaemon（装 Electron 后由壳代管）。
+4. **不可裁的骨架**：backend —— 其余都能由它代管，与设备数量无关。
 
 ## 7. 更新与发版
 
@@ -402,6 +382,6 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 ### 7.3 默认值不能假设别人机器有
 
 安装包要在没装过任何东西的机器上装完即用，所以默认值里不许出现：写死的绝对路径、
-假定已装的 Python / Node / Redis、假定端口空闲、本机用户名或主机名。数据根由壳注入
+假定已装的 Python / Node 或外部基础设施服务、假定端口空闲、本机用户名或主机名。数据根由壳注入
 `GAF_DATA_DIR`（= `%APPDATA%\GAF`），首装时后端自己建；落安装目录的话，覆盖安装整目录
 替换 `resources/`、卸载时 NSIS 删安装目录，历史记录会跟着一起没。

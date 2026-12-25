@@ -1,13 +1,11 @@
 """降级链集成测试：截图降级、输入降级.
 
 现实状态（2026-07-04，per N126 诚实标记）：
-- ScreenshotCache 类已实现（worker/src/devices/screenshot_cache.py，🔧 骨架），
-  使用 Redis 后端 + 内存回退。Redis 不可用时自动回退到内存后端，
-  以下 3 个 ScreenshotCache 测试基于内存后端运行。
+- ScreenshotCache 使用进程内 TTL + LRU 缓存，不再依赖外部服务。
 - HumanizedInput 类已实现（worker/src/devices/humanize.py:130），测试正常运行。
 """
 import time
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -30,17 +28,15 @@ class TestScreenshotDegradation:
 
     def test_screenshot_cache_ttl(self):
         """测试截图缓存TTL过期"""
-        # Mock Redis unavailable to force in-memory backend (Redis clamps TTL to >= 1s).
-        with patch('devices.screenshot_cache._get_redis_client', return_value=None):
-            cache = ScreenshotCache(default_ttl=0.1, max_memory_entries=10)
-            assert cache.backend == "memory"
+        cache = ScreenshotCache(default_ttl=0.1, max_memory_entries=10)
+        assert cache.backend == "memory"
 
-            # Use a very short TTL so the test runs fast.
-            cache.set("dev1", "hash1", b"jpeg-bytes", ttl=0.1)
-            assert cache.get("dev1", "hash1") is not None  # before expiry
-            time.sleep(0.15)
-            assert cache.get("dev1", "hash1") is None  # expired
-            cache.clear()
+        # Use a very short TTL so the test runs fast.
+        cache.set("dev1", "hash1", b"jpeg-bytes", ttl=0.1)
+        assert cache.get("dev1", "hash1") is not None  # before expiry
+        time.sleep(0.15)
+        assert cache.get("dev1", "hash1") is None  # expired
+        cache.clear()
 
     def test_screenshot_cache_force(self):
         """测试截图缓存强制刷新"""

@@ -2,7 +2,7 @@
  * Services Management page (系统页签) — 监控各服务健康/进程/报错 + 统一查看终端日志.
  *
  * spec 2026-08-29-services-management-monitor P4.
- * - 服务状态卡片: redis / backend / worker / frontend / daemon
+ * - 服务状态卡片: backend / worker / frontend / daemon / llm
  * - 15s 自动轮询; 每服务可打开日志 Drawer (tail + ERROR 过滤 + 高亮)
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';

@@ -24,7 +24,7 @@ last_updated: 2026-09-12
 | §2.1 Windows 降级链 | WGC → DXGI → GDI → PrintWindow（4 级） | WGC → DXGI → GDI → PrintWindow（4 级，已对齐） | ✅ 实现 |
 | §3 SSIM 检测 | `SSIMChecker` 类 + `SmartScreenshotManager` | `worker/src/devices/ssim_checker.py` 的 `SSIMChecker` 类（skimage + cv2.PSNR fallback）；`SmartScreenshotManager` 包装类未实现（helpers 已就绪） | 🔧 helpers 实现，集成待 P3 |
 | §4 JPEG 质量 | `AdaptiveJPEGCompressor` 类 + 自适应压缩 | `worker/src/devices/jpeg_compressor.py` 的 `AdaptiveJPEGCompressor` 类（4 预设 + RTT 自适应 + 目标大小二分搜索）；`config.jpeg_quality` 字段已激活（helpers 入参消费） | 🔧 helpers 实现，集成待 P3 |
-| §5 缓存 TTL | `ScreenshotCacheConfig` + `DynamicTTLManager` + Redis 缓存 | `worker/src/devices/screenshot_cache.py` 的 `ScreenshotCache` 类（Redis 后端 + 内存回退，LRU 驱逐）；`config.cache_ttl` 字段已激活；`test_degradation_chain.py` 已 un-skip 3 个测试 + 新增 2 个 hash 测试，全部通过 | 🔧 helpers 实现，集成待 P3 |
+| §5 缓存 TTL | `ScreenshotCacheConfig` + `DynamicTTLManager` | `worker/src/devices/screenshot_cache.py` 的进程内 `ScreenshotCache`（TTL + LRU，无外部缓存）；`config.cache_ttl` 字段已激活，并已接入截图流 | ✅ 已实现并接入 |
 | §6 前端截图流 | `ScreenshotStreamManager` 类 | `frontend/src/hooks/useScreenshotStream.ts` 的 React Hook（范式不同，无类） | 🟡 逻辑存在，范式不同 |
 | — FramePool | （文档未提，版本说明中提到） | `worker/src/platforms/windows/frame_pool.py` 的 `FramePool` 类（线程安全，最多 30 帧） | ✅ 实现 |
 | — WGC 捕获 | §2.1 | `worker/src/platforms/windows/wgc.py` 的 `Win32WGC` 类 | ✅ 实现 |
@@ -323,7 +323,7 @@ class AdaptiveJPEGCompressor:
 ### 5.1 缓存层级
 
 ```
-Agent 本地缓存 (TTL=50ms) → Redis 缓存 (TTL=100ms) → Client 请求
+Agent 进程内缓存 → Client 请求
 ```
 
 ### 5.2 TTL 配置
@@ -331,7 +331,6 @@ Agent 本地缓存 (TTL=50ms) → Redis 缓存 (TTL=100ms) → Client 请求
 | 缓存层 | TTL | 说明 |
 |--------|-----|------|
 | Agent 内存缓存 | 50ms | 避免同一帧重复截图 |
-| Redis 缓存 | 100ms | 多 Client 共享截图 |
 | Client 内存缓存 | 200ms | 避免重复请求 |
 
 ### 5.3 缓存配置
@@ -341,10 +340,8 @@ Agent 本地缓存 (TTL=50ms) → Redis 缓存 (TTL=100ms) → Client 请求
 class ScreenshotCacheConfig:
     """截图缓存配置"""
     agent_ttl: float = 0.05          # Agent 本地缓存 TTL
-    redis_ttl: float = 0.10          # Redis 缓存 TTL
     client_ttl: float = 0.20         # Client 缓存 TTL
     max_agent_cache_size: int = 10   # Agent 最大缓存帧数
-    max_redis_cache_size: int = 50   # Redis 最大缓存帧数
     compression_quality: int = 80    # 缓存压缩质量
     enable_ssim: bool = True         # 启用 SSIM 检测
     ssim_threshold: float = 0.98     # SSIM 阈值
@@ -383,7 +380,7 @@ class DynamicTTLManager:
         return self._current_ttl
 ```
 
-> ⚠️ 未落地(2026-08-28)：实际为单 TTL(`default_ttl=300s`) `ScreenshotCache`（`set`/`get`/`clear` + Redis/内存），无三级 TTL 分层。
+> ⚠️ 未落地(2026-08-28)：实际为单 TTL(`default_ttl=300s`) 的进程内 `ScreenshotCache`（`set`/`get`/`clear` + TTL + LRU），无三级 TTL 分层。
 
 ---
 

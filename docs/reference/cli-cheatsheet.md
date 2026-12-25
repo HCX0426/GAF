@@ -222,7 +222,7 @@ python -m src record --device <id> --output <file>
 ## 5. 本机运维
 
 ```bash
-# 服务管理 (daemon 管着 backend / worker / frontend; Redis 未安装时自动跳过)
+# 服务管理 (daemon 管着 backend / worker；调试态再起 frontend)
 python scripts/gaf_daemon.py start     # 后台启动全部 + 看门狗
 python scripts/gaf_daemon.py status    # 状态
 python scripts/gaf_daemon.py stop      # 停止

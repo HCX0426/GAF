@@ -5,10 +5,9 @@
 
 区别于 `verify_service` 的 "进程/端口存活" 快检, 本层验证服务是否真正可用:
 
-- redis:    redis-cli PING → PONG（未安装/未配置时记 N/A，不参与健康判定）
-- backend:  ``/api/v2/accounts/init/health/`` (SystemHealthView, 无认证) → HTTP 200 且 db/redis pass
+- backend:  ``/api/v2/accounts/init/health/`` (SystemHealthView, 无认证) → HTTP 200 且 checks 全 pass
 - worker:   DB 查询 Worker.last_heartbeat 距今 < 30s 且 status ∈ {idle, online, busy}（busy = 正常执行中，心跳新鲜即健康）
-- frontend: ``http://127.0.0.1:<port>`` HTTP 200 (vite dev server)
+- frontend: dev 探 ``127.0.0.1:<FRONTEND_PORT>``；static 探 backend 同源端口根路径
 
 用法:
     python scripts/services/health.py --check
@@ -20,8 +19,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
-import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -56,24 +53,6 @@ _LATEST_MAX_CHARS = 300         # latest 报错文本截断长度
 # 重启抖动/已修复事件) 自然滚出, 不污染服务管理页计数. 可被 GAF_LOG_ERROR_WINDOW 覆盖.
 _ERROR_WINDOW_SECONDS = int(os.getenv("GAF_LOG_ERROR_WINDOW", "3600"))
 
-# N188: PATH 优先, 仓库相对位置兜底. 原来是写死的
-# <环境根>/redis/redis-cli.exe -- 换台机器就探不到. 缺失时返回 None,
-# _redis_ping 返回 None (表意 N/A), 由 check_redis 决定这条是否参与判定.
-def _resolve_redis_cli() -> str | None:
-    """定位 redis-cli: PATH -> tools/redis/ -> None."""
-    found = shutil.which("redis-cli")
-    if found:
-        return found
-    for name in ("redis-cli.exe", "redis-cli"):
-        candidate = GAF_ROOT / "tools" / "redis" / name
-        if candidate.is_file():
-            return str(candidate)
-    return None
-
-
-REDIS_CLI_EXE = _resolve_redis_cli()
-
-DEFAULT_REDIS_PORT = 6379
 DEFAULT_BACKEND_PORT = 8000
 DEFAULT_FRONTEND_PORT = 5173
 
@@ -93,9 +72,6 @@ class Health:
     healthy: bool
     detail: str = ""
     ts: float = 0.0
-    # N/A: 这项在当前位置不适用 (如未安装 Redis), 不算通过也不算故障.
-    # 置 na=True 时 healthy 恒为 True, 看门狗与总判定都不会因它报红.
-    na: bool = False
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -119,69 +95,9 @@ def _read_env(key: str, default: str = "") -> str:
 
 
 def _load_ports() -> dict:
-    redis_url = _read_env("REDIS_URL", f"redis://localhost:{DEFAULT_REDIS_PORT}/0")
-    redis_port = DEFAULT_REDIS_PORT
-    import re
-
-    m = re.search(r":(\d+)", redis_url)
-    if m:
-        redis_port = int(m.group(1))
     backend_port = int(_read_env("BACKEND_PORT", str(DEFAULT_BACKEND_PORT)))
     frontend_port = int(_read_env("FRONTEND_PORT", str(DEFAULT_FRONTEND_PORT)))
-    return {"redis": redis_port, "backend": backend_port, "frontend": frontend_port}
-
-
-def _redis_configured() -> bool:
-    """Redis 是否被显式要求使用.
-
-    ``GAF_CHANNEL_LAYER=redis`` 是显式选择 (连不上直接启动失败);
-    ``.env`` 里写了 ``REDIS_URL`` 也算显式配置。本机装了 redis-server
-    同样算 —— 那种机器上 daemon 会真的把 redis 拉起, 此时 PING 不通是故障
-    (假死/端口冲突), 不能让看门狗当成 N/A 放过。默认 ``auto`` 且本机没有
-    Redis 时才不算配置。
-    """
-    layer = os.getenv("GAF_CHANNEL_LAYER", "").strip().lower() or _read_env(
-        "GAF_CHANNEL_LAYER", ""
-    ).strip().lower()
-    if layer == "redis":
-        return True
-    if layer == "memory":
-        return False
-    if shutil.which("redis-server"):
-        return True
-    if (GAF_ROOT / "tools" / "redis").is_dir():
-        return True
-    try:
-        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if stripped.startswith("#") or "=" not in stripped:
-                continue
-            key = stripped.split("=", 1)[0].strip()
-            if key == "REDIS_URL":
-                return True
-    except FileNotFoundError:
-        pass
-    return False
-
-
-def _redis_ping(port: int) -> bool | None:
-    """PING Redis: True=通, False=不通, None=本机没有 redis-cli (N/A)."""
-    if not REDIS_CLI_EXE:
-        # 找不到 redis-cli 不等于 Redis 故障: 单机安装本来就可以没有 Redis。
-        # 返回 None 让调用方区分"探不了"与"连不上"。
-        return None
-    try:
-        # detached daemon (无控制台) 下 spawn redis-cli 必须加 CREATE_NO_WINDOW,
-        # 否则每个 PING 会弹出空白终端窗口一闪而过.
-        flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-        result = subprocess.run(
-            [REDIS_CLI_EXE, "-p", str(port), "ping"],
-            capture_output=True, timeout=5,
-            creationflags=flags,
-        )
-        return (result.stdout or b"").strip() == b"PONG"
-    except (subprocess.TimeoutExpired, OSError):
-        return False
+    return {"backend": backend_port, "frontend": frontend_port}
 
 
 def _http_get(url: str, timeout: float = 3.0) -> int | None:
@@ -197,54 +113,6 @@ def _http_get(url: str, timeout: float = 3.0) -> int | None:
 
 # ---- 各服务健康检查 -----------------------------------------------------------
 
-def check_redis(ports: dict) -> Health:
-    port = ports["redis"]
-    # 没装 redis-server 是正常形态: backend 用进程内 channel layer, 单机够用。
-    # 所以"探不到"记 N/A, 只有"用户明确要 Redis 却连不上"才判 unhealthy ——
-    # 否则换台没装 Redis 的机器, daemon 状态里 Redis 永远是 ✗, 用户会以为装坏了。
-    ok = _redis_ping(port)
-    configured = _redis_configured()
-    if ok is None:
-        if configured:
-            return Health(
-                service="redis",
-                healthy=False,
-                detail=(
-                    f"已配置 Redis（GAF_CHANNEL_LAYER=redis 或 REDIS_URL）"
-                    f"但本机没有 redis-cli，无法确认 port {port}"
-                ),
-                ts=time.time(),
-            )
-        return Health(
-            service="redis",
-            healthy=True,
-            na=True,
-            detail="N/A — 未使用 Redis（backend 使用进程内 channel layer，单机可用）",
-            ts=time.time(),
-        )
-    if ok:
-        return Health(
-            service="redis",
-            healthy=True,
-            detail=f"redis-cli PING -> PONG (port {port})",
-            ts=time.time(),
-        )
-    if configured:
-        return Health(
-            service="redis",
-            healthy=False,
-            detail=f"已配置 Redis 但 PING 失败 (port {port})",
-            ts=time.time(),
-        )
-    return Health(
-        service="redis",
-        healthy=True,
-        na=True,
-        detail=f"N/A — 未使用 Redis，本机 {port} 端口没有实例（backend 用进程内 channel layer）",
-        ts=time.time(),
-    )
-
-
 def check_backend(ports: dict) -> Health:
     port = ports["backend"]
     url = f"http://127.0.0.1:{port}/api/v2/system/healthz/"
@@ -252,7 +120,7 @@ def check_backend(ports: dict) -> Health:
     if status is None:
         return Health(service="backend", healthy=False, detail=f"HTTP GET {url} 无响应", ts=time.time())
     if status == 503:
-        return Health(service="backend", healthy=False, detail="healthz 返回 503 (DB/Redis 不可达)", ts=time.time())
+        return Health(service="backend", healthy=False, detail="healthz 返回 503 (DB 不可达)", ts=time.time())
     if status != 200:
         return Health(service="backend", healthy=False, detail=f"HTTP {status} @ {url}", ts=time.time())
     # 200 → 解析 body 确认 checks 全 pass
@@ -311,12 +179,19 @@ def check_worker(ports: dict) -> Health:
         return Health(service="worker", healthy=False, detail=f"DB 查询失败: {exc}", ts=time.time())
 
 
-def check_frontend(ports: dict) -> Health:
-    port = ports["frontend"]
+def check_frontend(ports: dict, *, serve_mode: str = "dev") -> Health:
+    is_static = serve_mode == "static"
+    port = ports["backend"] if is_static else ports["frontend"]
     url = f"http://127.0.0.1:{port}/"
     status = _http_get(url)
     ok = status is not None and status < 500
-    return Health(service="frontend", healthy=ok, detail=f"HTTP {status if status is not None else '无响应'} @ {url}", ts=time.time())
+    prefix = "静态同源 " if is_static else ""
+    return Health(
+        service="frontend",
+        healthy=ok,
+        detail=f"{prefix}HTTP {status if status is not None else '无响应'} @ {url}",
+        ts=time.time(),
+    )
 
 
 # ---- 报错检测 (spec 2026-08-29-services-management-monitor P2) -------------------
@@ -361,7 +236,7 @@ def _native_log_paths(name: str) -> list[Path]:
             return []
         f = day / "daemon.log"
         return [f] if f.exists() else []
-    return []  # redis / frontend 无原生日志
+    return []  # frontend 无原生日志
 
 
 def service_log_paths(name: str) -> list[Path]:
@@ -416,17 +291,27 @@ def scan_log_errors(name: str, window_seconds: int | None = None) -> dict:
 # ---- 编排 ----------------------------------------------------------------------
 
 CHECKERS: dict[str, Callable[[dict], Health]] = {
-    "redis": check_redis,
     "backend": check_backend,
     "worker": check_worker,
     "frontend": check_frontend,
 }
 
 
-def check_all(ports: dict | None = None) -> dict[str, Health]:
+def check_all(
+    ports: dict | None = None,
+    *,
+    serve_mode: str = "dev",
+) -> dict[str, Health]:
     """对所有服务跑健康检查, 返回 {service: Health}."""
     ports = ports or _load_ports()
-    return {name: fn(ports) for name, fn in CHECKERS.items()}
+    return {
+        name: (
+            check_frontend(ports, serve_mode=serve_mode)
+            if name == "frontend"
+            else fn(ports)
+        )
+        for name, fn in CHECKERS.items()
+    }
 
 
 def write_health_snapshot(snapshot: dict[str, Health], extra: dict | None = None) -> None:
@@ -454,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         snapshot = check_all()
         for name, h in snapshot.items():
-            flag = "N/A" if h.na else ("OK " if h.healthy else "FAIL")
+            flag = "OK " if h.healthy else "FAIL"
             print(f"[{flag}] {name}: {h.detail}")
         if args.write:
             write_health_snapshot(snapshot)

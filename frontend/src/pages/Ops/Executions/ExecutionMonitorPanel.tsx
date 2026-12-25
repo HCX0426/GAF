@@ -144,7 +144,7 @@ export function ExecutionMonitorPanel({ executionId, agentId, steps }: Execution
     }
 
     // Defensive deduplication: stale channel-layer memberships (common in the
-    // dev InMemoryChannelLayer after abrupt browser disconnects) can deliver the
+    // in-process channel layer after abrupt browser disconnects) can deliver the
     // same execution_log frame multiple times. Drop a consecutive duplicate that
     // matches at second-level granularity so the terminal stays readable without
     // hiding unrelated repeated messages.

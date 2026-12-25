@@ -54,10 +54,7 @@ GAF 术语已归一化（OQ-10）：**执行节点/进程改称 Worker**，"Agen
 
 - 至少 2GB 可用空间（推荐 10GB，留给前端依赖与数据目录，见
   `docs/architecture/desktop/deployment-design.md` §1.1）
-- **Redis 不是必需的**：单机形态 backend 用进程内 channel layer，一个进程管一个本机，
-  用不着跨进程推送，所以 `scripts/setup-dev-env.ps1` **默认不装 Redis**；需要时加
-  `-IncludeRedis` 装到环境根下，装了但起不来也不会中止环境安装。想强制走 Redis 就设
-  `GAF_CHANNEL_LAYER=redis`（连不上会直接启动失败，免得悄悄降级）。
+- 不需要安装任何额外的基础设施服务：单机后端固定使用进程内 channel layer 与内存任务队列。
 
 ### 一键部署开发环境
 
@@ -77,15 +74,15 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
 服务编排入口只有一个：`scripts/gaf_daemon.py`（原 `gaf_services.ps1` 兼容层已删除）。
 
 ```powershell
-python scripts/gaf_daemon.py start     # 启动 Backend + Worker + Frontend (后台 + 看门狗，立即返回; 有 redis-server 才带 Redis)
+python scripts/gaf_daemon.py start     # 启动 Backend + Worker + Frontend (后台 + 看门狗，立即返回)
 python scripts/gaf_daemon.py status    # daemon + 各服务状态
-python scripts/gaf_daemon.py stop      # 停全部 (反向: Frontend → Worker → Backend → Redis)
+python scripts/gaf_daemon.py stop      # 停全部 (反向: Frontend → Worker → Backend)
 python scripts/gaf_daemon.py restart   # 重启全部
 python scripts/gaf_daemon.py logs      # 实时 tail 各服务终端日志 (Ctrl+C 退出)
 python scripts/gaf_daemon.py daemon    # 前台模式（调试用，Ctrl+C 退出）
 ```
 
-daemon 会依次拉起 Redis（可选，没有就跳过）、backend（daphne，定时任务在同一进程内按
+daemon 会依次拉起 backend（daphne，定时任务在同一进程内按
 `config/celery.py` 的 `beat_schedule` 跑，不需要单独的 worker / beat 进程）、Worker、前端。
 
 ### AI 工作流入口 (gaf\_init)
@@ -144,7 +141,7 @@ npm run dev
 
 | 层      | 技术                                                                           |
 | ------ | ---------------------------------------------------------------------------- |
-| 后端     | Django 5.2 + DRF + Django Channels + Celery（eager 模式，无独立 worker）；Redis 可选（缺则进程内 channel layer） |
+| 后端     | Django 5.2 + DRF + Django Channels + Celery（eager 模式，无独立 worker）；全进程内运行 |
 | 前端     | React 19 + TypeScript + Vite + Ant Design + Zustand                          |
 | 桌面客户端  | Electron                                                                     |
 | 数据库    | SQLite + WAL（零配置，单机部署 < 100 并发）                                              |

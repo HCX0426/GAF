@@ -173,7 +173,7 @@ class TestScreenshotCacheWiring:
         # Cache returns None (miss) but set raises — handler must not crash.
         flaky_cache = MagicMock(spec=ScreenshotCache)
         flaky_cache.get.return_value = None
-        flaky_cache.set.side_effect = RuntimeError("Redis connection lost")
+        flaky_cache.set.side_effect = RuntimeError("in-memory cache write failed")
 
         fake_buf = np.frombuffer(b"ENCODED-JPEG", dtype=np.uint8)
 

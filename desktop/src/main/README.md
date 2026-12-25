@@ -13,18 +13,19 @@
 
 ## 依赖
 
-- Electron、Node 内置模块；同目录 `backend.ts`、`config.ts`、`atomicWrite.ts`、`migrateStamp.ts`、`window.ts`、`tray.ts`、`autostart.ts`、`ipc.ts`、`log.ts`、`respawnBackoff.ts`。
+- Electron、Node 内置模块；同目录 `backend.ts`、`config.ts`、`atomicWrite.ts`、`migrateStamp.ts`、`window.ts`、`startupFlow.ts`、`quitRules.ts`、`tray.ts`、`autostart.ts`、`ipc.ts`、`log.ts`、`respawnBackoff.ts`。
 - 对 `updateRules.ts` **只读**（经 `config.ts` 取 `UPDATE_PREF_DEFAULTS` / `normalizeUpdatePrefs`）；`updater.ts` 由 `bootstrap()` 注入依赖后装配。
 - 根由 Electron `userData` 与运行时布局推导，禁止硬编码绝对路径。
 
 ## 接口
 
-- `backend.ts`：`startBackend()`、`stopBackend()`、`restartBackend()`、`registerBackendCleanup()`、`getBackendPort()`、`isBackendPortProbed()`、`findFreePort(start = 8000)`、`resolveRuntimeLayout()`、`isPackagedRuntime(layout)`。
+- `backend.ts`：`startBackend()`、`stopBackend()`、`restartBackend()`、`registerBackendCleanup()`、`getBackendPort()`、`isBackendPortProbed()`、`findFreePort(start = 8000, signal?)`、`resolveRuntimeLayout()`、`isPackagedRuntime(layout)`。
+- `startupFlow.ts`：`runStartupFlow()`（先亮加载窗、并行起后端、就绪后导航，退出/销毁/失败时截断）；`quitRules.ts`：`createQuitState()`、`hideOnWindowClose()`、`coordinateBeforeQuit()`。
 - `config.ts`：`loadConfig()`、`saveConfig(config: Partial<AppConfig>)`（`AppConfig` 含 `serverUrl` / `minimizeToTray` / `autoStart` / `windowBounds` / `updates`）。
 - `atomicWrite.ts`：`writeJsonAtomic(filePath, data)`、`readJsonOrNull(filePath)`、`readJsonWithBackup(filePath)`。
 - `migrateStamp.ts`：`migrationFingerprint(backendDir)`、`alreadyMigrated(dataDir, backendDir)`、`recordMigrated(dataDir, backendDir)`。
-- `tray.ts`：`createTray(mainWindow, updater?)`、`showTrayNotification(title, body)`；`autostart.ts`：`getAutoStart()`、`setAutoStart(enabled)`。
+- `tray.ts`：`createTray(mainWindow, updater?, updatesReady?)`、`refreshTrayMenu()`、`showTrayNotification(title, body)`；`autostart.ts`：`getAutoStart()`、`setAutoStart(enabled)`。
 
 ## 测试/验证
 
-`cd desktop; npm test`（先 `tsc -p tsconfig.json`，再 `node --test "test/*.test.mjs"`）。相关用例：`test/atomic-write.test.mjs`、`test/backend-respawn.test.mjs`、`test/migrate-stamp.test.mjs`。
+`cd desktop; npm test`（先 `tsc -p tsconfig.json`，再 `node --test "test/*.test.mjs"`）。相关用例：`test/atomic-write.test.mjs`、`test/backend-start-cancel.test.mjs`、`test/backend-respawn.test.mjs`、`test/migrate-stamp.test.mjs`、`test/quit-rules.test.mjs`、`test/startup-flow.test.mjs`。

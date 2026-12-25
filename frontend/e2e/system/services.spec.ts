@@ -17,17 +17,17 @@ const MOCK_SERVICES = {
   updatedAt: '2026-08-29T11:00:00+0800',
   daemon: { running: true, pid: 7260 },
   services: [
-    { name: 'redis', healthy: true, detail: 'redis-cli PING -> PONG (port 6379)', ts: 1,
-      running: true, pid: 20800, port: 6379, restart_count: 0, error_count: 0, latest_error: null, log_files: [] },
-    { name: 'backend', healthy: true, detail: "healthz {'db': 'pass', 'redis': 'pass'}", ts: 1,
+    { name: 'backend', healthy: true, detail: "healthz {'db': 'pass'}", ts: 1,
       running: true, pid: 23204, port: 8000, restart_count: 0, error_count: 2,
       latest_error: '[2026-08-29 10:25:16] [ERROR] boom', log_files: [] },
-    { name: 'agent', healthy: true, detail: 'status=idle hb_age=3s', ts: 1,
+    { name: 'worker', healthy: true, detail: 'status=idle hb_age=3s', ts: 1,
       running: true, pid: 22320, port: null, restart_count: 0, error_count: 0, latest_error: null, log_files: [] },
     { name: 'frontend', healthy: true, detail: 'HTTP 200 @ http://127.0.0.1:5173/', ts: 1,
       running: true, pid: 25164, port: 5173, restart_count: 0, error_count: 0, latest_error: null, log_files: [] },
     { name: 'daemon', healthy: true, detail: 'daemon PID=7260', ts: null,
       running: true, pid: 7260, port: null, restart_count: null, error_count: null, latest_error: null, log_files: [] },
+    { name: 'llm', healthy: true, detail: '当前走 primary 层', ts: null,
+      running: null, pid: null, port: null, restart_count: null, error_count: null, latest_error: null, log_files: [] },
   ],
 };
 
@@ -57,7 +57,7 @@ test.describe('服务管理页', () => {
 
     await page.goto('/system/services');
     await expect(page.locator('text=服务管理').first()).toBeVisible();
-    for (const name of ['redis', 'backend', 'agent', 'frontend', 'daemon']) {
+    for (const name of ['backend', 'worker', 'frontend', 'daemon', 'llm']) {
       await expect(page.locator(`main >> text=${name}`).first()).toBeVisible();
     }
     // 报错标签

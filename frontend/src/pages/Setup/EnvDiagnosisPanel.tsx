@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Badge, Alert, Spin, Tag, theme as antTheme } from 'antd';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Badge, Alert, Button, Spin, Tag, theme as antTheme } from 'antd';
 import { getEnvCheck } from '@/api/init';
 import { useTranslation } from '@/i18n';
 
@@ -35,7 +35,7 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
 
 /**
  * Environment diagnosis panel
- * Detects Python/Node.js/ADB/PostgreSQL/Redis version compatibility
+ * Detects Python/Node.js/ADB/SQLite version compatibility and disk space
  * Displayed in a Modal, accessible from any wizard step
  */
 const EnvDiagnosisPanel: React.FC = () => {
@@ -43,24 +43,49 @@ const EnvDiagnosisPanel: React.FC = () => {
   const { token } = antTheme.useToken();
   const [items, setItems] = useState<EnvCheckItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   /** Load environment check results and map to display items */
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
     getEnvCheck()
       .then((data) => {
         setItems([
           { name: 'python', label: 'Python', ...data.python },
           { name: 'node', label: 'Node.js', ...data.node },
           { name: 'adb', label: 'ADB', ...data.adb },
-          { name: 'postgresql', label: 'PostgreSQL', ...data.postgresql },
-          { name: 'redis', label: 'Redis', ...data.redis },
+          { name: 'database', label: 'SQLite', ...data.database },
           { name: 'disk', label: t('setup.env.label_disk'), ...data.disk },
         ]);
+        setLoadError(false);
+      })
+      .catch(() => {
+        setItems([]);
+        setLoadError(true);
       })
       .finally(() => setLoading(false));
   }, [t]);
 
+  useEffect(() => {
+    load();
+  }, [load]);
+
   if (loading) return <Spin description={t('setup.env.spin_diagnosing')} />;
+  if (loadError) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title={t('setup.env.load_failed')}
+        action={
+          <Button size="small" onClick={load}>
+            {t('setup.infra.btn_recheck')}
+          </Button>
+        }
+      />
+    );
+  }
 
   return (
     <div>

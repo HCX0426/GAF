@@ -44,9 +44,6 @@ class HealthzView(APIView):
 
     供 gaf_daemon 健康感知编排器轮询 (spec 2026-08-29 P1):
     - db:    SQLite/DB 只读连接检查
-    - redis: cache 写读往返(键名沿用, 报告的是"推送/缓存通路是否可用";
-             channel layer 降级成进程内时这里仍是 pass, 降级事实由
-             SystemHealthView 与启动日志披露)
     仅返回 pass/fail 状态码, 不暴露凭据/版本/路径等敏感信息.
     """
 
@@ -56,7 +53,7 @@ class HealthzView(APIView):
     @extend_schema(
         request=None,
         responses={200: OpenApiTypes.OBJECT},
-        description="Liveness/readiness probe for service orchestration (DB + Redis).",
+        description="Liveness/readiness probe for service orchestration (DB).",
     )
     def get(self, request):
         from django.db import connections
@@ -72,21 +69,6 @@ class HealthzView(APIView):
         except Exception as exc:
             logger.warning("healthz db check failed: %s", exc, exc_info=True)
             health["checks"]["db"] = "fail"
-            health["status"] = "fail"
-
-        # Redis 检查 (cache set/get 往返)
-        try:
-            from django.core.cache import cache
-
-            cache.set("healthz_probe", "ok", 5)
-            if cache.get("healthz_probe") == "ok":
-                health["checks"]["redis"] = "pass"
-            else:
-                health["checks"]["redis"] = "fail"
-                health["status"] = "fail"
-        except Exception as exc:
-            logger.warning("healthz redis check failed: %s", exc, exc_info=True)
-            health["checks"]["redis"] = "fail"
             health["status"] = "fail"
 
         status_code = 200 if health["status"] == "pass" else 503
@@ -665,9 +647,9 @@ def file_log_query_view(request):
     service = request.query_params.get('service', '').strip()
     if not service:
         return Response({'detail': 'service 参数必填'}, status=status.HTTP_400_BAD_REQUEST)
-    if service not in log_files.SERVICE_ORDER:
+    if not log_files.is_supported_service(service):
         return Response(
-            {'detail': f'service 必须是 {log_files.SERVICE_ORDER}'},
+            {'detail': f'service 必须是 {log_files.SERVICE_ORDER}（agent 为 worker 兼容别名）'},
             status=status.HTTP_400_BAD_REQUEST,
         )
     try:

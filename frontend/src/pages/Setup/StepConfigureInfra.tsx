@@ -32,7 +32,7 @@ const STATUS_TEXT_KEYS: Record<string, string> = {
 
 /**
  * Step 2: Infrastructure configuration
- * Auto-detect database/Redis/Celery/WebSocket connection status
+ * Auto-detect database/Celery/WebSocket connection status
  * Support re-check and environment diagnosis
  */
 const StepConfigureInfra: React.FC<StepConfigureInfraProps> = ({ onNext }) => {
@@ -49,7 +49,6 @@ const StepConfigureInfra: React.FC<StepConfigureInfraProps> = ({ onNext }) => {
       const data = await getSystemHealth();
       setHealthItems([
         { name: 'db', label: t('setup.infra.label_db'), status: data.db, message: data.db_message || '' },
-        { name: 'redis', label: 'Redis', status: data.redis, message: data.redis_message || '' },
         { name: 'celery', label: 'Celery', status: data.celery, message: data.celery_message || '' },
         { name: 'ws', label: 'WebSocket', status: data.ws, message: data.ws_message || '' },
         { name: 'disk', label: t('setup.infra.label_disk'), status: data.disk, message: data.disk_message || '' },
@@ -61,7 +60,7 @@ const StepConfigureInfra: React.FC<StepConfigureInfraProps> = ({ onNext }) => {
         },
       ]);
     } catch {
-      antMessage.error('Failed to load infrastructure config');
+      antMessage.error(t('setup.infra.load_failed'));
     } finally {
       setLoading(false);
     }

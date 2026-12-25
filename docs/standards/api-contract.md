@@ -672,8 +672,8 @@ POST /api/v2/logs/frontend-errors/    # 接收浏览器端崩溃报告 (匿名, 
 
 ### 18.1 `GET /api/v2/monitors/services/` — 服务状态列表
 
-返回 5 项服务（redis/backend/worker/frontend/daemon；原 `agent` 已归一为 `worker`，OQ-10）的健康/进程/报错信息。
-`redis` 未安装时该卡恒为健康态，`detail` 注明「未安装 Redis（backend 使用进程内 channel layer，单机可用）」，不会触发看门狗重启。
+返回 5 项服务（backend/worker/frontend/daemon/llm；原 `agent` 已归一为 `worker`，OQ-10）的健康/进程/报错信息。
+channel layer 与任务队列固定使用进程内实现，不返回 Redis 健康项。
 
 ```json
 {
@@ -683,7 +683,7 @@ POST /api/v2/logs/frontend-errors/    # 接收浏览器端崩溃报告 (匿名, 
     {
       "name": "backend",
       "healthy": true,
-      "detail": "healthz {'db': 'pass', 'redis': 'pass'}",
+      "detail": "healthz {'db': 'pass', 'celery': 'warning', 'ws': 'pass'}",
       "running": true, "pid": 23204, "port": 8000, "restart_count": 0,
       "error_count": 10, "latest_error": "[2026-08-29 ...] [ERROR] ...", "log_files": ["..."]
     }
@@ -744,7 +744,7 @@ POST /api/v2/monitors/services/restart/
 Content-Type: application/json
 Authorization: Bearer <access_token>
 
-{ "service": "worker" }        # 单服务：redis|backend|worker|frontend
+{ "service": "worker" }        # 单服务：backend|worker|frontend
 { "service": "all" }           # 全部（默认，省略 service 时）
 ```
 
@@ -755,7 +755,7 @@ Authorization: Bearer <access_token>
 ```
 
 **规则**：
-- `service` 省略 → `all`；非法值 → 400 `{ "detail": "未知服务: <name>, 可选: redis, backend, worker, frontend 或 all" }`
+- `service` 省略 → `all`；非法值 → 400 `{ "detail": "未知服务: <name>, 可选: backend, worker, frontend 或 all" }`
 - 控制文件 `debug/daemon-ctl.json`：`{ "action": "restart"|"start"|"stop", "service": "<name>|all", "ts": <epoch> }`
 - 消费即焚：daemon 执行完成后删除控制文件，避免重复执行
 - 未认证 → 401 / 403（与 §18.1/18.2 一致）
@@ -769,7 +769,7 @@ Authorization: Bearer <access_token>
 
 ### 19.1 `GET /api/v2/logs/files/`
 
-Query：`service`（必填，redis/backend/worker/frontend/daemon；原 `agent` 已归一 `worker`）、`date`（YYYY-MM-DD 可选，
+Query：`service`（必填，backend/worker/frontend/daemon；原 `agent` 已归一 `worker`）、`date`（YYYY-MM-DD 可选，
 仅原生日志生效）、`lines`（默认 300 上限 2000）、`filter`（all | error 默认 all）
 
 - `filter=all`：主捕获文件尾部（`debug/system/services/<name>.log` 优先，原生日志 fallback）

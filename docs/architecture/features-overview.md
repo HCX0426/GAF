@@ -23,7 +23,7 @@ last_updated: 2026-08-08
 | 层 | 技术 | 关键版本 |
 |------|------|---------|
 | **前端** | React + TypeScript + Vite + Ant Design + Zustand + React Router + React Flow (Pipeline) + WebSocket | React 19.2 / TS 6.0 / Vite 8.0 / Antd 6.4 |
-| **后端** | Django + DRF + Celery + Celery Beat + SQLite + WAL + Channels (Daphne) + drf-spectacular（Redis 可选，缺省自动降级为进程内 channel layer） | Django 5.2 / DRF 3.15 / Channels 4.1 / Python 3.11 |
+| **后端** | Django + DRF + Celery（eager + memory）+ SQLite + WAL + Channels (Daphne，进程内 channel layer) + drf-spectacular | Django 5.2 / DRF 3.15 / Channels 4.1 / Python 3.11 |
 | **Worker** | Python 独立进程，WebSocket 连后端；平台抽象层 `worker/src/platforms/{windows,linux,macos}` + 设备发现注册表 DeviceDiscoveryRegistry + 统一执行引擎 TaskExecutor | Python 3.11 自研 |
 | **Desktop** | Electron 桌面应用（封装前端 + 后端 + Worker 一体化分发） | 见 `desktop/` |
 | **认证** | SimpleJWT + pyotp (TOTP 2FA) + OAuth2 (GitHub/Google) + AES-256-GCM (游戏账号密码加密) | — |
@@ -380,8 +380,7 @@ Worker 运行时架构 workers/ app + worker/ 进程目录 双层协同
 ### 7.8 服务管理 `/system/services`
 
 > spec 2026-08-29-services-management-monitor：系统页签新增"服务管理"，监控各服务
-> （redis/backend/agent/frontend/daemon）健康 + 进程 + 报错，并统一查看服务终端日志。
-> redis 未安装时该卡片恒为健康态，detail 注明「未安装（backend 使用进程内 channel layer）」。
+> （backend/worker/frontend/daemon/llm）健康 + 进程 + 报错，并统一查看服务终端日志。
 
 - **服务状态卡片**：健康灯（app 级探针结果）+ detail + PID/端口/重启次数 + 报错计数
   （daemon 每 15s 扫描服务日志 ERROR/CRITICAL/Traceback，写入健康快照 `debug/health-status.json`）

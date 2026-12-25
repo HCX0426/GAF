@@ -17,6 +17,7 @@ this module holds the runtime, apps.py holds only the ready() hook.
 """
 
 import logging
+import math
 import os
 import subprocess
 import sys
@@ -44,6 +45,23 @@ _manager_lock_handle = None
 # ---------------------------------------------------------------------------
 # Internal helpers (private)
 # ---------------------------------------------------------------------------
+
+def _read_non_negative_seconds(name, default):
+    """Read a timeout from the environment without letting typos break startup."""
+    raw = os.getenv(name, str(default))
+    try:
+        value = float(raw)
+        if not math.isfinite(value) or value < 0:
+            raise ValueError
+        return value
+    except ValueError:
+        logger.warning(
+            "Invalid %s=%r; falling back to %.1fs",
+            name,
+            raw,
+            default,
+        )
+        return default
 
 def _try_acquire_manager_lock():
     """Try to acquire a cross-platform singleton file lock for agent management.
@@ -430,13 +448,26 @@ def _device_heartbeat_loop():
     dialogs and GPU driver TDR (black screen incident 2026-07-11).
     """
     from django.conf import settings as django_settings
+
+    initial_delay = _read_non_negative_seconds(
+        'GAF_HEARTBEAT_INITIAL_DELAY', 5.0
+    )
+    interval = getattr(django_settings, 'GAF_HEARTBEAT_INTERVAL', 30)
+    logger.info(
+        'Device heartbeat loop: starting in %.1fs (interval=%ds)',
+        initial_delay,
+        interval,
+    )
+    # Delay all ORM/device imports until the first screen has had time to load.
+    # Http clients polling /health immediately no longer race the first ADB scan.
+    if initial_delay and _heartbeat_stop_event.wait(initial_delay):
+        return
+
     from django.db import connection
 
     from workers.models import Device
     from workers.services.device_service import DeviceService
 
-    interval = getattr(django_settings, 'GAF_HEARTBEAT_INTERVAL', 30)
-    logger.info('Device heartbeat loop: starting (interval=%ds)', interval)
     try:
         health_service = DeviceService()
         logger.info('Device heartbeat loop: DeviceService created')
@@ -463,11 +494,9 @@ def _device_heartbeat_loop():
         except Exception as e:
             logger.warning('Heartbeat loop error: %s', e, exc_info=True)
 
-        # Sleep in 1-second increments so stop_event is responsive
-        for _ in range(interval):
-            if _heartbeat_stop_event.is_set():
-                break
-            time.sleep(1)
+        # Event.wait is immediately interruptible when shutdown requests it.
+        if _heartbeat_stop_event.wait(interval):
+            break
 
     logger.info('Device heartbeat thread stopped')
 

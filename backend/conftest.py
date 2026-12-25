@@ -35,17 +35,10 @@ def pytest_configure():
 def _mock_channel_layer(monkeypatch):
     """Replace Channels' channel_layer with an in-memory AsyncMock.
 
-    Why: ``tasks/signals.py::broadcast_execution_status`` fires on every
-    ``TaskExecution.save()`` and calls ``channel_layer.group_send`` via
-    ``broadcast_notification``. In tests without a running Redis, the real
-    ``RedisChannelLayer`` raises ``redis.exceptions.ConnectionError`` and
-    fails 16+ tests that save executions (dispatch tests, retry tests, etc.).
-
-    Patching ``get_channel_layer()`` to return a MagicMock whose
-    ``group_send`` is an AsyncMock keeps the production code path intact
-    (signals still fire, broadcast_notification still runs) while ensuring
-    no real Redis connection is attempted. Tests that explicitly assert
-    ``group_send`` was called can still do so via the mock.
+    ``TaskExecution.save()`` triggers a best-effort notification broadcast.
+    Keeping that fan-out mocked isolates tests from cross-test channel state
+    while preserving the production signal path; tests that assert broadcast
+    calls can inspect the injected mock directly.
     """
     mock_layer = MagicMock(name="mock_channel_layer")
     mock_layer.group_send = AsyncMock(name="mock_group_send")

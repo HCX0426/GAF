@@ -25,9 +25,8 @@ import contextlib
 import json
 import logging
 import os
-import re
-import signal
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -92,7 +91,7 @@ def _venv_python() -> Path:
     return GAF_ROOT / ".venv" / "bin" / "python"
 
 
-# N188: same rule for the three external tools this daemon spawns. Each was a
+# N188: same rule for the external tools this daemon spawns. Each was a
 # hardcoded D:/code/environment/... path; on a machine laid out differently
 # (or with the tool only on PATH) the spawn failed with a bare WinError 2 that
 # showed up as an empty service log. Order is: PATH first (that is where a
@@ -111,17 +110,12 @@ def _resolve_tool(
     exe: str,
     repo_candidates: list[Path],
     install_hint: str,
-    optional: bool = False,
 ) -> str:
     """PATH 优先, 仓库相对位置兜底; 都没有返回空串, 提示留到启动时报.
 
     不在这里 logger.error: 本函数在模块 import 阶段执行, 那时 setup_logging()
     还没跑, 日志会落到 root handler 被吞掉。缺什么由 check_tools() 在启动入口
     统一报, 保证用户看得到。
-
-    optional=True 表示"没有也能跑": 缺了不记进 _TOOL_HINTS(不报错), 由调用方
-    决定是降级还是跳过。Redis 是唯一一个 optional 的 —— backend 会自动降级成
-    进程内 channel layer。
     """
     found = _which(exe)
     if found:
@@ -129,8 +123,6 @@ def _resolve_tool(
     for candidate in repo_candidates:
         if candidate.is_file():
             return str(candidate)
-    if optional:
-        return ""
     _TOOL_HINTS[exe] = (
         f"找不到 {exe}。已探测: PATH, "
         f"{', '.join(str(c) for c in repo_candidates)}\n修复: {install_hint}"
@@ -146,7 +138,7 @@ def missing_tools() -> list[str]:
 def report_tool_gaps(needed: set[str] | None = None) -> list[str]:
     """把缺失的外部工具报出来 (同时写日志和 stderr).
 
-    不抛异常: 缺 npm 不该连 redis/backend 一起停。调用方负责跳过受影响的服务,
+    不抛异常: 缺 npm 不该连 backend/worker 一起停。调用方负责跳过受影响的服务,
     这样用户看到的是 "frontend 没起来 + 怎么装", 而不是一个空日志。
 
     `needed` 是本次真正要起的服务所需的外部工具名。静态形态没有 frontend 服务,
@@ -168,9 +160,8 @@ def report_tool_gaps(needed: set[str] | None = None) -> list[str]:
 def drop_unavailable(services: dict) -> list[str]:
     """剔除启动命令为空 (工具没找到) 的服务, 以及依赖它们的服务.
 
-    只剔除受影响的那条依赖链: 缺 npm 时 redis/backend/worker 照常起, 只有
-    frontend 被跳过; 缺 redis-server 时只有 redis 被跳过, backend 照起
-    (它自己降级成进程内 channel layer, 见 config.settings.runtime_defaults).
+    只剔除受影响的那条依赖链: 缺 npm 时 backend/worker 照常起, 只有
+    frontend 被跳过.
     返回被剔除的服务名, 由调用方报给用户。
     """
     unavailable = {
@@ -192,21 +183,6 @@ def drop_unavailable(services: dict) -> list[str]:
 
 
 PYTHON_EXE = _venv_python()
-_REDIS_REPO_DIR = GAF_ROOT / "tools" / "redis"
-# redis 是可选的: 装到用户机器上多半没有, backend 能自己降级. 所以这里
-# optional=True, 缺了不报错 —— 报错会让用户以为服务起不来, 而实际能跑.
-REDIS_SERVER_EXE = _resolve_tool(
-    "redis-server",
-    [_REDIS_REPO_DIR / "redis-server.exe", _REDIS_REPO_DIR / "redis-server"],
-    "可选: 装 Redis 或把 redis-server 加进 PATH; Windows 也可放到 tools/redis/",
-    optional=True,
-)
-REDIS_CLI_EXE = _resolve_tool(
-    "redis-cli",
-    [_REDIS_REPO_DIR / "redis-cli.exe", _REDIS_REPO_DIR / "redis-cli"],
-    "可选: 装 Redis 或把 redis-cli 加进 PATH (随 redis-server 一起安装)",
-    optional=True,
-)
 # npm 在 Windows 上是 npm.cmd / npm.ps1 批处理包装, shutil.which 会按 PATHEXT
 # 解析出可被 CreateProcess 直接执行的 .CMD 版本; 兜底再试 frontend 本地装.
 NPM_EXE = _resolve_tool(
@@ -218,16 +194,10 @@ NPM_EXE = _resolve_tool(
     "装 Node.js (含 npm) 并加进 PATH; 或在 frontend/ 跑 npm install",
 )
 
-
-def _redis_server_dir() -> str:
-    """redis 服务的 cwd: redis 二进制所在目录 (它会把 dump.rdb 写在 cwd)."""
-    return str(Path(REDIS_SERVER_EXE).parent) if REDIS_SERVER_EXE else str(GAF_ROOT)
-
 # 前端产物是否就绪 —— 决定「静态形态」还是「vite dev 形态」。
 FRONTEND_DIST_INDEX = FRONTEND_DIR / "dist" / "index.html"
 
 # 默认端口
-DEFAULT_REDIS_PORT = 6379
 DEFAULT_BACKEND_PORT = 8000
 DEFAULT_FRONTEND_PORT = 5173
 
@@ -281,7 +251,7 @@ def _no_console_flags() -> int:
     """Windows 下给控制台子进程加 CREATE_NO_WINDOW, 防 detached daemon 弹窗.
 
     daemon 以 DETACHED_PROCESS 启动 (无控制台), 若再 spawn 控制台程序
-    (redis-cli/tasklist/taskkill) 而不指定 flag, Windows 会为其分配一个
+    (tasklist/taskkill) 而不指定 flag, Windows 会为其分配一个
     可见的空白终端窗口一闪而过.
     """
     if sys.platform == "win32":
@@ -449,19 +419,12 @@ def _read_env(key: str, default: str = "") -> str:
 
 def load_config() -> dict:
     """加载守护进程配置 (从 .env + 默认值)."""
-    redis_url = _read_env("REDIS_URL", f"redis://localhost:{DEFAULT_REDIS_PORT}/0")
-    redis_port = DEFAULT_REDIS_PORT
-    m = re.search(r":(\d+)", redis_url)
-    if m:
-        redis_port = int(m.group(1))
-
     backend_port = int(_read_env("BACKEND_PORT", str(DEFAULT_BACKEND_PORT)))
     frontend_port = int(_read_env("FRONTEND_PORT", str(DEFAULT_FRONTEND_PORT)))
     # 单机部署：不启动 Celery Worker / Beat。定时任务由 backend 进程内的
     # gaf_core.inproc_scheduler 按 config/celery.py 的 beat_schedule 跑。
 
     return {
-        "redis_port": redis_port,
         "backend_port": backend_port,
         "frontend_port": frontend_port,
     }
@@ -500,13 +463,7 @@ def _decide_serve_mode() -> tuple[str, str]:
 
 
 def build_services(cfg: dict) -> dict:
-    """构建服务定义字典。
-
-    没有 redis-server 时不定义 redis 服务, backend 也不再 depends_on 它 ——
-    backend 会自动降级成进程内 channel layer(GAF_CHANNEL_LAYER=auto 默认)。
-    装 Redis 是可选的优化(多进程推送), 不是运行前提。
-    """
-    redis_port = cfg["redis_port"]
+    """构建单机服务定义字典。"""
     backend_port = cfg["backend_port"]
     frontend_port = cfg["frontend_port"]
 
@@ -522,15 +479,6 @@ def build_services(cfg: dict) -> dict:
     )
 
     services = {
-        "redis": {
-            "cmd": [REDIS_SERVER_EXE],
-            "cwd": _redis_server_dir(),
-            "port": redis_port,
-            "verify": "redis_ping",
-            "depends_on": [],
-            "delay": 2.0,
-            "env": {},
-        },
         "backend": {
             "cmd": [
                 str(PYTHON_EXE), "-m", "daphne",
@@ -542,7 +490,7 @@ def build_services(cfg: dict) -> dict:
             "cwd": str(BACKEND_DIR),
             "port": backend_port,
             "verify": "port_listen",
-            "depends_on": ["redis"],
+            "depends_on": [],
             "delay": 5.0,
             "env": {
                 "GAF_ALLOW_LOCALHOST_BYPASS": "1",
@@ -582,17 +530,7 @@ def build_services(cfg: dict) -> dict:
     # N188: every entry point (__daemon__ / daemon / monitor / old_start) funnels
     # through here, so the external-tool self-check lives here and not in the
     # spawn site. Missing tools are reported and only the affected dependency
-    # chain is dropped -- a missing npm must not stop redis/backend/worker.
-    #
-    # Redis 例外: 没有 redis-server 时先摘掉 redis 服务与 backend 对它的依赖,
-    # 再走 drop_unavailable —— 否则 backend 会被"依赖缺失"连带剔除, 而它其实
-    # 能靠内存 channel layer 独立跑起来。
-    if not REDIS_SERVER_EXE:
-        services.pop("redis", None)
-        services["backend"]["depends_on"] = [
-            d for d in services["backend"]["depends_on"] if d != "redis"
-        ]
-        logger.info("未找到 redis-server, 跳过 Redis; backend 将使用进程内 channel layer")
+    # chain is dropped -- a missing npm must not stop backend/worker.
 
     report_tool_gaps()
     dropped = drop_unavailable(services)
@@ -642,31 +580,12 @@ def _port_listening(port: int, host: str = "127.0.0.1") -> bool:
         return False
 
 
-def _redis_ping(port: int) -> bool:
-    """检查 Redis 是否响应 PING."""
-    if not REDIS_CLI_EXE:
-        # redis-cli 没找到 (build_services 已经把 redis 服务剔掉); 这里判不健康
-        # 而不是让 subprocess 抛 TypeError。
-        return False
-    try:
-        result = subprocess.run(
-            [REDIS_CLI_EXE, "-p", str(port), "ping"],
-            capture_output=True, timeout=5,
-            creationflags=_no_console_flags(),
-        )
-        return (result.stdout or b"").strip() == b"PONG"
-    except (subprocess.TimeoutExpired, OSError):
-        return False
-
-
 def verify_service(service_name: str, svc: dict) -> bool:
     """验证服务是否正常运行的通用方法."""
     verify = svc.get("verify", "process")
     port = svc.get("port")
 
-    if verify == "redis_ping":
-        return _redis_ping(port or DEFAULT_REDIS_PORT)
-    elif verify == "port_listen" and port:
+    if verify == "port_listen" and port:
         return _port_listening(port)
     else:
         # process 类型: 进程存活即视为正常 (由 poll() 检查)
@@ -971,8 +890,9 @@ class DaemonRunner:
           走与进程退出相同的重启流程 (撞车保护不变).
         - 探针异常 (无法执行) 不重启, 仅记日志 — 避免误杀.
         """
+        serve_mode, _ = _decide_serve_mode()
         try:
-            snapshot = check_all()
+            snapshot = check_all(serve_mode=serve_mode)
         except Exception as exc:
             logger.warning("健康探针执行失败 (跳过本轮): %s", exc)
             return
@@ -1235,15 +1155,13 @@ def print_daemon_status(with_health: bool = False):
 
     # 检测各服务端口
     cfg = load_config()
-    redis_ok = _redis_ping(cfg["redis_port"]) if REDIS_CLI_EXE else None
     backend_ok = _port_listening(cfg["backend_port"])
-    frontend_ok = _port_listening(cfg["frontend_port"])
 
     serve_mode, serve_reason = _decide_serve_mode()
-    if redis_ok is None:
-        logger.info("  [redis]    optional: 未安装 redis-cli，backend 使用进程内 channel layer")
+    if serve_mode == "static":
+        frontend_ok = backend_ok and FRONTEND_DIST_INDEX.is_file()
     else:
-        logger.info("  [redis]    Port=%d %s", cfg["redis_port"], "✓" if redis_ok else "✗")
+        frontend_ok = _port_listening(cfg["frontend_port"])
     logger.info(
         "  [backend]  Port=%d %s  (前端形态: %s)",
         cfg["backend_port"], "✓" if backend_ok else "✗", serve_mode,
@@ -1265,9 +1183,9 @@ def print_daemon_status(with_health: bool = False):
     health_detail = None
     if with_health:
         try:
-            snapshot = check_all()
+            snapshot = check_all(serve_mode=serve_mode)
             for name, h in snapshot.items():
-                flag = "N/A" if h.na else ("OK " if h.healthy else "FAIL")
+                flag = "OK " if h.healthy else "FAIL"
                 logger.info("  [%s] 健康 %s (%s)", name, flag.strip(), h.detail)
             health_detail = {name: h.to_dict() for name, h in snapshot.items()}
         except Exception as exc:
@@ -1276,7 +1194,6 @@ def print_daemon_status(with_health: bool = False):
     result = {
         "daemon_running": daemon_pid is not None,
         "daemon_pid": daemon_pid,
-        "redis": redis_ok,
         "backend": backend_ok,
         "frontend": frontend_ok,
     }

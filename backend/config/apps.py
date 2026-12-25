@@ -36,34 +36,6 @@ class LazyDaphneConfig(AppConfig):
 
     def ready(self) -> None:
         checks.register(check_daphne_before_staticfiles, checks.Tags.staticfiles)
-        log_runtime_defaults()
-
-
-def log_runtime_defaults() -> None:
-    """把自动降级的事实打到启动日志里 —— 降级必须可见, 不许静默。
-
-    只在真服务进程打(``scripts/gaf_daemon.py`` 注入 ``GAF_SERVE_PROCESS=1``);
-    ``manage.py migrate`` / pytest / 一次性脚本不进日志, 免得刷屏。
-    """
-    import logging
-    import os
-
-    if os.getenv("GAF_SERVE_PROCESS") != "1":
-        return
-
-    from django.conf import settings
-
-    logger = logging.getLogger("config.runtime")
-    decision = getattr(settings, "CHANNEL_LAYER_DECISION", None)
-    if decision is None:
-        return
-    if decision.degraded:
-        logger.warning(
-            "channel layer 降级为进程内模式 (%s): 单机单进程可用, 但没有跨进程推送",
-            decision.reason,
-        )
-    else:
-        logger.info("channel layer 后端 = Redis (%s)", decision.reason)
 
 
 def check_daphne_before_staticfiles(app_configs, **kwargs):

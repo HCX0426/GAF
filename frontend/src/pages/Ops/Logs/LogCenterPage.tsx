@@ -278,10 +278,9 @@ function UnifiedTimelineTab() {
 
 const SERVICE_LOG_OPTIONS = [
   { value: 'backend', label: 'backend' },
-  { value: 'agent', label: 'agent' },
+  { value: 'worker', label: 'worker' },
   { value: 'daemon', label: 'daemon' },
   { value: 'frontend', label: 'frontend' },
-  { value: 'redis', label: 'redis' },
 ];
 
 /** 文件日志行报错高亮 (与 backend/scripts 语义一致). */

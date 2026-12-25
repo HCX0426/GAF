@@ -34,7 +34,6 @@ Select-String -Path ".env" -Pattern "GAF_DEBUG"
 
 | 服务 | 检查命令 | 正常状态 |
 |------|---------|---------|
-| Redis（可选） | `redis-cli ping` | 返回 `PONG`；未安装不算故障，backend 会用进程内 channel layer |
 | Backend (Daphne) | `curl http://localhost:8000/api/v2/` | 返回 JSON（非 502/503） |
 | Agent | 检查 agent.log 是否有心跳日志 | 每 10s 有 heartbeat 日志 |
 
@@ -479,7 +478,7 @@ Get-Process python | Select-Object CPU, WorkingSet, Id
 - 任务提交后一直处于 `pending` 状态，不会被 agent 执行
 - 后端 API 返回 201 但 execution 状态不推进
 
-> **先看这条**：本产品 `GAF_CELERY_MODE=eager`，任务在调用线程**同步执行**，
+> **先看这条**：本产品固定使用 memory + eager Celery，任务在调用线程**同步执行**，
 > 没有 Celery Worker 进程、没有队列、没有 Beat 进程。所以
 > 「`celery -A ... worker` 没起来」**不是**故障——本来就该没有。
 > 以前那份「启动 `--pool=solo` worker」的排查步骤已删除，照它做只会多起一个空转进程。
@@ -504,7 +503,7 @@ backend 不在 → 任务当然不动。起不来时看 `debug/system/services/b
 
 进程内调度器（`gaf_core/inproc_scheduler.py`）每 60s 扫一次
 `retry_pending_executions`。backend 日志里没有调度 tick → 调度器线程没起，
-检查 `GAF_CELERY_MODE` 与 `gaf_daemon.py` 的 backend 启动参数。
+检查 `gaf_daemon.py` 的 backend 启动参数，以及启动日志里进程内调度器是否初始化。
 
 #### 10.4 常见问题
 

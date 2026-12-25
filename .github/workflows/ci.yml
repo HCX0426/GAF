@@ -28,5 +28,5 @@ jobs:
         # --locked 自己拦，语法与测试面由本地门禁负责，这里不重复。
         # 不导入 GAF 自身模块：那是本机门禁的活，且会把项目的重构中途态带上云。
         run: |
-          uv run --no-sync python -c "import django, celery, channels, redis; print(django.VERSION)"
-          uv run --no-sync python -c "import daphne, rest_framework, redis.asyncio; print('ok')"
+          uv run --no-sync python -c "import django, celery, channels; print(django.VERSION)"
+          uv run --no-sync python -c "import daphne, rest_framework; print('ok')"

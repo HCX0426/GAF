@@ -58,26 +58,26 @@ test('新增一个迁移就判为需要重跑', () => {
   }
 });
 
-test('同名迁移被改写（大小变化）就判为需要重跑', () => {
+test('同名同大小的迁移内容被改写仍判为需要重跑', () => {
   const { root, backend, data } = makeProject();
   try {
     recordMigrated(data, backend);
     const target = path.join(backend, 'accounts', 'migrations', '0001_initial.py');
-    writeFileSync(target, '# 内容变长了，mtime 也可能没变\n');
+    writeFileSync(target, '# 0001_changed.py\n');
     assert.equal(alreadyMigrated(data, backend), false);
   } finally {
     cleanup(root);
   }
 });
 
-test('只改 mtime 也判为需要重跑', () => {
+test('只改 mtime 不触发重跑（安装器会重写文件时间）', () => {
   const { root, backend, data } = makeProject();
   try {
     recordMigrated(data, backend);
     const target = path.join(backend, 'accounts', 'migrations', '0001_initial.py');
     const future = new Date(Date.now() + 60_000);
     utimesSync(target, future, future);
-    assert.equal(alreadyMigrated(data, backend), false);
+    assert.equal(alreadyMigrated(data, backend), true);
   } finally {
     cleanup(root);
   }

@@ -32,7 +32,7 @@ GAF (Game Automation Framework) 是一个游戏自动化框架，支持多游戏
 | 层 | 技术栈 | 关键版本 |
 |------|--------|---------|
 | **前端** | React + TypeScript + Vite + Ant Design + Zustand + React Flow + WebSocket | React 19.2 / TS 6.0 / Vite 8.0 / Antd 6.4 |
-| **后端** | Django + DRF + Celery + Redis + SQLite + WAL + Channels (Daphne) + drf-spectacular | Django 5.2 / DRF 3.15 / Channels 4.1 / Python 3.11 |
+| **后端** | Django + DRF + Celery（eager + memory）+ SQLite + WAL + Channels (Daphne，进程内 channel layer) + drf-spectacular | Django 5.2 / DRF 3.15 / Channels 4.1 / Python 3.11 |
 | **Worker** | Python 独立进程（原 "Agent"，OQ-10 归一），WebSocket 连接后端，平台抽象层 + Pipeline/StateMachine 双引擎 | Python 3.11 自研 |
 | **Desktop** | Electron 桌面应用（封装前端 + 后端 + Worker 一体化分发） | 见 `desktop/` |
 | **认证** | SimpleJWT + pyotp (TOTP 2FA) + OAuth2 (GitHub/Google) + AES-256-GCM | — |
@@ -681,7 +681,7 @@ Worker 进程管理分两层独立机制, 不要混淆:
 | **backend 端自启 worker** | `backend/workers/worker_runtime.py` (原 `backend/agents/agent_runtime.py`) | backend 拉起 worker 子进程时 | `manager.lock` + `worker.pid` + `_kill_stale_worker_processes()` + DB 心跳双检测 + 指数退避重启 |
 | **worker 自身独立进程** | `worker/src/__main__.py` `acquire_singleton_lock()` | 手动 `python -m src` 或外部脚本调用时 | `%TEMP%\gaf_worker_lock\standalone.pid` PID 文件锁, 检测到存活 PID 则 exit(1), `--skip-singleton-check` 可绕过 (仅限调试) |
 
-**关键边界**: backend 端 `worker_runtime.py` 的 `_kill_stale_worker_processes()` 只在 backend 自启 worker 时生效; 用户手动 `python -m src` 启动完全绕过 backend 管理, 由 worker 自身的 `acquire_singleton_lock()` 兜底. 唯一入口为 **GafDaemon**（`scripts/gaf_daemon.py` 守护进程编排 redis/backend/worker/frontend；定时任务由 Backend 进程内的 `gaf_core.inproc_scheduler` 驱动，不再需要 Celery worker/beat），见 §15 服务矩阵。
+**关键边界**: backend 端 `worker_runtime.py` 的 `_kill_stale_worker_processes()` 只在 backend 自启 worker 时生效; 用户手动 `python -m src` 启动完全绕过 backend 管理, 由 worker 自身的 `acquire_singleton_lock()` 兜底. 唯一入口为 **GafDaemon**（`scripts/gaf_daemon.py` 守护进程编排 backend/worker/frontend；定时任务由 Backend 进程内的 `gaf_core.inproc_scheduler` 驱动，不再需要 Celery worker/beat），见 §15 服务矩阵。
 
 ### 10.4 双引擎分工（PipelineEngine / StateMachineEngine）
 
@@ -881,7 +881,7 @@ desktop/
 
 ## 十五、运行形态与服务模式
 
-> 本章回答"GAF 有哪几种运行形态/模式，各需要哪些服务，哪些可以缩减"。**GAF 是单机工具**（一机一套，不管控跨机），不存在"服务器端"角色。代码事实依据：`scripts/gaf_daemon.py build_services()`（基础 4 服务）、`backend/gaf_core/inproc_scheduler.py`（进程内定时调度，取代 celery beat）、`backend/gaf_core/log_files.py SERVICE_ORDER=[redis,backend,agent,frontend,daemon]`、`docs/architecture/desktop/deployment-design.md`（部署文档已同步本节内容与术语）。
+> 本章回答"GAF 有哪几种运行形态/模式，各需要哪些服务，哪些可以缩减"。**GAF 是单机工具**（一机一套，不管控跨机），不存在"服务器端"角色。代码事实依据：`scripts/gaf_daemon.py build_services()`（backend/worker，调试态再加 frontend）、`backend/gaf_core/inproc_scheduler.py`（进程内定时调度，取代 celery beat）、`backend/gaf_core/log_files.py SERVICE_ORDER=[backend,worker,frontend,daemon]`（`agent` 为兼容别名）、`docs/architecture/desktop/deployment-design.md`（部署文档已同步本节内容与术语）。
 
 ### 15.1 模式轴总览（五轴 + 部署形态 + 设备形态）
 
@@ -904,7 +904,7 @@ desktop/
 
 > 多机不在本产品范围内：有几台机器就装几份，各管各自连的设备。
 
-> **关键约束**：单机无论设备多少都只跑 **1 个 Worker 进程**（"一台机器一个 Worker" + PID 单例锁 §10.3），多设备并发是进程内多 Device 并行，不是多进程。**因此"单设备模式"并不减少服务数量**——服务骨架（backend/worker/frontend）在所有形态下都是必需的，Redis 可按需省（§15.2）；可缩减的还有调度/ AI / 打包类服务（§15.3）。
+> **关键约束**：单机无论设备多少都只跑 **1 个 Worker 进程**（"一台机器一个 Worker" + PID 单例锁 §10.3），多设备并发是进程内多 Device 并行，不是多进程。**因此"单设备模式"并不减少服务数量**——服务骨架（backend/worker/frontend）在所有形态下都是必需的；可缩减的还有 AI / 打包类服务（§15.3）。
 
 ### 15.2 服务清单与必要性矩阵
 
@@ -912,9 +912,8 @@ desktop/
 
 | 服务 | 进程 | 单机单设备/纯手动 | 单机多设备 | 无人值守/循环 | 可缩减性 |
 |------|------|:-----------------:|:-----------:|:-------------:|----------|
-| **redis** | redis-server :6379 | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | 可省：探不到就降级为进程内 channel layer（`GAF_CHANNEL_LAYER=auto`，见 deployment-design §2.1.1） |
 | **backend** | daphne :8000 | ✅ 必需 | ✅ 必需 | ✅ 必需 | 不可省（含进程内定时调度） |
-| **worker** | `python -m src` | 无独立进程 | 无独立进程 | 无独立进程 | `GAF_CELERY_MODE` 默认 `eager`，任务在 backend 进程内同步执行；仅显式切 celery 模式才需要独立进程 |
+| **worker** | `python -m src` | 无独立进程 | 无独立进程 | 无独立进程 | Celery 固定 eager + memory，任务在 backend 进程内同步执行，不需要独立队列进程 |
 | **frontend** | 静态产物经 daphne :8000 同源托管 | 无独立进程 | 无独立进程 | 无独立进程 | 发布形态默认；调试形态（`GAF_SERVE_MODE=dev`）才起 vite dev :5173 |
 | **AI/LLM + RAG** | gaf_ai app（进程内） | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ✅ FeatureFlag 关 / 不配 LLM key = 省 |
 | **GafDaemon** | `scripts/gaf_daemon.py` | ⚪ 可选（推荐） | ⚪ 可选（推荐） | ✅ 推荐 | ✅ 手动起服务可省 |
@@ -926,10 +925,10 @@ desktop/
 
 ### 15.3 缩减建议（按运行形态裁剪）
 
-1. **纯手动线性任务**：只保留 **backend 1 个进程**（前端同源托管，任务 eager 执行；Redis 可选，缺了自动降级）；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（`python scripts/gaf_daemon.py start`）。
+1. **纯手动线性任务**：只保留 **backend 1 个进程**（前端同源托管，任务 eager 执行）；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（`python scripts/gaf_daemon.py start`）。
 2. **无人值守/循环/夜间**：什么都不用加 —— 进程内调度器已按 `beat_schedule` 跑全部定时任务。
 3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、vite dev server（仅调试形态要）、独立 worker 进程（eager 模式）、GafDaemon（装 Electron 后由壳代管）。
-4. **不可裁的骨架**：backend —— 其余都能由它代管或自动降级，与设备数量无关。Redis 只在需要跨进程推送时才装，单机单进程不需要。
+4. **不可裁的骨架**：backend —— 其余都能由它代管，与设备数量无关。
 
 > 安装、启动、自启、备份与迁移见 `docs/architecture/desktop/deployment-design.md`。
 

@@ -38,14 +38,11 @@ if typing.TYPE_CHECKING:
 
 
 def _json_safe(value):
-    """Recursively coerce non-JSON-native values so channels_redis (msgpack)
-    can serialize the event payload over the Redis channel layer.
+    """Recursively coerce non-JSON-native values for channel-layer serializers.
 
     Without this, a UUID (e.g. an injected ``trace_id``) or datetime inside a
-    broadcast payload raises ``TypeError: can not serialize 'UUID' object``
-    inside ``channels_redis.core.group_send``. That exception breaks the
-    consumer coroutine and can wedge the daphne event loop (observed as the
-    backend process staying alive but rejecting new connections).
+    broadcast payload raises a serialization error inside ``group_send``. That
+    exception breaks the consumer coroutine and can wedge the daphne event loop.
     """
     if isinstance(value, dict):
         return {k: _json_safe(v) for k, v in value.items()}

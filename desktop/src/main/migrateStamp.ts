@@ -2,9 +2,9 @@
  * 「迁移跑过了吗」的廉价判据 —— 不启动 Django 就能回答。
  *
  * 每次启动都 `manage.py migrate` 要 2.5~3 秒（194 个迁移文件全解析一遍 + 系统检查），
- * 而绝大多数启动库里什么都没变。这里用一枚指纹代替那次启动：迁移文件集合的
- * `(相对路径, 大小, mtime)` 排序后哈希。集合一变（升级装了新迁移、或者开发者
- * 手改了某个迁移文件）指纹就变，`migrate` 照跑。
+ * 而绝大多数启动库里什么都没变。这里用内容指纹代替那次启动：迁移文件的
+ * `(相对路径, sha256(内容))` 排序后哈希。集合或内容一变（升级装了新迁移、或者
+ * 开发者改了某个迁移文件）指纹就变，`migrate` 照跑；安装器重写 mtime 不触发重跑。
  *
  * **为什么不用「库里有 django_migrations 表」当判据**：那只能证明「跑过一次」，
  * 证明不了「跑的是当前这版」。升级包里新增了迁移时，这种判据会把新迁移整个跳过，
@@ -24,8 +24,7 @@ const STAMP_NAME = 'migrate-stamp.txt';
  * 迁移集合的指纹。
  *
  * 只认 `migrations/` 下 `[0-9]*.py` 形状的文件（Django 的迁移命名约定），
- * `__init__.py` 不算。大小与 mtime 都进哈希：同一个文件名被改写（`0003` 里加了
- * 一个字段再手工跑一次）也要换指纹。
+ * `__init__.py` 不算。内容进哈希：同一个文件名被改写也要换指纹。
  *
  * 返回 null 表示「算不出来」，调用方按「需要跑」处理。
  */
@@ -52,8 +51,9 @@ export function migrationFingerprint(backendDir: string): string | null {
     for (const name of names) {
       if (!/^\d.*\.py$/.test(name)) continue;
       try {
-        const stat = fs.statSync(path.join(dir, name));
-        rows.push(`${app}/migrations/${name}:${stat.size}:${stat.mtimeMs}`);
+        const content = fs.readFileSync(path.join(dir, name));
+        const digest = createHash('sha256').update(content).digest('hex');
+        rows.push(`${app}/migrations/${name}:${digest}`);
       } catch {
         return null;
       }

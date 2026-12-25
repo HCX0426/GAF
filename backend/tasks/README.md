@@ -14,7 +14,7 @@
 
 - `models.py`：`Task`、`TaskDevice`、`TaskExecution`、`CustomTask`、`ScheduledTask`、`TaskVersion`、
   `ExecutionStep`、`ScreenshotFrame`、`MarketplaceItem`、`MarketplaceReview`、`TaskFolder`。
-- `worker_selector.py`：按能力 + 负载选 Worker；`concurrency_controller.py`：Redis 并发上限；
+- `worker_selector.py`：按能力 + 负载选 Worker；`concurrency_controller.py`：进程内并发上限；
 - `beat.py`：`BeatSchedulerService`，把 DB 里的 `ScheduledTask` 同步成 Beat 条目。
 - `status_constants.py`：执行状态取值的唯一权威源，别在别处硬编码字符串。
 - `analytics_views.py`：执行分析/日报/趋势，`executions` 的两套 URL 都指向这里。

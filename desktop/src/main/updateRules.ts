@@ -268,6 +268,17 @@ export function decideVersion(input: VersionDecisionInput): VersionDecision {
 }
 
 /**
+ * Beta 通道允许在同通道内回退；stable 只在当前本身就是预发布版时允许降级
+ * （例如从 beta 切回 stable）。普通 stable 版本绝不能把更旧的 Release 当更新。
+ */
+export function allowDowngradeForChannel(
+  channel: 'latest' | 'beta',
+  currentVersion: string,
+): boolean {
+  return channel === 'beta' || currentVersion.includes('-');
+}
+
+/**
  * 更新装完要不要重启。
  *
  * NSIS 装完不会自己把应用拉回来（用户是从桌面图标启动的，安装器退出就结束了）。

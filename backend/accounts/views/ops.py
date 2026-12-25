@@ -5,8 +5,6 @@ import shutil
 import subprocess
 import sys
 
-from django.conf import settings
-from django.core.cache import cache
 from django.db import connections
 from drf_spectacular.utils import OpenApiTypes, extend_schema
 from rest_framework.response import Response
@@ -19,11 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 class SystemHealthView(APIView):
-    """基础设施健康检查：数据库/通道层/Celery/WebSocket/磁盘/内存。
-
-    返回体的 ``redis`` 键沿用旧名(前端与契约已依赖), 但它报的是 **channel
-    layer 的实际后端**: Redis 在用给 pass, 降级成进程内给 warning。
-    """
+    """基础设施健康检查：数据库/Celery/WebSocket/磁盘/内存。"""
 
     # C11 fix: AllowAny during first-run setup; post-setup requires auth.
     permission_classes = [InitOrAuthenticatedPermission]
@@ -32,7 +26,7 @@ class SystemHealthView(APIView):
     @extend_schema(
         request=None,
         responses={200: OpenApiTypes.OBJECT},
-        description="Return health status of DB / channel layer / Celery / WebSocket / disk / memory.",
+        description="Return health status of DB / Celery / WebSocket / disk / memory.",
     )
     def get(self, request):
         health = {}
@@ -48,42 +42,9 @@ class SystemHealthView(APIView):
             health["db"] = "fail"
             health["db_message"] = "数据库连接失败"
 
-        # Channel layer 检查 —— 报告的是真实在用的后端, 不是"Redis 能不能连"。
-        # 降级成进程内 channel layer 时这里给 warning: 服务可用, 但没有跨进程
-        # 推送, 用户从设置页就能看见, 不用翻日志。
-        decision = getattr(settings, "CHANNEL_LAYER_DECISION", None)
-        if decision is not None and decision.degraded:
-            health["redis"] = "warning"
-            health["redis_message"] = f"进程内 channel layer（{decision.reason}）；单机可用，无跨进程推送"
-        else:
-            try:
-                cache.set("health_check", "ok", 10)
-                if cache.get("health_check") == "ok":
-                    health["redis"] = "pass"
-                    health["redis_message"] = "连接正常"
-                else:
-                    health["redis"] = "fail"
-                    health["redis_message"] = "缓存读写异常"
-            except Exception:
-                logger.warning("health check: cache probe failed", exc_info=True)
-                health["redis"] = "fail"
-                health["redis_message"] = "缓存读写失败"
-
-        # Celery 检查
-        try:
-            from celery import current_app
-
-            stats = current_app.control.inspect().stats()
-            if stats:
-                health["celery"] = "pass"
-                health["celery_message"] = f"{len(stats)} 个 Worker 在线"
-            else:
-                health["celery"] = "warning"
-                health["celery_message"] = "无活跃 Worker（开发模式正常）"
-        except Exception:
-            logger.warning("health check: Celery status unknown", exc_info=True)
-            health["celery"] = "warning"
-            health["celery_message"] = "Celery 状态未知"
+        # 单机配置固定 eager：任务在 Daphne 进程内执行，不存在独立 Worker。
+        health["celery"] = "pass"
+        health["celery_message"] = "进程内 eager 模式（无需独立 Worker）"
 
         # WebSocket 检查
         health["ws"] = "pass"
@@ -176,7 +137,7 @@ class DeviceScanView(APIView):
 
 
 class EnvCheckView(APIView):
-    """环境诊断：检测 Python/Node.js/ADB/SQLite/Redis/磁盘。"""
+    """环境诊断：检测 Python/Node.js/ADB/SQLite/磁盘。"""
 
     # C11 fix: AllowAny during first-run setup; post-setup requires auth.
     permission_classes = [InitOrAuthenticatedPermission]
@@ -185,7 +146,7 @@ class EnvCheckView(APIView):
     @extend_schema(
         request=None,
         responses={200: OpenApiTypes.OBJECT},
-        description="Return environment diagnostics (Python / Node / ADB / SQLite / Redis / disk).",
+        description="Return environment diagnostics (Python / Node / ADB / SQLite / disk).",
     )
     def get(self, request):
         env = {}
@@ -264,24 +225,6 @@ class EnvCheckView(APIView):
                 "required_version": "3.8+ (WAL)",
                 "status": "fail",
                 "suggestion": "请检查数据库配置和文件路径",
-            }
-
-        # Redis
-        try:
-            cache.set("env_check", "ok", 5)
-            env["redis"] = {
-                "current_version": "已连接",
-                "required_version": "6+",
-                "status": "pass" if cache.get("env_check") == "ok" else "fail",
-                "suggestion": None,
-            }
-        except Exception:
-            logger.warning("env check: Redis connection failed", exc_info=True)
-            env["redis"] = {
-                "current_version": "无法连接",
-                "required_version": "6+",
-                "status": "fail",
-                "suggestion": "请检查 Redis 配置和连接信息",
             }
 
         # 磁盘

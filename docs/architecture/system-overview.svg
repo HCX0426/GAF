@@ -60,7 +60,7 @@
 
   <!-- Row 2: Backend container -->
   <rect x="40" y="140" width="640" height="136" class="bd"/>
-  <text x="56" y="158" class="ts">Backend — Django 5.2 · DRF · Channels · Celery · Redis (16 app + device_bridge)</text>
+  <text x="56" y="158" class="ts">Backend — Django 5.2 · DRF · Channels · Celery (16 app + device_bridge)</text>
 
   <rect x="60" y="170" width="286" height="46" class="f"/>
   <text x="203" y="189" text-anchor="middle" class="tb">业务核心 · 5 app</text>

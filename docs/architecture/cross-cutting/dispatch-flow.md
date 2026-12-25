@@ -1,7 +1,7 @@
 ---
 summary: 调度协调架构 — 从执行创建到 Agent 执行的完整链路
 applies_to: ['backend', 'agent', 'architecture', 'dispatch']
-last_updated: '2026-12-23 (单机形态归一：删掉 Celery Worker/Beat 两进程，channel layer 可降级为进程内)'
+last_updated: '2026-12-23 (单机形态归一：删掉 Celery Worker/Beat 两进程，固定使用进程内 channel layer)'
 ---
 
 # 调度协调架构
@@ -25,7 +25,7 @@ last_updated: '2026-12-23 (单机形态归一：删掉 Celery Worker/Beat 两进
     ↓
 ⑤ WorkerSelector 选 Agent (能力匹配 + 负载均衡)
     ↓
-⑥ channel_layer.group_send (Channel Layer: Redis 或进程内 InMemory)
+⑥ channel_layer.group_send (Channel Layer: 进程内 InMemory)
     ↓
 ⑦ AgentConsumer.task_assign (Daphne ASGI 进程)
     ↓
@@ -38,10 +38,10 @@ last_updated: '2026-12-23 (单机形态归一：删掉 Celery Worker/Beat 两进
 |------|------|------|----------|
 | ① 创建执行 | `tasks/services/task_service.py:execute_task` | 创建 `TaskExecution(status=PENDING)`，关联 task/device/game_account | DB 写入失败 → 500 返回前端 |
 | ② 触发调度 | `transaction.on_commit` | Django 事务提交后触发 `dispatch_task`，确保 execution 已持久化 | on_commit 回调不执行（罕见 Django bug） |
-| ③ 入队 | Celery eager | `dispatch_task.delay(execution_id)` 在 `GAF_CELERY_MODE=eager` 下**就地同步执行**，不经过 broker | broker URL 非法 → 启动报错（`auto` 档已回落到 `memory://`） |
+| ③ 入队 | Celery eager + memory | `dispatch_task.delay(execution_id)` 在 `CELERY_TASK_ALWAYS_EAGER=True` 下**就地同步执行**，不经过 broker | broker/result 固定为内存实现，无外部队列依赖 |
 | ④ 执行调度 | `tasks/tasks.py:dispatch_task` | 加载 execution，执行 Agent 选择逻辑 | 调用线程异常 → execution 卡 PENDING，靠 `retry_pending_executions` 兜 |
 | ⑤ 选 Agent | `WorkerSelector` | `filter_by_capability` → `select_by_load`（空闲优先，心跳最新优先） | 无匹配 Agent → execution FAILED |
-| ⑥ 发送 | Channel Layer | `group_send(agent_group, task.assign)` 推给 Daphne 的 `AgentConsumer`。后端由 `GAF_CHANNEL_LAYER` 决定：`auto` 探得到 Redis 就用 `channels_redis`，探不到降级为进程内 `InMemoryChannelLayer`（同一进程内直投，单机够用） | 降级后跨进程推送不可用（本形态没有第二个进程需要跨） |
+| ⑥ 发送 | Channel Layer | `group_send(agent_group, task.assign)` 推给 Daphne 的 `AgentConsumer`。后端固定使用线程安全的进程内 `ThreadSafeInMemoryChannelLayer`，同进程直投 | 本形态无跨进程广播需求；channel layer 不可用时仅影响实时推送 |
 | ⑦ 转发 | `AgentConsumer.task_assign` | Daphne 进程接收 Channel Layer 消息，序列化为 WebSocket 帧发送给 Agent | Agent 断开 → 消息丢失，execution 悬空 |
 | ⑧ 执行 | Agent 端 `handler.py` | 接收 `task.assign` 帧，解析 `task_definition`，开始执行 pipeline | 执行异常 → 卡住，依赖异常捕获 |
 
@@ -58,9 +58,7 @@ last_updated: '2026-12-23 (单机形态归一：删掉 Celery Worker/Beat 两进
 │            └─────────────┬─────────────┘                  │
 │                          ▼                                │
 │  ┌──────────────────────────────────────────────────┐    │
-│  │ Channel Layer (GAF_CHANNEL_LAYER=auto 决定)       │    │
-│  │  • Redis 可达 → channels_redis (DB 1)            │    │
-│  │  • 不可达 → InMemoryChannelLayer (进程内直投)      │    │
+│  │ Channel Layer (线程安全进程内层, 直投)              │    │
 │  └──────────────────────┬───────────────────────────┘    │
 │                         │ group_send                      │
 │                         ▼                                 │
@@ -84,7 +82,7 @@ last_updated: '2026-12-23 (单机形态归一：删掉 Celery Worker/Beat 两进
 
 ## 2. 服务协调关系
 
-GAF 调度系统由 4 个进程协同完成（Redis 可选，装了才多一个）：
+GAF 调度系统由 Backend、Worker 和仅调试态启动的 Frontend 协同完成，不需要 Redis 进程：
 
 ### 2.1 服务角色
 
@@ -93,9 +91,8 @@ GAF 调度系统由 4 个进程协同完成（Redis 可选，装了才多一个�
 | **Daphne** | ASGI 服务器 | 处理 HTTP API + WebSocket 连接；维护 Agent 和 Frontend 的 WS 长连接；接收 Channel Layer 消息转发给 Agent；同时跑 `inproc_scheduler` 与 eager 的 `dispatch_task` | Channel Layer + Django ORM |
 | **Agent** | 任务执行器 | 通过 WebSocket 连接到 Daphne；接收 `task.assign` 帧执行 pipeline；发送 `task.result` 帧反馈执行结果 | Daphne (WS) |
 | **Frontend** | Vite dev server（仅开发态） | 提供前端页面；打包态由 Electron 载入 `frontend/dist`，不起独立进程 | Daphne API |
-| **Redis** | 可选：跨进程 Channel Layer + 缓存 | Channel Layer（DB 1）、截图/热点缓存、分布式锁、结果后端 | 无 |
 
-> Celery Worker / Celery Beat 两个进程**不存在**：`GAF_CELERY_MODE=eager` 让任务在调用
+> Celery Worker / Celery Beat 两个进程**不存在**：eager + memory 让任务在调用
 > 线程同步跑，定时任务由 `gaf_core.inproc_scheduler` 在 Backend 进程内驱动。
 > 历史上这两个进程随容器/服务器形态一起移除了。
 
@@ -105,7 +102,7 @@ GAF 调度系统由 4 个进程协同完成（Redis 可选，装了才多一个�
 用户 HTTP 请求 → Daphne (HTTP) → Django View → services.py
     → TaskExecution.create → on_commit → dispatch_task.delay
     → eager 就地执行 → WorkerSelector.select → group_send
-    → Channel Layer (Redis 或进程内 InMemory)
+    → Channel Layer (进程内 InMemory)
     → Daphne (ASGI) → AgentConsumer.task_assign
     → WebSocket 帧 → Agent 执行
 ```
@@ -125,11 +122,11 @@ Agent 执行完成 → WebSocket task.result 帧
 
 | 维度 | 单机形态 |
 |------|---------|
-| 任务队列 | `GAF_CELERY_MODE=eager`：任务在调用线程同步执行，无 broker 往返 |
+| 任务队列 | Celery 固定 eager + memory：任务在调用线程同步执行，无 broker 往返 |
 | 定时任务 | `gaf_core.inproc_scheduler` 内嵌在 Backend 进程，直接读 `beat_schedule`（16 条） |
-| 启动顺序 | 2 步: Backend → Agent + Frontend 并行（装了 Redis 则 Redis 先起，否则跳过） |
+| 启动顺序 | Backend → Worker；调试态再启动 Frontend |
 | 启动脚本 | `scripts/gaf_daemon.py`（`start` / `stop` / `status`） |
-| 进程数 | 3 (daphne + agent + vite)；装了 Redis 是 4 |
+| 进程数 | 发布静态形态 2 个（backend + worker）；调试形态 3 个（再加 vite） |
 
 ## 2.5 TaskChain 节点派发归一化 (B1, 2026-08-27)
 
@@ -160,27 +157,24 @@ TaskChain execute → TaskChainExecution(PENDING) → dispatch_chain_node
 
 ### 3.1 启动顺序（单机安装的唯一形态）
 
-> `GAF_CELERY_MODE=eager`：不需要 Celery Worker，也不需要 Celery Beat，定时任务由 `gaf_core.inproc_scheduler` 在 Backend 进程内驱动。详见 `scripts/gaf_daemon.py`。
+> Celery 固定 eager + memory：不需要 Celery Worker，也不需要 Celery Beat，定时任务由 `gaf_core.inproc_scheduler` 在 Backend 进程内驱动。详见 `scripts/gaf_daemon.py`。
 
 ```
-① Redis (可选) ─────────┐   ← 装了才起；没装整步跳过
-                         │
-② Backend (Daphne) ─────┤   ← 唯一硬前提：端口 8000
+① Backend (Daphne) ─────┐   ← 唯一硬前提：端口 8000
   └─ 进程内调度器         │
                          │
-③ Agent ────────────────┤
+② Worker ───────────────┤
                          │
-④ Frontend (Vite) ──────┘
+③ Frontend (Vite，调试态) ┘
 ```
 
 ### 3.2 为什么必须按此顺序
 
 | 步骤 | 关键前提 | 违反后果 |
 |------|----------|----------|
-| ① Redis 先启动（**可选**） | 装了 Redis 就让它先就绪，Backend 才能选中 `channels_redis` 档 | 未装/未就绪时 Backend 降级为进程内 Channel Layer，功能不缺失，只是启动日志有 WARN |
-| ② Daphne 后启动 | Agent 连接需要 WS 端口已监听 | Agent 连接失败，前端 API 不可用 |
-| ③ Agent 后启动 | 需要 Daphne WS 端口已监听 | Agent 连接失败，WebSocket 重试循环 |
-| ④ Frontend 后启动 | 需要 Backend API 已响应 | 前端白屏/API 请求失败 |
+| ① Daphne 先启动 | Worker 连接需要 WS 端口已监听 | Worker 连接失败，前端 API 不可用 |
+| ② Worker 后启动 | 需要 Daphne WS 端口已监听 | Worker 连接失败，WebSocket 重试循环 |
+| ③ Frontend 后启动（仅调试态） | 需要 Backend API 已响应 | 前端白屏/API 请求失败 |
 
 ### 3.3 启动脚本
 
@@ -190,7 +184,7 @@ TaskChain execute → TaskChainExecution(PENDING) → dispatch_chain_node
 
 1. 先停止旧实例（避免端口冲突/进程重复）
 2. 启动服务进程
-3. **等待验证** — 轮询端口监听 / Redis PING（仅装了 Redis 时）/ 日志输出，超时则告警
+3. **等待验证** — 轮询端口监听 / 日志输出，超时则告警
 
 ```bash
 # 启动守护进程（含看门狗自动重启）
@@ -202,10 +196,9 @@ python scripts/gaf_daemon.py status
 
 ### 3.4 没有第二种启动形态
 
-本产品不提供 Celery Worker + Beat 那一套（`base.py` 的 `GAF_CELERY_MODE` 段已注明），
+本产品固定使用 memory + eager Celery，不提供 Celery Worker + Beat 那一套，
 因此不存在「生产模式启动顺序」。每台机器就一份 `gaf_daemon.py` 拉起上面 §3.1 的进程，
-定时任务在 Backend 进程内跑。Redis 缺失时 daemon 直接把该服务从启动计划里摘掉，
-backend 的 `depends_on` 同步去掉 `redis`——不会因为少一个可选服务卡住启动。
+定时任务在 Backend 进程内跑；channel layer 与 Celery 均固定在进程内，不依赖额外基础设施。
 
 ## 4. 异常恢复机制
 
@@ -355,7 +348,6 @@ python scripts/gaf_daemon.py stop
 | **Daphne** | 端口冲突、Channel Layer 消息路由错乱 |
 | **进程内调度器** | 两个 Backend 各跑一份 `inproc_scheduler` → 定时任务重复触发 → PENDING 扫描双倍、心跳检查双倍 |
 | **Agent** | 同一 agent_id 两个 WS 连接 → 消息路由到错误连接 |
-| **Redis**（可选） | 多实例导致数据不一致（GAF 单 Redis 实例） |
 | **Frontend** | 端口冲突（Vite 默认单一实例） |
 
 ### 5.2 实现方式
@@ -363,12 +355,11 @@ python scripts/gaf_daemon.py stop
 `gaf_daemon.py` 通过两个层面保证唯一性：
 
 1. **启动前杀旧实例**: 按命令行匹配 + 端口匹配，强制杀死
-2. **启动后验证**: 轮询端口监听或 Redis PING，确认新实例已取代旧实例
+2. **启动后验证**: 轮询端口监听或进程状态，确认新实例已取代旧实例
 
 ```bash
 # 进程匹配规则（简化，gaf_daemon.py 内部逻辑）
 stop_service:
-  redis:    按命令行 redis-server 匹配, 再按端口 6379 匹配
   backend:  按命令行 daphne 匹配, 再按端口 8000 匹配
   frontend: 按命令行 vite 匹配, 再按端口 5173 匹配
   agent:    按命令行 python -m src 匹配
@@ -386,15 +377,12 @@ Agent 启动时使用 `--skip-singleton-check` 跳过内置锁文件检查，依
 
 ```
 □ 1. python scripts/gaf_daemon.py status → 所有服务是否都在运行？
-   （检查 backend / agent / frontend；装了 Redis 才多一项 redis）
-□ 2. 用的是哪个 Channel Layer？
-   → 看 backend 启动日志：出现「channel layer 降级为进程内模式」的 WARN 就是 InMemory 档
-     （装了 Redis 还想确认，才需要 redis-cli ping → PONG）
-□ 3. Daphne 端口是否监听？
+   （检查 backend / worker，调试态再检查 frontend）
+□ 2. Daphne 端口是否监听？
    → netstat -ano 2>/dev/null | grep ":8000 " | grep LISTENING
-□ 4. Agent 是否通过 WebSocket 连接？
+□ 3. Worker 是否通过 WebSocket 连接？
    → grep "已连接到 Server" agent/logs/agent.log
-□ 5. 任务是否卡在 PENDING？
+□ 4. 任务是否卡在 PENDING？
    → 检查 TaskExecution 表，是否有 PENDING 超过 5 分钟的执行
 ```
 
@@ -475,8 +463,6 @@ python scripts/gaf_daemon.py stop
 
 ### 6.4 已知限制
 
-- Redis 装了却崩溃：Channel Layer 连接会断，需重启 Daphne 进程（重连后调度器线程随进程恢复）。
-  没装 Redis 走进程内档，不存在这条限制
 - `retry_pending_executions` 最大重试 5 次，超过后需人工介入
 - `gaf_daemon.py` 已内置 monitor 模式，不需要外部 wrapper
 - 多 Agent 场景下，concurrency controller 跨进程状态不同步（N197 已跳过设备绑定场景）

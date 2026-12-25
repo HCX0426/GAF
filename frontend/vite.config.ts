@@ -119,6 +119,10 @@ export default defineConfig(({ mode }) => {
       include: ['react-is', 'react-is/index.js'],
     },
     build: {
+      // Rolldown currently emits a modulepreload hint for every lazy route in
+      // index.html. Loading 50+ chunks before login made startup needlessly slow;
+      // dynamic imports still load the exact page chunk when the route opens.
+      modulePreload: false,
       // Manual chunk splitting (TD-025): keep large vendor libs in their own chunks so
       // they cache independently and don't bloat the entry / page chunks. React.lazy on
       // every page route (see App.tsx) handles per-page splitting; this config handles

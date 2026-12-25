@@ -10,7 +10,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
@@ -18,6 +18,11 @@ const backendDir = path.join(repoRoot, 'backend');
 const trashDir = path.join(repoRoot, '.trash');
 const schemaFile = path.join(trashDir, 'schema.json');
 const outputFile = path.join(repoRoot, 'frontend', 'src', 'types', 'api.generated.ts');
+const venvPython = path.join(
+  repoRoot,
+  '.venv',
+  process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
+);
 
 function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {
@@ -37,18 +42,20 @@ function run(command, args, options = {}) {
 }
 
 async function main() {
+  if (!existsSync(venvPython)) {
+    throw new Error(
+      `Repository virtualenv not found at ${venvPython}. Run "uv sync --locked" from the repository root first.`,
+    );
+  }
   const env = {
     ...process.env,
     PYTHONPATH: backendDir,
   };
+  mkdirSync(trashDir, { recursive: true });
 
   await run(
-    'conda',
+    venvPython,
     [
-      'run',
-      '-n',
-      'gaf',
-      'python',
       path.join(backendDir, 'manage.py'),
       'spectacular',
       '--format',

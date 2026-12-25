@@ -1,18 +1,12 @@
-"""Screenshot cache with Redis backend and in-memory fallback.
+"""In-process screenshot cache with TTL and LRU eviction.
 
 ✅ Status: wired into screenshot stream (handler.py screenshot capture
 path). The screenshot stream queries the default cache before invoking
 ``cv2.imencode`` and stores the encoded JPEG on miss for future reuse.
 
-Backend selection
------------------
-1. **Redis** (preferred for multi-client sharing): uses ``redis-py``
-   (already a transitive dependency via ``django-redis``). The connection
-   URL is read from the ``REDIS_URL`` env var, falling back to
-   ``redis://127.0.0.1:6379/0``.
-2. **In-memory** (fallback when Redis is unreachable): a simple dict
-   mapping ``key → (bytes, expires_at)``. Entries are lazily expired on
-   ``get()``.
+The cache stores ``key → (bytes, expires_at)`` in process memory. Entries
+are lazily expired on ``get()`` and the least-recently-used entry is
+evicted when the configured capacity is reached.
 
 Key format
 ----------
@@ -40,52 +34,12 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import logging
-import os
 import threading
 import time
 
 import numpy as np
 
 logger = logging.getLogger(__name__)
-
-# Module-level Redis client cache so all ScreenshotCache instances share
-# the same connection pool. None = tried and failed; absent = not tried.
-_REDIS_CLIENT = None  # type: ignore[type-arg]
-_REDIS_TRIED = False
-_REDIS_LOCK = threading.Lock()
-
-
-def _get_redis_client():
-    """Return a shared redis.Redis client, or None if Redis is unavailable.
-
-    Caches the result so we don't retry the connection on every call. The
-    first failure logs a warning; subsequent failures are silent.
-    """
-    global _REDIS_CLIENT, _REDIS_TRIED
-    if _REDIS_TRIED:
-        return _REDIS_CLIENT
-    with _REDIS_LOCK:
-        if _REDIS_TRIED:
-            return _REDIS_CLIENT
-        _REDIS_TRIED = True
-        try:
-            import redis  # type: ignore[import-not-found]
-        except ImportError:
-            logger.info("ScreenshotCache: redis-py not installed, using in-memory backend")
-            return None
-    url = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
-    try:
-        client = redis.Redis.from_url(url, socket_connect_timeout=0.5, socket_timeout=0.5)
-        client.ping()  # verify connection
-        _REDIS_CLIENT = client
-        logger.info("ScreenshotCache: connected to Redis at %s", url)
-        return client
-    except Exception as exc:
-        logger.warning(
-            "ScreenshotCache: Redis unavailable (%s), using in-memory backend", exc,
-        )
-        return None
-
 
 def compute_frame_hash(image: np.ndarray) -> str:
     """Compute a stable SHA-256 hash of an image's pixel data.
@@ -108,15 +62,14 @@ def compute_frame_hash(image: np.ndarray) -> str:
 
 
 class ScreenshotCache:
-    """Screenshot cache with Redis backend and in-memory fallback.
+    """In-process screenshot cache with TTL and LRU eviction.
 
     Args:
         default_ttl: Default TTL in seconds for cache entries. Should be
             sourced from ``config.cache_ttl`` (default 300) to activate
             the previously-dead config field.
-        max_memory_entries: Maximum entries kept in the in-memory backend
-            (LRU eviction when full). Default 100. Ignored when Redis is
-            available.
+        max_memory_entries: Maximum entries kept in memory (LRU eviction
+            when full). Default 100.
     """
 
     KEY_PREFIX = "screenshot"
@@ -128,16 +81,15 @@ class ScreenshotCache:
             raise ValueError(f"max_memory_entries must be >= 1, got {max_memory_entries}")
         self._default_ttl = float(default_ttl)
         self._max_memory_entries = int(max_memory_entries)
-        # In-memory backend: dict[key] = (bytes, expires_at_monotonic)
+        # dict[key] = (bytes, expires_at_monotonic)
         self._memory: dict[str, tuple[bytes, float]] = {}
         # Order tracking for LRU eviction (insertion-ordered dict)
         self._memory_order: list[str] = []
-        self._redis = _get_redis_client()
 
     @property
     def backend(self) -> str:
-        """Active backend name: 'redis' or 'memory'."""
-        return "redis" if self._redis is not None else "memory"
+        """Active backend name."""
+        return "memory"
 
     @property
     def default_ttl(self) -> float:
@@ -156,17 +108,6 @@ class ScreenshotCache:
             Cached bytes, or None on miss / expiry.
         """
         key = self._make_key(device_id, frame_hash)
-        if self._redis is not None:
-            try:
-                value = self._redis.get(key)
-                if value is not None:
-                    return bytes(value)
-                # Redis miss (key absent / expired) — fall through to memory
-                # in case a prior `set` failed Redis and was persisted there.
-                # Symmetric with `set()`'s Redis-failure fallback.
-            except Exception as exc:
-                logger.warning("ScreenshotCache.get: Redis failed (%s), falling back to memory", exc)
-                # Fall through to memory lookup
         return self._memory_get(key)
 
     def set(
@@ -190,18 +131,6 @@ class ScreenshotCache:
         effective_ttl = self._default_ttl if ttl is None else float(ttl)
         if effective_ttl < 0:
             raise ValueError(f"ttl must be >= 0, got {effective_ttl}")
-
-        if self._redis is not None:
-            try:
-                # Redis setex requires integer seconds >= 1. Round to nearest
-                # int and clamp to 1 to avoid `int(0.1)=0` triggering an
-                # `ERR invalid expire time` rejection (which would silently
-                # fall through to memory — masking real Redis issues).
-                redis_ttl = max(1, int(round(effective_ttl)))
-                self._redis.setex(key, redis_ttl, value)
-                return
-            except Exception as exc:
-                logger.warning("ScreenshotCache.set: Redis failed (%s), falling back to memory", exc)
         self._memory_set(key, value, effective_ttl)
 
     def clear(self, device_id: str | None = None) -> int:
@@ -214,8 +143,6 @@ class ScreenshotCache:
         Returns:
             Number of entries cleared.
         """
-        if self._redis is not None:
-            return self._redis_clear(device_id)
         return self._memory_clear(device_id)
 
     def size(self, device_id: str | None = None) -> int:
@@ -225,10 +152,8 @@ class ScreenshotCache:
             device_id: If given, count only entries for this device.
 
         Returns:
-            Entry count. For Redis, this is approximate (SCAN-based).
+            Entry count.
         """
-        if self._redis is not None:
-            return self._redis_size(device_id)
         return self._memory_size(device_id)
 
     # ── Internal: key construction ─────────────────────────────
@@ -300,38 +225,8 @@ class ScreenshotCache:
         except ValueError:
             self._memory_order.append(key)
 
-    # ── Internal: Redis backend ────────────────────────────────
-    def _redis_clear(self, device_id: str | None) -> int:
-        """Clear Redis entries, optionally scoped to a device."""
-        pattern = f"{self.KEY_PREFIX}:*" if device_id is None else f"{self.KEY_PREFIX}:{device_id}:*"
-        count = 0
-        cursor = 0
-        while True:
-            cursor, keys = self._redis.scan(cursor=cursor, match=pattern, count=100)  # type: ignore[union-attr]
-            if keys:
-                self._redis.delete(*keys)  # type: ignore[union-attr]
-                count += len(keys)
-            if cursor == 0:
-                break
-        return count
-
-    def _redis_size(self, device_id: str | None) -> int:
-        """Count Redis entries, optionally scoped to a device."""
-        pattern = f"{self.KEY_PREFIX}:*" if device_id is None else f"{self.KEY_PREFIX}:{device_id}:*"
-        count = 0
-        cursor = 0
-        while True:
-            cursor, keys = self._redis.scan(cursor=cursor, match=pattern, count=100)  # type: ignore[union-attr]
-            count += len(keys)
-            if cursor == 0:
-                break
-        return count
-
-
 # Module-level singleton for use by the screenshot capture path.
-# Lazily instantiated on first access to avoid constructing a Redis client
-# at import time (which would slow test collection / cold starts and could
-# spam logs if Redis is unavailable during import).
+# Lazily instantiated on first access to keep import cheap.
 _default_cache: ScreenshotCache | None = None
 _default_cache_lock = threading.Lock()
 
@@ -341,9 +236,7 @@ def get_default_cache() -> ScreenshotCache:
 
     The screenshot stream (``client.handler._capture_one_device``) calls
     this to look up encoded JPEG bytes by ``frame_hash`` before invoking
-    ``cv2.imencode``. Construction is deferred to first call so that
-    environments without Redis (e.g. unit tests) do not pay the connection
-    attempt cost at import time.
+    ``cv2.imencode``. Construction is deferred to first call.
     """
     global _default_cache
     if _default_cache is None:

@@ -4,6 +4,7 @@
 Django 已加载的 settings 断言接线结果。
 """
 
+import pytest
 from django.conf import settings
 
 from config.settings import runtime_defaults as rd
@@ -15,47 +16,43 @@ def test_secret_key_is_not_the_public_placeholder():
     assert len(settings.SECRET_KEY) >= 40
 
 
-def test_channel_layer_backend_matches_decision():
-    decision = settings.CHANNEL_LAYER_DECISION
-    assert settings.CHANNEL_LAYERS["default"]["BACKEND"] == decision.backend
+def test_config_lazily_exports_celery_app():
+    import config
+    from config.celery import app as celery_app
+
+    assert config.celery_app is celery_app
+    assert dir(config) == ["celery_app"]
+    with pytest.raises(AttributeError, match="missing"):
+        config.__getattr__("missing")
 
 
-def test_channel_layer_config_matches_backend():
-    """内存档不能带 hosts —— 带了每次广播都抛 TypeError, WebSocket 全挂。
-
-    没装 Redis 的机器 (安装包的全部目标机器) 走的正是内存档, 所以这条不是
-    理论检查: 起一次 channel layer 就能复现 "unexpected keyword argument"。
-    """
-    config = settings.CHANNEL_LAYERS["default"].get("CONFIG")
-    if settings.CHANNEL_LAYER_DECISION.degraded:
-        assert config is None
-    else:
-        assert config == {
-            "hosts": [
-                (settings.CHANNEL_LAYERS_HOST, settings.CHANNEL_LAYERS_PORT)
-            ]
-        }
+def test_channel_layer_is_fixed_in_memory():
+    assert settings.CHANNEL_LAYERS == {
+        "default": {"BACKEND": "config.channel_layer.ThreadSafeInMemoryChannelLayer"}
+    }
 
 
 def test_channel_layer_constructs_and_broadcasts():
-    """真起一次 layer 并广播, 防 "配置看着对、实际抛错"。"""
-    from channels.layers import get_channel_layer
-
-    layer = get_channel_layer("default")
-    assert layer is not None
-    # send 到没人订阅的 group 也必须成功: 广播链路是设备状态推送的唯一通道。
+    """Bypass the test mock and exercise the real configured layer."""
     from asgiref.sync import async_to_sync
+    from channels.layers import channel_layers
 
-    async_to_sync(layer.group_send)("wiring-probe", {"type": "probe"})
+    from config.channel_layer import ThreadSafeInMemoryChannelLayer
+
+    layer = channel_layers.make_backend("default")
+    assert isinstance(layer, ThreadSafeInMemoryChannelLayer)
+
+    channel = async_to_sync(layer.new_channel)()
+    async_to_sync(layer.group_add)("wiring-probe", channel)
+    async_to_sync(layer.group_send)("wiring-probe", {"type": "probe", "value": 1})
+    assert async_to_sync(layer.receive)(channel) == {"type": "probe", "value": 1}
 
 
-def test_celery_urls_are_valid_when_degraded():
-    # eager 模式下 broker 不发消息, 但 URL 必须是合法值, 否则启动就抛错。
-    if settings.CHANNEL_LAYER_DECISION.degraded:
-        assert settings.CELERY_BROKER_URL == "memory://"
-        assert settings.CELERY_RESULT_BACKEND == "cache+memory://"
-    else:
-        assert settings.CELERY_BROKER_URL.startswith("redis://")
+def test_celery_is_fixed_to_in_memory_eager_mode():
+    assert settings.CELERY_BROKER_URL == "memory://"
+    assert settings.CELERY_RESULT_BACKEND == "cache+memory://"
+    assert settings.GAF_CELERY_MODE == "eager"
+    assert settings.CELERY_TASK_ALWAYS_EAGER is True
 
 
 def test_cors_defaults_cover_backend_port_and_electron():

@@ -5,6 +5,7 @@ GET /api/v2/logs/files/?service=&lines=&filter=&date=
 - tail 读取 (服务终端捕获文件)
 - filter=error 跨文件收集报错行
 - service 参数校验 (缺失 400 / 非法 400)
+- worker 规范名与 agent 兼容别名共享捕获日志及原生日志 fallback
 - 无文件降级 (200 + 空 lines)
 """
 
@@ -17,6 +18,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from gaf_core import log_files
 
 _DEBUG_ROOT = Path(__file__).resolve().parents[3] / "debug"
 
@@ -42,6 +44,11 @@ class FileLogApiBase(TestCase):
 
 
 class TestFileLogQueryAPI(FileLogApiBase):
+    def test_service_order_uses_worker_and_keeps_agent_alias(self):
+        self.assertEqual(log_files.SERVICE_ORDER, ['backend', 'worker', 'frontend', 'daemon'])
+        self.assertEqual(log_files.SERVICE_ALIASES, {'agent': 'worker'})
+        self.assertEqual(log_files.normalize_service_name('agent'), 'worker')
+
     def test_tail_returns_lines(self):
         self._write_captured('backend', ['INFO start', 'ERROR boom', 'INFO done'])
         res = self.client.get('/api/v2/logs/files/', {'service': 'backend', 'lines': '2'})
@@ -62,6 +69,38 @@ class TestFileLogQueryAPI(FileLogApiBase):
         self.assertEqual(data['lines'], ['2026-08-29 01:00:00 [ERROR] legacy fail'])
         self.assertEqual(data['error_count'], 1)
 
+    def test_worker_capture_log_is_shared_with_agent_alias(self):
+        self._write_captured('worker', ['INFO worker start', 'ERROR worker boom'])
+        self._write_captured('agent', ['INFO legacy capture must be ignored'])
+
+        for service in ('worker', 'agent'):
+            with self.subTest(service=service):
+                res = self.client.get('/api/v2/logs/files/', {'service': service, 'lines': '2'})
+                self.assertEqual(res.status_code, status.HTTP_200_OK)
+                data = res.data['data'] if isinstance(res.data, dict) and 'data' in res.data else res.data
+                self.assertEqual(data['service'], service)
+                self.assertEqual(Path(data['path']).name, 'worker.log')
+                self.assertEqual(data['lines'], ['INFO worker start', 'ERROR worker boom'])
+
+    def test_worker_native_fallback_is_shared_with_agent_alias(self):
+        native_dir = self.debug_root / '20260829' / 'agent' / 'system'
+        native_dir.mkdir(parents=True)
+        (native_dir / 'agent.log').write_text(
+            'INFO native worker start\nERROR native worker boom\n',
+            encoding='utf-8',
+        )
+
+        for service in ('worker', 'agent'):
+            with self.subTest(service=service):
+                res = self.client.get(
+                    '/api/v2/logs/files/',
+                    {'service': service, 'date': '2026-08-29', 'lines': '1'},
+                )
+                self.assertEqual(res.status_code, status.HTTP_200_OK)
+                data = res.data['data'] if isinstance(res.data, dict) and 'data' in res.data else res.data
+                self.assertEqual(Path(data['path']).name, 'agent.log')
+                self.assertEqual(data['lines'], ['ERROR native worker boom'])
+
     def test_missing_service_400(self):
         res = self.client.get('/api/v2/logs/files/')
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
@@ -71,7 +110,7 @@ class TestFileLogQueryAPI(FileLogApiBase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_no_files_returns_empty(self):
-        res = self.client.get('/api/v2/logs/files/', {'service': 'redis'})
+        res = self.client.get('/api/v2/logs/files/', {'service': 'daemon'})
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         data = res.data['data'] if isinstance(res.data, dict) and 'data' in res.data else res.data
         self.assertEqual(data['lines'], [])

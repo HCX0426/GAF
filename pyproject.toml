@@ -2,7 +2,7 @@
 name = "gaf"
 # H22 fix: align with backend/config/app_info.py APP_VERSION (single source
 # of truth). Update both files together when bumping the version.
-version = "2.0.0"
+version = "2.0.1"
 description = "GAF - Game Automation Framework"
 requires-python = ">=3.11"
 dependencies = [
@@ -13,10 +13,8 @@ dependencies = [
     "django-filter>=24.0,<25.0",
     "django-celery-beat>=2.6,<3.0",
     "channels>=4.1,<5.0",
-    "channels-redis>=4.2,<5.0",
     "daphne>=4.1,<5.0",
     "celery>=5.4,<6.0",
-    "redis>=5.0,<6.0",
     "python-dotenv>=1.0,<2.0",
     "Pillow>=10.4,<11.0",
     "drf-spectacular>=0.27,<1.0",
@@ -142,9 +140,9 @@ indent-style = "space"
 skip-magic-trailing-comma = false
 
 [tool.pytest.ini_options]
-# pytest 用 config.settings.test (InMemory ChannelLayer, 无 Redis 连接, 加速测试).
+# pytest 用 config.settings.test（固定 InMemory ChannelLayer，隔离测试状态）.
 # 运行环境只有 config.settings 一套 (单机安装, 无 dev/prod 之分), 不受此处影响.
-# 对齐说明: test.py 继承 base.py 仅覆盖 CHANNEL_LAYERS/Celery 为内存实现.
+# 对齐说明: test.py 继承 base.py，仅补测试日志隔离.
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
 # Add backend/ to sys.path so Django settings module (config.settings.test)

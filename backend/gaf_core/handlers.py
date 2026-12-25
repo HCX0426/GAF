@@ -32,8 +32,8 @@ chain (HTTP → contextvar → log line) is preserved.
 Real-time push: after writing, the handler broadcasts a slim payload to
 ``LOGS_GROUP`` via the Channels layer so that ``LogStreamConsumer`` can
 push it to connected frontend LogCenterPage clients in real time. The
-broadcast is best-effort — failures (no channel layer, redis down) are
-silently dropped, since the file write already succeeded.
+broadcast is best-effort — channel-layer failures are silently dropped,
+since the file write already succeeded.
 
 Backward compatibility: ``DatabaseLogHandler`` is retained as an alias
 for ``FileLogHandler`` so legacy imports continue to work, but new code
@@ -276,8 +276,8 @@ class FileLogHandler(logging.Handler):
                     _write_log_line(mirror_path, line)
 
             # Broadcast to /ws/logs/ subscribers for real-time push.
-            # Failures here (no channel layer, redis down) are silently
-            # dropped — the file write already succeeded.
+            # Channel-layer failures here are silently dropped — the file
+            # write already succeeded.
             self._broadcast_to_logs_group(
                 timestamp=timestamp,
                 level=level,
@@ -298,10 +298,10 @@ class FileLogHandler(logging.Handler):
                     f'{record.getMessage()}\n'
                 )
 
-    # Redis 广播不可用缓存: 每次失败后延迟重试, 避免频繁超时
-    _redis_broadcast_disabled_until = 0.0
+    # 广播不可用缓存: 每次失败后延迟重试, 避免频繁超时
+    _broadcast_disabled_until = 0.0
     # 重试间隔 (秒): 第一次失败后等 60s 再试, 之后每次翻倍 (最长 300s)
-    _redis_broadcast_retry_interval = 60.0
+    _broadcast_retry_interval = 60.0
 
     def _broadcast_to_logs_group(
         self,
@@ -321,67 +321,59 @@ class FileLogHandler(logging.Handler):
         backward-compatible without needing to know whether the record
         came from the DB or a file.
 
-        N198 优化: 缓存 Redis 不可用状态, 避免每次 emit 都重试 4s 超时.
-        首次失败后等待 60s 再试, 后续指数退避至最长 300s. Redis 恢复后
+        N198 优化: 缓存广播不可用状态, 避免每次 emit 都重试 4s 超时.
+        首次失败后等待 60s 再试, 后续指数退避至最长 300s. 通道恢复后
         自动恢复正常广播 (下一次 group_send 成功时重置缓存).
         """
         now = time.time()
-        if now < FileLogHandler._redis_broadcast_disabled_until:
+        if now < FileLogHandler._broadcast_disabled_until:
             return
 
         try:
             from channels.layers import get_channel_layer
 
-            from gaf_core.async_utils import call_async_with_timeout
+            from config.channel_layer import send_group_sync
 
             channel_layer = get_channel_layer()
             if channel_layer is None:
                 return
-            # TD-396 跟进: 日志广播也走 channels group_send. channels_redis 半开
-            # 连接 (服务端关闭而客户端 socket 不自知) 会让 group_send await 永久
-            # 挂起且忽略取消 — 日志路径无兜底的话, 任何一行日志都会卡死请求线程
-            # 导致假死. call_async_with_timeout 把调用挪到 worker 线程并按墙钟
-            # 超时返回; 超时抛 TimeoutError 进入下方 N198 退避分支.
-            async def _send_log_message():
-                await channel_layer.group_send(
-                    'logs',
-                    {
-                        'type': 'log.entry',
-                        'payload': {
-                            # No DB PK available — use a synthetic id so the
-                            # frontend payload shape stays consistent.
-                            'id': None,
-                            'timestamp': timestamp,
-                            'level': level,
-                            'source': source,
-                            'message': message,
-                            'traceback': traceback,
-                            'trace_id': trace_id,
-                            'execution_id': execution_id,
-                            # Legacy fields kept for frontend compat; null
-                            # since we no longer read from LogEntry.
-                            'task_id': None,
-                            'agent_id': None,
-                            'device_id': None,
-                            'occurrence_count': 1,
-                            'first_seen': timestamp,
-                            'last_seen': timestamp,
-                        },
-                    },
-                )
-
-            call_async_with_timeout(_send_log_message, timeout=2.0)
+            event = {
+                'type': 'log.entry',
+                'payload': {
+                    # No DB PK available — use a synthetic id so the
+                    # frontend payload shape stays consistent.
+                    'id': None,
+                    'timestamp': timestamp,
+                    'level': level,
+                    'source': source,
+                    'message': message,
+                    'traceback': traceback,
+                    'trace_id': trace_id,
+                    'execution_id': execution_id,
+                    # Legacy fields kept for frontend compat; null
+                    # since we no longer read from LogEntry.
+                    'task_id': None,
+                    'agent_id': None,
+                    'device_id': None,
+                    'occurrence_count': 1,
+                    'first_seen': timestamp,
+                    'last_seen': timestamp,
+                },
+            }
+            send_group_sync(channel_layer, 'logs', event, timeout=2.0)
             # 广播成功 → 重置退避, 下次正常广播
-            FileLogHandler._redis_broadcast_disabled_until = 0.0
-            FileLogHandler._redis_broadcast_retry_interval = 60.0
+            FileLogHandler._broadcast_disabled_until = 0.0
+            FileLogHandler._broadcast_retry_interval = 60.0
         except Exception:
-            # Channel layer unavailable (redis down, not configured).
+            # Channel layer unavailable.
             # The file write already succeeded; real-time push is
             # best-effort. 缓存失败状态, 避免频繁重试超时.
-            FileLogHandler._redis_broadcast_disabled_until = now + FileLogHandler._redis_broadcast_retry_interval
+            FileLogHandler._broadcast_disabled_until = (
+                now + FileLogHandler._broadcast_retry_interval
+            )
             # 指数退避: 60s → 120s → 240s → 300s (max)
-            FileLogHandler._redis_broadcast_retry_interval = min(
-                FileLogHandler._redis_broadcast_retry_interval * 2,
+            FileLogHandler._broadcast_retry_interval = min(
+                FileLogHandler._broadcast_retry_interval * 2,
                 300.0,
             )
 

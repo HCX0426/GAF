@@ -208,7 +208,7 @@ gaf_core/inproc_scheduler.py → config/celery.py 的 beat_schedule
 Django signals (model 变更)           Celery eager (就地)           tasks.tasks
 accounts/signals.py → 邮件/Webhook                                     │
                                                                        │
-WebSocket (实时)                       Channels (Redis 或 in-memory) WorkerConsumer
+WebSocket (实时)                       Channels (线程安全进程内层) WorkerConsumer
 protocol/consumers.py                                                 │
                                                                        │
 SSE 推送 (进度)                        StreamingHttpResponse       Frontend hook
@@ -232,11 +232,10 @@ gaf_ai/agent/views.py: agent_session_status_view → 轮询查 PENDING/RUNNING/C
 └──────────────────────────────────────────────────────────────────┘
                                  ↕ migrations
 ┌──────────────────────────────────────────────────────────────────┐
-│  Redis (可选)                  CHANNEL_LAYERS_HOST:PORT          │
-│  - Channels layer (WebSocket group) — 缺省 auto，探不到就降级     │
-│    为进程内 InMemoryChannelLayer，单机形态不需要 Redis            │
-│  - Session cache / 热点缓存 / 分布式锁                            │
-│  - 注意: Celery 恒 eager，任务不进队列，Redis 不承担队列职责      │
+│  进程内基础设施（无 Redis / 外部队列）                            │
+│  - Channel Layer: 线程安全进程内层（WebSocket group 直投）         │
+│  - Celery: memory:// + cache+memory://，固定 eager 就地执行       │
+│  - 缓存与状态只在本进程内，进程重启后重建                           │
 └──────────────────────────────────────────────────────────────────┘
                                  ↕
 ┌──────────────────────────────────────────────────────────────────┐
@@ -304,7 +303,7 @@ Frontend 渲染链路追踪图
 
 ## 7. 网络拓扑（单机）
 
-GAF 是单机工具：前端、后端、Worker（以及可选的 Redis）全在同一台机器上，全部走 loopback，
+GAF 是单机工具：前端、后端、Worker 全在同一台机器上，全部走 loopback，
 没有反向代理层、没有公网入口。
 
 ```
@@ -324,13 +323,12 @@ GAF 是单机工具：前端、后端、Worker（以及可选的 Redis）全在�
   worker (独立 Python 进程, 单机 1 个)  ◄──WS──────┘
     └─ 本机 Device（窗口 / 模拟器），可多个，进程内线程池并行
 
-[SQLite:backend/db.sqlite3]   [Redis:localhost:6379 可选]   [S3/MinIO: 可选]
+[SQLite:backend/db.sqlite3]   [进程内 channel layer / Celery]   [S3/MinIO: 可选]
 ```
 
 > 进程内定时调度（`backend/gaf_core/inproc_scheduler.py`）按 `config/celery.py` 的
 > `beat_schedule` 跑全部定时任务，因此**没有 celery worker / celery beat 进程**。
-> Redis 同样是可选项：`GAF_CHANNEL_LAYER=auto`（缺省）先探 `localhost:6379`，
-> 探不到就用进程内 `InMemoryChannelLayer`，启动日志会打 WARN 说明降级。
+> Channel Layer 与 Celery 同样固定在进程内运行，不需要 Redis。
 > 部署与自启细节见 `docs/architecture/desktop/deployment-design.md`。
 
 ## 8. AI 速查决策树
@@ -342,7 +340,7 @@ GAF 是单机工具：前端、后端、Worker（以及可选的 Redis）全在�
 ├─ 监控怎么上报 → 路径 C → monitors/views.py
 ├─ 鉴权走哪 → 章节 2 (Frontend JWT / Agent WS token)
 ├─ 异步任务在哪 → 章节 3 (Celery / Channels / SSE)
-├─ 数据存哪 → 章节 4 (SQLite / Redis / FS / S3)
+├─ 数据存哪 → 章节 4 (SQLite / FS / S3)
 ├─ AuditLog 怎么写 → gaf_core/mixins/audit.py: AuditMixin (C-045)
 ├─ 调试日志在哪 → debug/<YYYYMMDD>/{agent,backend,frontend}/.../HH/
 ├─ URL 版本号在哪改 → .env GAF_API_PREFIX (N197, 见 env-hardrules-contextual.md)

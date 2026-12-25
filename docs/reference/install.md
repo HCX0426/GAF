@@ -20,7 +20,7 @@ generated: 2026-12-25
 
 # GAF 安装说明（单机形态）
 
-GAF 是**每台机器各装一套**的单机应用：没有服务器模式、不联公网、不需要
+GAF 是**每台机器各装一套**的单机应用：没有服务器模式、不联公网、不需要安装
 Redis / Python / Node。装完双击图标就能用。
 
 ## 1. 安装
@@ -41,8 +41,8 @@ Redis / Python / Node。装完双击图标就能用。
 
 1. 建单实例锁（已经在跑就只把窗口提到前台，不会再起第二个后端）。
 2. 首次启动跑一次数据库迁移，在 `%APPDATA%\GAF\` 下建 `db.sqlite3`。
-3. 起 daphne（`127.0.0.1:8000`），它**同源托管** API 和前端页面；没有 Redis 时自动降级为进程内通道层，单机可用。
-4. 等 `/api/v2/system/healthz/` 返回 `status=pass` 且 `checks.db=pass` 后开窗口（`checks.redis` 只表示缓存写读往返，不要求安装 Redis）。
+3. 起 daphne（`127.0.0.1:8000`），它**同源托管** API 和前端页面；channel layer 与任务队列固定使用进程内实现。
+4. 等 `/api/v2/system/healthz/` 返回 `status=pass` 且 `checks.db=pass` 后开窗口。
 
 首次启动比之后慢十几秒（要跑迁移），之后是秒开。窗口一直不出来的话看
 `%APPDATA%\GAF\debug\` 下的日志。
@@ -104,10 +104,10 @@ cd desktop; npm run start
 不想装 Electron 也能用：浏览器直接打开 `http://127.0.0.1:8000/` 就是完整界面，
 和壳里一样（壳只多托盘、自启、单实例锁）。
 
-## 6. Redis（可选）
+## 6. 进程内基础设施
 
-没装 Redis 时后端自动降级成进程内 channel layer + LocMem 缓存，功能照常，
-代价是进程重启会丢 WS 广播和缓存。单机单用户场景不需要装。
+Channel Layer 固定使用线程安全进程内实现，Celery 固定使用 `memory://` /
+`cache+memory://` 与 eager 模式；不需要安装或配置 Redis。
 
 ## 7. 自己打安装包
 

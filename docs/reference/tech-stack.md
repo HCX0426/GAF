@@ -60,10 +60,8 @@ last_manual_edit: 2026-08-24
 | `django-filter` | `>=24.0,<25.0` | DRF 过滤 |
 | `django-celery-beat` | `>=2.6,<3.0` | 周期任务 |
 | `channels` | `>=4.1,<5.0` | WebSocket |
-| `channels-redis` | `>=4.2,<5.0` | Channels layer（本机无 Redis 时自动降级为 InMemory） |
 | `daphne` | `>=4.1,<5.0` | ASGI server |
 | `celery` | `>=5.4,<6.0` | 异步任务 |
-| `redis` | `>=5.0,<6.0` | 缓存 + 队列（可选，单机可不装） |
 | `python-dotenv` | `>=1.0,<2.0` | .env 加载 |
 | `Pillow` | `>=10.4,<11.0` | 图像处理 |
 | `drf-spectacular` | `>=0.27,<1.0` | OpenAPI/Swagger |
@@ -203,7 +201,7 @@ Windows 相关的 `pywin32` / `comtypes` 也在基础依赖里 —— backend �
 | 组件 | 版本 | 用途 | 配置文件 |
 |------|------|------|----------|
 | SQLite (WAL) | `>=3.8` | 主库 | `backend/config/settings/base.py` |
-| Redis | `>=6.0` | 缓存 + Celery + Channels（**可选**：缺省 `GAF_CHANNEL_LAYER=auto`，探不到就降级为进程内 InMemory channel layer + `memory://` broker，启动日志打 WARN） | `CELERY_BROKER_URL` |
+| 进程内基础设施 | — | `ThreadSafeInMemoryChannelLayer` + `memory://` Celery + eager 任务（无 Redis） | `backend/config/channel_layer.py` |
 | MinIO / S3 | (latest) | 对象存储（可选） | `AWS_*` env vars |
 
 ## 6. 版本兼容问题 (v9.2 归一化到 version-compat.md)
@@ -225,9 +223,8 @@ uv run --no-sync pytest worker/tests/ -n 4 -q
 
 裸机一键脚本 `scripts/setup-dev-env.ps1` 用 Miniconda 只提供基础 Python 解释器
 （**不建 conda env**），再用 PATH 上的 `uv` 跑 `uv sync --locked` 建立仓库内 `.venv`
-—— 运行环境只有 `.venv` 一个。Redis 不是必需项，脚本默认**不装**（显式加
-`-IncludeRedis` 才装）：后端用进程内 channel layer，单机安装形态就是这样，见
-`docs/architecture/desktop/deployment-design.md` §2.1.1。
+—— 运行环境只有 `.venv` 一个。脚本不安装 Redis；后端固定使用进程内 channel layer，
+见 `docs/architecture/desktop/deployment-design.md` §2.1.1。
 
 ## 8. 维护期修复 (M1.A 待办)
 

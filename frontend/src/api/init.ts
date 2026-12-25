@@ -7,8 +7,6 @@ import apiClient from './client';
 export interface HealthResponse {
   db: 'pass' | 'warning' | 'fail';
   db_message: string;
-  redis: 'pass' | 'warning' | 'fail';
-  redis_message: string;
   celery: 'pass' | 'warning' | 'fail';
   celery_message: string;
   ws: 'pass' | 'warning' | 'fail';
@@ -32,8 +30,7 @@ export interface EnvCheckResponse {
   python: EnvCheckItem;
   node: EnvCheckItem;
   adb: EnvCheckItem;
-  postgresql: EnvCheckItem;
-  redis: EnvCheckItem;
+  database: EnvCheckItem;
   disk: EnvCheckItem;
 }
 
