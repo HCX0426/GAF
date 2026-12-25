@@ -87,3 +87,52 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run release:win
+
+      # 不做代码签名，改用一行哈希回答「下下来的文件就是那次构建的那个字节」。
+      # 算 `desktop/release` 下每个文件，消费端手里拿着哪个就能验哪个。
+      # 形状照 sha256sum 的 `%HASH%  %NAME%`（两个空格）；`utf8NoBOM` 不是口味，
+      # PS 5.1 的 `utf8` 带 BOM，sha256sum 会认不出文件名。
+      # 这**不是第二套发布机制**：包与 latest.yml 已由 `--publish always` 上传，
+      # 这里只在 tag 存在之后补挂一个资产（`--clobber` 让同一 tag 重跑能覆盖）。
+      - name: Generate SHA256SUMS
+        shell: pwsh
+        run: |
+          $dir = "desktop/release"
+          # 排掉 builder-debug.yml：那是 electron-builder 自己的调试日志，不是给用户下载的资产，
+          # 放进清单只会让人以为它也需要校验。
+          $files = @(Get-ChildItem $dir -File | Where-Object { $_.Name -ne "builder-debug.yml" -and $_.Name -ne "SHA256SUMS" } | Sort-Object Name)
+          if ($files.Count -eq 0) { throw "$dir 里一个文件都没有 —— 上一步的产物呢" }
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($f.Name)"
+          }
+          Set-Content -LiteralPath "$dir/SHA256SUMS" -Value $lines -Encoding utf8NoBOM
+          Write-Host "SHA256SUMS 覆盖 $($files.Count) 个文件：$($files.Name -join ', ')"
+          $inSum = @(Get-Content "$dir/SHA256SUMS")
+          if ($inSum.Count -ne $files.Count) { throw "SHA256SUMS 写了 $($inSum.Count) 行，应有 $($files.Count) 行" }
+          # 现场按清单反查一遍：格式能读、哈希对得上。写歪了却照传，消费端会拿到一份验不过的清单。
+          Get-Content "$dir/SHA256SUMS" | ForEach-Object {
+            $want, $name = $_ -split "  ", 2
+            $got = (Get-FileHash -LiteralPath (Join-Path $dir $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($got -ne $want) { throw "SHA256SUMS 自校验失败：$name" }
+          }
+          Write-Host "SHA256SUMS 自校验通过"
+
+      - name: Upload SHA256SUMS to Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.tag || github.ref_name }}" "desktop/release/SHA256SUMS" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "SHA256SUMS 上传失败（exit=$LASTEXITCODE）：Release 里没有校验和清单" }
+          Write-Host "SHA256SUMS 已挂到 ${{ inputs.tag || github.ref_name }}"
+
+      - name: Upload installer as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaf-installer
+          path: |
+            desktop/release/GAF-Setup-*.exe
+            desktop/release/latest.yml
+            desktop/release/SHA256SUMS
+          if-no-files-found: error
