@@ -25,7 +25,7 @@
  * 开发态 (<仓>/desktop 下跑 npm run dev) 没有 runtime/, 这时不起后端 ——
  * 开发者用 scripts/gaf_daemon.py start 自己管服务, 前端走 vite dev server。
  */
-import { spawn, ChildProcess } from 'child_process';
+import { spawn, spawnSync, ChildProcess } from 'child_process';
 import { app } from 'electron';
 import fs from 'fs';
 import net from 'net';
@@ -218,15 +218,17 @@ let respawnAttempts = 0;
  *
  * Windows 上 `child.kill()` 只杀直接子进程, daphne 里再 fork 出来的
  * (跑脚本的 python 等子进程) 会变成孤儿继续占端口。
- * `taskkill /T /F` 按 PID 递归, 是 Windows 上唯一可靠的做法。
+ * `taskkill /T /F` 按 PID 递归, 是 Windows 上唯一可靠的做法。等它完成再返回,
+ * 否则 Electron 先退出后 daphne 仍可能活着并占着端口。
  */
 function killTree(pid: number | undefined): void {
   if (!pid) return;
   try {
     if (process.platform === 'win32') {
-      spawn('taskkill', ['/PID', String(pid), '/T', '/F'], {
+      spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,
+        timeout: 3000,
       });
     } else {
       process.kill(pid, 'SIGTERM');
@@ -504,11 +506,10 @@ export async function startBackend(): Promise<void> {
 /**
  * 装好退出钩子。
  *
- * 三个路径都要覆盖: 正常退出 (`before-quit`)、主进程异常 (`exit`)、
- * 未捕获异常。漏一个就会留下一堆孤儿进程占着 8000 端口, 用户下次打不开。
+ * 正常退出由 `index.ts` 的 `before-quit` 协调；这里覆盖主进程异常 (`exit`)、
+ * 信号与未捕获异常。漏一个就会留下一堆孤儿进程占着 8000 端口, 用户下次打不开。
  */
 export function registerBackendCleanup(): void {
-  app.on('before-quit', stopBackend);
   process.on('exit', stopBackend);
   process.on('SIGINT', () => {
     stopBackend();

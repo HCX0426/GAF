@@ -11,6 +11,7 @@ import { registerIpcHandlers } from './ipc';
 import { installLogTee, logLine } from './log';
 import { loadConfig } from './config';
 import { createUpdater, latestSnapshotDb, updaterAvailable, type Updater } from './updater';
+import { coordinateBeforeQuit, createQuitState } from './quitRules';
 import {
   getBackendPort,
   registerBackendCleanup,
@@ -25,6 +26,20 @@ app.setName('GAF');
 
 let mainWindow: BrowserWindow | null = null;
 let updater: Updater | null = null;
+const quitState = createQuitState();
+
+/**
+ * 退出只在这一处协调：先让更新流程决定是否接管，再标记窗口退出并同步回收后端。
+ * 更新流程中止时会再次 `app.quit()`；那时它不再接管，走普通收尾。
+ */
+app.on('before-quit', (event) => {
+  coordinateBeforeQuit(
+    event,
+    () => updater?.onQuitAttempt() ?? false,
+    () => quitState.markQuitting(),
+    stopBackend,
+  );
+});
 
 /**
  * 单实例锁。
@@ -77,7 +92,7 @@ async function bootstrap(): Promise<void> {
     return;
   }
 
-  mainWindow = createMainWindow();
+  mainWindow = createMainWindow(quitState);
   updater = updaterAvailable()
     ? createUpdater({
         prefs: () => loadConfig().updates,
@@ -98,7 +113,7 @@ async function bootstrap(): Promise<void> {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      mainWindow = createMainWindow();
+      mainWindow = createMainWindow(quitState);
     }
   });
 }
@@ -107,20 +122,5 @@ async function bootstrap(): Promise<void> {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
-  }
-});
-
-/**
- * 退出时自动装（`autoInstallOnQuit` 开着且已下载好）。
- *
- * `preventDefault` 把这一轮退出交给安装器：它内部会先停后端、等端口空出来、
- * 再 `quitAndInstall`。中止路上安装器自己调 `app.quit()`，那时状态已是 error，
- * `onQuitAttempt` 返回 false，走普通收尾 —— 不会死循环。
- *
- * 排在 `backend.ts` 的 `before-quit` 收尾之后注册：即使这里判 false，后端照常被回收。
- */
-app.on('before-quit', (event) => {
-  if (updater && updater.onQuitAttempt()) {
-    event.preventDefault();
   }
 });

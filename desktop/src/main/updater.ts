@@ -12,8 +12,8 @@
  * 三条硬约束，顺序承重：
  *
  *   1. **装之前后端必须干净退出**。NSIS 覆盖安装要替换 `resources/` 下的文件，旧 daphne
- *      还活着就是文件占用 —— 装到一半失败。而 `stopBackend()` 是 fire-and-forget
- *      （`taskkill` 不等），所以停完还要**等端口真空出来**才许进安装器。
+ *      还活着就是文件占用 —— 装到一半失败。`stopBackend()` 会等进程树回收，仍再
+ *      **等端口真空出来**才许进安装器，防止系统尚未及时释放端口。
  *   2. **装完自动重启**。NSIS 不负责把应用拉回来：`oneClick: false` 下装完就结束了，
  *      用户眼前还是旧进程、旧后端，更新"成功"了却什么都没变。`relaunch` 排在
  *      `quitAndInstall` **之后**、`before-quit` **之前**，顺序反了要么被打断、要么根本
@@ -413,7 +413,7 @@ export function createUpdater(options: UpdaterOptions): Updater {
     if (installing) return;
     installing = true;
 
-    // 约束 1：后端先停，再等端口真空出来（taskkill 是 fire-and-forget）。
+    // 约束 1：后端先停，再等端口真空出来。
     options.stopBackend();
     const port = options.backendPort();
     if (!(await waitForPortFree(port, 10_000))) {

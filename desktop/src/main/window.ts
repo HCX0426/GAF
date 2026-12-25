@@ -5,9 +5,10 @@
 import { BrowserWindow, shell } from 'electron';
 import path from 'path';
 import { loadConfig } from './config';
+import { hideOnWindowClose, type QuitState } from './quitRules';
 
 /** 创建主窗口 */
-export function createMainWindow(): BrowserWindow {
+export function createMainWindow(quitState: QuitState): BrowserWindow {
   const config = loadConfig();
 
   const mainWindow = new BrowserWindow({
@@ -55,10 +56,7 @@ export function createMainWindow(): BrowserWindow {
   });
 
   mainWindow.on('close', (event) => {
-    if (config.minimizeToTray) {
-      event.preventDefault();
-      mainWindow.hide();
-    }
+    hideOnWindowClose(event, config.minimizeToTray, quitState, () => mainWindow.hide());
   });
 
   return mainWindow;

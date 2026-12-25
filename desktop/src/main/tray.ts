@@ -111,8 +111,6 @@ export function createTray(mainWindow: BrowserWindow, updater: Updater | null = 
     items.push({
       label: '退出',
       click: () => {
-        (mainWindow as any)._forceClose = true;
-        mainWindow.close();
         app.quit();
       },
     });
