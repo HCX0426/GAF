@@ -64,7 +64,7 @@ def import_temp_dir(prefix="gaf_test_pack_"):
     """Create a fresh temp dir inside the repo tree; caller removes it.
 
     The ResourcePack import API only accepts directories under the project
-    root (the S3 allowlist in ``resources/views.py``), so a dir under
+    root (the S3 allowlist in ``resources/views/pack_import.py``), so a dir under
     ``%TEMP%`` is rejected with 400. ``build/`` is gitignored, so a scratch
     dir there is inside the allowlist without polluting the working tree.
 

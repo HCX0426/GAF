@@ -102,7 +102,7 @@ class ResourcePackAPITest(TestCase):
     def test_resource_pack_create(self):
         """测试创建资源包"""
         # build/tmp, not %TEMP%: the import API only accepts directories under
-        # the project root (S3 allowlist in resources/views.py).
+        # the project root (S3 allowlist in resources/views/pack_import.py).
         tmpdir = import_temp_dir()
         self.addCleanup(force_rmtree, tmpdir)
         # Create a valid resource pack structure (manifest.json + templates/).

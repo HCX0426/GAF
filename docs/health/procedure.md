@@ -523,7 +523,7 @@ git log origin/main..main --oneline
 ```
 - 抽查 backend/ frontend/src/ worker/src/ 下 .py / .ts / .tsx 文件
 - ⚠️ > 500 行的文件需评估拆分
-- 重点检查：`backend/resources/views.py`（历史 1129 行）、`backend/workers/views.py`
+- 重点检查：`backend/tasks/views.py`、`backend/tasks/execution_views.py`
 
 ### I2. ESLint 警告
 ```powershell
@@ -657,27 +657,27 @@ try {
 
 ---
 
-## K. 部署就绪度
+## K. 本机安装就绪度
 
-### K1. Django 部署检查
+> 单机安装形态，没有服务器/容器/公网暴露面。本类只查「拷到另一台机器能不能直接起」。
+
+### K1. 配置加载与导入完整性
 ```powershell
-cd D:\code\GAF
-.venv\Scripts\python.exe backend\manage.py check --deploy
+cd D:\code\GAF\backend
+..\.venv\Scripts\python.exe manage.py check
 ```
-- ✅ 0 warnings
-- ⚠️ 记录 warning 数（开发环境可接受，生产需修复）
+- ✅ `System check identified no issues`
+- ❌ 导入失败 / 配置缺失（记录完整 traceback）
+- 不用 `check --deploy`：它查的是 HTTPS/HSTS/`SECURE_*` 这类反向代理语义，本机不绑公网，全量 warning 恒常存在、无判据价值。
 
-### K2. 静态文件收集
-```powershell
-cd D:\code\GAF
-.venv\Scripts\python.exe backend\manage.py collectstatic --dry-run
-```
-- ✅ 收集成功
-- ❌ 收集失败（记录错误）
+### K2. 本机可迁移性（换机器即用）
+- 确认 `config/settings/base.py` 里没有写死本机绝对路径（`C:\` / `D:\` / `\Users\`）；有则记 ⚠️ 并登记为「换机器会断」
+- 确认 `manage.py` 的运行目录是 `backend/`（根 = 含 `gate-manifest.json` 的目录），`STATIC_ROOT` 等派生路径都从 `BASE_DIR` 算，不依赖当前工作目录
 
-### K3. 生产依赖完整性
+### K3. 依赖完整性
 - 确认 `pyproject.toml` 与 `uv.lock` 同步（`uv lock --check` + `python scripts/hooks/check_deps_sync.py`）
 - 确认 `frontend/package.json` 的 dependencies 完整（无 missing）
+- 没有 `requirements/prod.txt` 之类第二套依赖：本机安装只装 `pyproject.toml` 这一份
 
 ---
 

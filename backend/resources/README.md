@@ -20,6 +20,40 @@
 依赖：`tasks` 7、`gaf_core` 2、`accounts` 2、`monitors`、`gamestate`。
 被依赖：`tasks` 12、`workers` 2、`accounts` 5、`gamestate` 2、`scheduler`。
 
+## 子模块
+
+`views.py` 曾是本 app 最重的单文件（1589 行、45 个函数）。现在 `views/` 是一个包，对外仍叫
+`resources.views`：`__init__.py` 重导出 12 个公开名，`urls.py` 一行没动。五个 `Pack*Mixin`
+按动作族拆开，靠 MRO 拼回 `ResourcePackViewSet`，方法体与拆分前逐字节一致：
+
+    PackImportMixin -> PackStateMixin -> PackExportMixin -> PackRoisMixin -> PackTestMixin
+    -> AuditMixin -> ModelViewSet
+
+**`get_permissions` 落在 `PackImportMixin`**（它在 MRO 最前），这是唯一一处跨动作族的方法：
+它按 `self.action` 分发写权限，拆到任一子模块都会漏判另一族。新增动作时要在这里同步补
+`manage` 名单，否则默认落到 `view`。
+
+**类属性留在 `__init__.py`**：`queryset` / `serializer_class` / `permission_classes` /
+`schema` 被所有动作共用，分散到 mixin 会让「这个视图集是什么」无处可看。
+
+| 文件 | 提供 | 管什么 |
+|---|---|---|
+| `_shared.py` | `logger`、`_safe_extract_zip`、`_find_pack_root` | 纯函数，不碰请求 |
+| `schema.py` | `ResourcePackSchema`、`_ROI_*_PARAMETERS` | drf-spectacular 的 operationId |
+| `pack_import.py` | `PackImportMixin` | ZIP / 目录两条导入入口、写权限判定 |
+| `pack_state.py` | `PackStateMixin` | 激活、停用、校验、扫描、新建 |
+| `pack_export.py` | `PackExportMixin` | 导出 ZIP、模板列表、配置 |
+| `pack_rois.py` | `PackRoisMixin` | 整包 ROI 读写、单任务增删改、审计 |
+| `pack_test.py` | `PackTestMixin` | 包内模板在目标图上试跑 |
+| `template_versions.py` | `TemplateVersionViewSet` | 建版本落快照、restore 覆盖 |
+| `tags.py` / `annotations.py` / `effectiveness.py` | 三个小视图集 | 各自模型 |
+| `template_ops.py` | 函数视图 | 批量导入、引用、校验、版本历史 |
+| `template_files.py` | 函数视图 | 按 MIME 发包内模板文件（包根定位已移入 `_shared`） |
+| `match_preview.py` | 函数视图 | `cv2.matchTemplate` 实跑预览 |
+
+**不管什么**：子模块之间不互相 import 实现，只 import 同族纯函数（`_shared`、`schema`）；
+共享逻辑要下沉到 `_shared.py`，不要在 mixin 之间串。
+
 ## 接口
 
 - REST `/api/v2/resources/`：`resource-packs/`、`template-versions/`、`annotations/`、`tags/`、

@@ -336,7 +336,7 @@ class ResourcePackFlowIntegrationTests(TestCase):
         """创建一个最小合法的资源包临时目录（调用方用 force_rmtree 清理）。
 
         建在仓库 build/tmp 下而不是 %TEMP%：导入接口只接受项目根内的
-        目录（resources/views.py 的 S3 白名单），系统临时目录会被 400 拒掉。
+        目录（resources/views/pack_import.py 的 S3 白名单），系统临时目录会被 400 拒掉。
         """
         tmpdir = import_temp_dir()
         manifest = {
