@@ -1129,3 +1129,73 @@ class LLMRouterInfoTest(SimpleTestCase):
         self.assertIn('鉴权', _llm_action_hint(
             {'from_level': 'preferred', 'to_level': 'backup', 'reason': 'auth'}, 'backup',
         ))
+
+
+class AgentLLMOutputCapTest(SimpleTestCase):
+    """``_output_cap`` —— 输出上限读配置与模型目录，不再写死 1024（TD-442）。
+
+    从前三档都写死 ``max_tokens=1024``，长文生成到一半静默断掉，且不报错。
+    """
+
+    def test_configured_value_used_for_non_gateway(self):
+        """非本机网关**不查目录**（公网供应商拉目录慢且要鉴权），直接用配置值。"""
+        from gaf_ai.agent.llm_adapter import _output_cap
+
+        with patch('gaf_ai.agent.llm_adapter.magpie_model_catalog') as catalog:
+            self.assertEqual(_output_cap('gpt-4o-mini', 'https://api.openai.com/v1', 8192), 8192)
+            self.assertEqual(_output_cap('gpt-4o-mini', None, 2048), 2048)
+            catalog.assert_not_called()
+
+    def test_default_when_nothing_configured(self):
+        """配置值缺失/非法时退回缺省，不再落到 1024。"""
+        from gaf_ai.agent.llm_adapter import _DEFAULT_MAX_TOKENS, _output_cap
+
+        self.assertEqual(_output_cap('m', None, None), _DEFAULT_MAX_TOKENS)
+        self.assertEqual(_output_cap('m', None, 0), _DEFAULT_MAX_TOKENS)
+        self.assertEqual(_output_cap('m', None, -5), _DEFAULT_MAX_TOKENS)
+        self.assertGreater(_DEFAULT_MAX_TOKENS, 1024)
+
+    def test_gateway_model_limit_wins(self):
+        """网关目录给了更小的 ``max_output_tokens`` ⇒ 取小值，免得供应商回 400。"""
+        from gaf_ai.agent.llm_adapter import _output_cap
+
+        rows = [{'id': 'tiny', 'max_output_tokens': 512}]
+        with patch('gaf_ai.agent.llm_adapter.magpie_model_catalog', return_value=rows), \
+                patch('gaf_ai.agent.llm_adapter.is_magpie_endpoint', return_value=True), \
+                patch('gaf_ai.agent.llm_adapter.magpie_base_url', return_value='http://127.0.0.1:3425'):
+            self.assertEqual(_output_cap('tiny', 'http://127.0.0.1:3425/v1', 8192), 512)
+
+    def test_gateway_without_limit_keeps_configured(self):
+        """目录里没有这一项（网关不知道上限）⇒ **不猜**，按配置值发。"""
+        from gaf_ai.agent.llm_adapter import _output_cap
+
+        rows = [{'id': 'unknown-limit'}]
+        with patch('gaf_ai.agent.llm_adapter.magpie_model_catalog', return_value=rows), \
+                patch('gaf_ai.agent.llm_adapter.is_magpie_endpoint', return_value=True), \
+                patch('gaf_ai.agent.llm_adapter.magpie_base_url', return_value='http://127.0.0.1:3425'):
+            self.assertEqual(_output_cap('unknown-limit', 'http://127.0.0.1:3425/v1', 8192), 8192)
+
+    def test_catalog_failure_falls_back_to_configured(self):
+        """目录请求炸了不能连累生成 —— 退回配置值，不抛。"""
+        from gaf_ai.agent.llm_adapter import _output_cap
+
+        with patch('gaf_ai.agent.llm_adapter.magpie_model_catalog', side_effect=RuntimeError('boom')), \
+                patch('gaf_ai.agent.llm_adapter.is_magpie_endpoint', return_value=True), \
+                patch('gaf_ai.agent.llm_adapter.magpie_base_url', return_value='http://127.0.0.1:3425'):
+            self.assertEqual(_output_cap('m', 'http://127.0.0.1:3425/v1', 4096), 4096)
+
+    def test_preferred_level_reads_db_max_tokens(self):
+        """``build_agent_llm`` 的第一档必须把 ``LLMConfig.max_tokens`` 传下去。"""
+        from gaf_ai.agent import llm_adapter
+
+        config = MagicMock()
+        config.default_model = 'gpt-4o-mini'
+        config.api_base = 'https://api.openai.com/v1'
+        config.get_api_key.return_value = 'sk-x'
+        config.max_tokens = 8192
+
+        with patch('gaf_ai.llm_service._get_llm_config', return_value=config), \
+                patch('gaf_ai.llm_service._settings_get', return_value=None), \
+                patch.object(llm_adapter, 'ChatOpenAI') as chat:
+            llm_adapter.build_agent_llm()
+            self.assertEqual(chat.call_args.kwargs['max_tokens'], 8192)
