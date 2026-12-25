@@ -130,6 +130,9 @@ MagicMock/
 *.cert
 *credentials*
 secrets/
+# 每台机器首启自动生成的 Django 密钥(见 backend/config/settings/runtime_defaults.py):
+# 装到别人机器上各生成各的, 谁都不该提交, 所以进 .gitignore 而不是 .git/info/exclude。
+.secret_key
 
 # Git worktrees
 .worktrees/

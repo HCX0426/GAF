@@ -5,12 +5,18 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from config.app_info import API_PREFIX, APP_ROUTES, APP_VERSION
+from config.settings import runtime_defaults
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 load_dotenv(BASE_DIR.parent / ".env")
 
-SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-gaf-dev-change-me")
+# 装到别人机器上时 .env 里大概率还是仓库里的占位密钥 —— 那是公开的, 等于
+# 没有密钥。占位值一律换成首启生成的随机值并落盘到项目根 .secret_key, 用户
+# 什么都不用改就能用; 想自带密钥仍可写 SECRET_KEY。详见 runtime_defaults。
+SECRET_KEY = runtime_defaults.resolve_secret_key(
+    os.getenv("SECRET_KEY"), BASE_DIR
+)
 # 单机安装形态: 只有「本机是否开着调试」一个开关, 没有 dev/prod 两套环境.
 # DEBUG=True 时 daphne 会把静态文件与调试页一起交出去; 关掉即为正式运行.
 # .env.example 默认 DEBUG=True (本机自用), 换机器装时按需改.
@@ -166,10 +172,11 @@ MEDIA_ROOT = BASE_DIR / "media"
 # so unsetting here would fall back to "./debug" (relative to CWD) — keep
 # it explicit so all deployments land in the same on-disk location.
 #
-# 默认使用 <项目根>/debug (即 d:/code/GAF/debug), 与 agent 侧
-# WorkerConfig.debug_dir 默认值对齐. BASE_DIR 是 backend/, 所以要 .parent
-# 才能拿到项目根. 通过 DEBUG_DIR 环境变量可覆盖.
-DEBUG_DIR = os.getenv("DEBUG_DIR", str(BASE_DIR.parent / "debug"))
+# 默认使用 <项目根>/debug, 与 agent 侧 WorkerConfig.debug_dir 默认值对齐.
+# BASE_DIR 是 backend/, 所以要 .parent 才能拿到项目根.
+# 冻结态(装到 Program Files 等只读位置)改落 %LOCALAPPDATA%\GAF\debug,
+# 否则日志目录建不出来. 通过 DEBUG_DIR 环境变量可覆盖.
+DEBUG_DIR = os.getenv("DEBUG_DIR") or str(runtime_defaults.resolve_debug_dir(BASE_DIR))
 # Archives subdir — derived from DEBUG_DIR unless explicitly overridden.
 # cleanup_old_archives scans here for *.tar.gz older than 30 days.
 DEBUG_ARCHIVE_DIR = os.getenv("DEBUG_ARCHIVE_DIR", os.path.join(DEBUG_DIR, "archives"))
@@ -327,21 +334,38 @@ SIMPLE_JWT = {
 # 30 days * 24h * 2 refreshes/h = ~1440 refreshes vs ~2880 at 15min.
 # Less refresh = less chance of concurrent refresh race condition.
 
+# 单机安装的用户机器上不一定有 Redis, 所以这里默认 auto: 探一次端口, 通则用
+# Redis, 不通就降级成进程内 channel layer 并打 WARN。显式设
+# GAF_CHANNEL_LAYER=redis 表示"我确实要 Redis", 那连不上就直接启动失败,
+# 免得静默降级后排查半天。判定逻辑与理由见 runtime_defaults。
+CHANNEL_LAYERS_HOST = os.getenv("CHANNEL_LAYERS_HOST", runtime_defaults.REDIS_DEFAULT_HOST)
+CHANNEL_LAYERS_PORT = int(os.getenv("CHANNEL_LAYERS_PORT", str(runtime_defaults.REDIS_DEFAULT_PORT)))
+
+# pytest 用 config.settings.test, 它自带内存 channel layer; 这里再花 0.2s
+# 探一次端口纯属浪费, 直接给内存档。
+_LOADING_TEST_SETTINGS = os.getenv("DJANGO_SETTINGS_MODULE", "").endswith(".test")
+
+CHANNEL_LAYER_DECISION = runtime_defaults.resolve_channel_layer(
+    "memory" if _LOADING_TEST_SETTINGS else os.getenv("GAF_CHANNEL_LAYER"),
+    CHANNEL_LAYERS_HOST,
+    CHANNEL_LAYERS_PORT,
+)
+
 CHANNEL_LAYERS = {
     "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [
-                (os.getenv("CHANNEL_LAYERS_HOST", "localhost"), int(os.getenv("CHANNEL_LAYERS_PORT", "6379"))),
-            ],
-        },
+        "BACKEND": CHANNEL_LAYER_DECISION.backend,
+        "CONFIG": {"hosts": [(CHANNEL_LAYERS_HOST, CHANNEL_LAYERS_PORT)]},
     }
 }
 
-CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/1")
-CELERY_RESULT_BACKEND = os.getenv(
-    "CELERY_RESULT_BACKEND", "redis://localhost:6379/2"
+# Celery 在本产品里恒为 eager(任务在 daphne 进程内同步跑), broker 实际不发
+# 消息; 但启动时 Django/Celery 仍会解析这两个 URL, 指着连不上的 redis 会报错。
+# 所以跟 channel layer 同进同退。
+_default_broker, _default_result_backend = runtime_defaults.resolve_celery_urls(
+    CHANNEL_LAYER_DECISION, CHANNEL_LAYERS_HOST
 )
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", _default_broker)
+CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", _default_result_backend)
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
@@ -396,17 +420,22 @@ GAF_SSL_ENABLED = bool(GAF_SSL_CERT_FILE and GAF_SSL_KEY_FILE)
 GAF_HTTPS_PORT = int(os.getenv("HTTPS_PORT", "8443"))
 
 # CORS 允许的前端源 — 优先从 CORS_ALLOWED_ORIGINS 环境变量读取（逗号分隔），
-# 未设置时从 FRONTEND_PORT/FRONTEND_URL 推导默认值。
-# 环境变量格式: "http://localhost:5173,http://127.0.0.1:5173"
+# 未设置时用默认集合: Vite 开发服务器 + 后端自带的调试页(8000) + Electron
+# 打包态。Electron 的页面是 file://, 浏览器发出的 Origin 是字符串 "null",
+# 所以清单里那一项必须写 "null" 而不是 "file://"。
+# 环境变量格式: "http://localhost:5173,http://127.0.0.1:5173,null"
 _env_cors = os.getenv("CORS_ALLOWED_ORIGINS")
 if _env_cors:
     CORS_ALLOWED_ORIGINS = [o.strip() for o in _env_cors.split(",") if o.strip()]
 else:
-    CORS_ALLOWED_ORIGINS = [
-        f"http://localhost:{FRONTEND_PORT}",
-        f"http://127.0.0.1:{FRONTEND_PORT}",
-        FRONTEND_URL,
-    ]
+    CORS_ALLOWED_ORIGINS = runtime_defaults.default_cors_origins(
+        FRONTEND_PORT, BACKEND_PORT, FRONTEND_URL
+    )
+# 额外允许的 origin 正则(逗号分隔), 例如 Electron 自定义协议
+# "app://.*"。默认空 —— 单机产品不需要通配。
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r.strip() for r in os.getenv("CORS_ALLOWED_ORIGIN_REGEXES", "").split(",") if r.strip()
+]
 CORS_ALLOW_CREDENTIALS = True
 
 LOGGING = {
