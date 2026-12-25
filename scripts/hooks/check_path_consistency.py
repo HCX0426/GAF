@@ -295,7 +295,6 @@ KNOWN_SCRIPTS: dict[str, str] = {
     "sync_docs_index.py": "scripts/bootstrap/",
     "sync_session_context.py": "scripts/bootstrap/",
     "check_session_active.py": "scripts/bootstrap/",
-    "check_env.py": "scripts/bootstrap/",
     # scripts/lessons/
     "promote_lessons.py": "scripts/lessons/",
     "weekly_summary.py": "scripts/lessons/",
