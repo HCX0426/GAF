@@ -8,14 +8,23 @@ import { app, BrowserWindow, dialog } from 'electron';
 import { createMainWindow } from './window';
 import { createTray } from './tray';
 import { registerIpcHandlers } from './ipc';
-import { checkForUpdates } from './updater';
-import { registerBackendCleanup, startBackend, stopBackend } from './backend';
+import { installLogTee, logLine } from './log';
+import { loadConfig } from './config';
+import { createUpdater, updaterAvailable, type Updater } from './updater';
+import {
+  BACKEND_PORT,
+  registerBackendCleanup,
+  restartBackend,
+  startBackend,
+  stopBackend,
+} from './backend';
 
 // 配置目录固定为 %APPDATA%\GAF。默认值是 package.json 的 name
 // (gaf-desktop), 换名字会让老配置"丢失"——统一成产品名。
 app.setName('GAF');
 
 let mainWindow: BrowserWindow | null = null;
+let updater: Updater | null = null;
 
 /**
  * 单实例锁。
@@ -34,6 +43,11 @@ if (!app.requestSingleInstanceLock()) {
       mainWindow.focus();
     }
   });
+
+  // 日志要在任何子进程之前接上：后端崩在第一秒的话，那几行是唯一的现场。
+  // `userData` 在 app ready 之前就能读，所以这里可以提前。
+  installLogTee(app.getPath('userData'));
+  logLine('shell', `GAF ${app.getVersion()} 启动 (packaged=${app.isPackaged})`);
 
   registerBackendCleanup();
   bootstrap();
@@ -55,9 +69,23 @@ async function bootstrap(): Promise<void> {
   }
 
   mainWindow = createMainWindow();
-  createTray(mainWindow);
-  registerIpcHandlers(mainWindow);
-  checkForUpdates();
+  updater = updaterAvailable()
+    ? createUpdater({
+        prefs: () => loadConfig().updates,
+        stopBackend,
+        restartBackend,
+        backendPort: () => BACKEND_PORT,
+      })
+    : null;
+  createTray(mainWindow, updater);
+  registerIpcHandlers(mainWindow, updater);
+
+  // 开机检查看开关，定时检查**不看**：那个开关管的是"开机查一次"，而应用挂在托盘里
+  // 几天不重启是常态，只有开机检查的机器永远收不到中间发的那版。
+  if (updater) {
+    if (loadConfig().updates.checkOnStartup) updater.check('startup');
+    updater.startPeriodicCheck();
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -70,5 +98,20 @@ async function bootstrap(): Promise<void> {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
+  }
+});
+
+/**
+ * 退出时自动装（`autoInstallOnQuit` 开着且已下载好）。
+ *
+ * `preventDefault` 把这一轮退出交给安装器：它内部会先停后端、等端口空出来、
+ * 再 `quitAndInstall`。中止路上安装器自己调 `app.quit()`，那时状态已是 error，
+ * `onQuitAttempt` 返回 false，走普通收尾 —— 不会死循环。
+ *
+ * 排在 `backend.ts` 的 `before-quit` 收尾之后注册：即使这里判 false，后端照常被回收。
+ */
+app.on('before-quit', (event) => {
+  if (updater && updater.onQuitAttempt()) {
+    event.preventDefault();
   }
 });

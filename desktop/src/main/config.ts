@@ -1,16 +1,19 @@
 /**
  * 应用配置管理
- * 读写本地配置文件（server URL、开机自启、最小化到托盘等）
+ * 读写本地配置文件（server URL、开机自启、最小化到托盘、更新偏好）
  */
 import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
+
+import { UPDATE_PREF_DEFAULTS, normalizeUpdatePrefs, type UpdatePrefs } from './updateRules';
 
 interface AppConfig {
   serverUrl: string;
   minimizeToTray: boolean;
   autoStart: boolean;
   windowBounds: { width: number; height: number; x?: number; y?: number } | null;
+  updates: UpdatePrefs;
 }
 
 /** 从 GAF_SERVER_URL 环境变量推导 HTTP base URL（若未设置则使用默认值） */
@@ -31,6 +34,7 @@ const DEFAULT_CONFIG: AppConfig = {
   minimizeToTray: true,
   autoStart: false,
   windowBounds: null,
+  updates: { ...UPDATE_PREF_DEFAULTS },
 };
 
 /** 获取配置文件路径 */
@@ -45,7 +49,8 @@ export function loadConfig(): AppConfig {
     const configPath = getConfigPath();
     if (fs.existsSync(configPath)) {
       const content = fs.readFileSync(configPath, 'utf-8');
-      return { ...DEFAULT_CONFIG, ...JSON.parse(content) };
+      const parsed = JSON.parse(content) as Partial<AppConfig>;
+      return { ...DEFAULT_CONFIG, ...parsed, updates: normalizeUpdatePrefs(parsed.updates) };
     }
   } catch {
     // 配置读取失败，使用默认值
@@ -58,6 +63,8 @@ export function saveConfig(config: Partial<AppConfig>): void {
   try {
     const currentConfig = loadConfig();
     const newConfig = { ...currentConfig, ...config };
+    // 更新偏好单独收窄：界面可能只送一个键过来，其余必须沿用旧值而不是被抹成 undefined。
+    newConfig.updates = normalizeUpdatePrefs({ ...currentConfig.updates, ...(config.updates ?? {}) });
     const configPath = getConfigPath();
     fs.writeFileSync(configPath, JSON.stringify(newConfig, null, 2), 'utf-8');
   } catch (err) {

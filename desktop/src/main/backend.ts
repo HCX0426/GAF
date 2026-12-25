@@ -32,7 +32,7 @@ import net from 'net';
 import path from 'path';
 
 /** 后端 HTTP 端口 (与 backend/config 的默认值一致, 全绑回环) */
-const BACKEND_PORT = 8000;
+export const BACKEND_PORT = 8000;
 const BACKEND_HOST = '127.0.0.1';
 
 /** 健康检查: 端口刚 listen 时 Django 可能还没 import 完, 要重试 */
@@ -128,6 +128,23 @@ export function stopBackend(): void {
     killTree(child.pid);
   }
   children.clear();
+}
+
+/**
+ * 把刚被 {@link stopBackend} 停掉的后端拉回来。
+ *
+ * 只有一条路要用: 更新安装**中止**时。那条路必然落在"后端已停"之后 (要先停库才
+ * 能备份、才能进安装器), 中止了就没人再把后端拉起来 —— 用户看到的是"应用活着但
+ * 连不上后端"。复位 `shuttingDown` 是必须的: 不复位的话新起的进程退出时会被当成
+ * 正在关闭, 崩溃自愈那条日志就不打了。
+ *
+ * 失败只记日志不抛: 调用方已经在错误处理路径上, 再抛就是嵌套失败。
+ */
+export function restartBackend(): void {
+  shuttingDown = false;
+  void startBackend().catch((err) => {
+    console.error('[backend] 中止更新后拉回后端失败:', err instanceof Error ? err.message : err);
+  });
 }
 
 /** 起一个后台子进程, 输出汇到主进程 stdout (打包态无控制台, 日志进文件) */

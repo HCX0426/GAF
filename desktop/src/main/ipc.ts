@@ -7,9 +7,11 @@ import fs from 'fs';
 import path from 'path';
 import { setAutoStart, getAutoStart } from './autostart';
 import { loadConfig, saveConfig } from './config';
+import { logFilePath } from './log';
+import type { Updater } from './updater';
 
 /** 注册所有 IPC 处理器 */
-export function registerIpcHandlers(mainWindow: BrowserWindow): void {
+export function registerIpcHandlers(mainWindow: BrowserWindow, updater: Updater | null = null): void {
   ipcMain.handle('get-system-info', () => {
     return {
       platform: process.platform,
@@ -37,7 +39,35 @@ export function registerIpcHandlers(mainWindow: BrowserWindow): void {
 
   ipcMain.handle('save-app-config', (_event, config: Record<string, unknown>) => {
     saveConfig(config);
+    // 更新偏好也在同一份配置里：改完立刻重排定时检查（改间隔要当场生效）。
+    updater?.rescheduleIfRunning();
     return true;
+  });
+
+  // 更新链。前端（和以后的控制台页）按需读状态、点按钮；拿不到 updater 就是 dev 态，
+  // 明确回 `available: false` 而不是让界面显示一个点了没反应的按钮。
+  ipcMain.handle('get-update-state', () => ({
+    available: updater !== null,
+    currentVersion: app.getVersion(),
+    state: updater ? updater.state() : null,
+  }));
+  ipcMain.handle('check-update', () => {
+    updater?.check('manual');
+    return updater !== null;
+  });
+  ipcMain.handle('download-update', () => {
+    updater?.download();
+    return updater !== null;
+  });
+  ipcMain.handle('install-update', async () => {
+    if (!updater) return false;
+    await updater.install();
+    return true;
+  });
+  ipcMain.handle('open-log-file', () => {
+    const file = logFilePath();
+    if (file) shell.showItemInFolder(file);
+    return file !== null;
   });
 
   ipcMain.handle(

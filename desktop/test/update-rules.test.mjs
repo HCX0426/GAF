@@ -1,0 +1,104 @@
+/**
+ * `updateRules.ts` 的直测：node --test desktop/test/update-rules.test.mjs
+ *
+ * 不引测试框架：这个壳没有 vitest/jest，而判据恰好不依赖 electron，node 自带 runner
+ * 就够。跑之前要先 `npm run build`（tsc 出 dist），下面从编译产物 import。
+ */
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+
+// 壳编译成 commonjs（`tsconfig.json` 的 `module: "commonjs"`），ESM 具名导入不了。
+const require = createRequire(import.meta.url);
+const {
+  AUTO_DOWNLOAD_WINDOW_MS,
+  UPDATE_PREF_DEFAULTS,
+  UPDATE_CHECK_INTERVALS,
+  decideVersion,
+  isNewer,
+  normalizeCheckInterval,
+  normalizeUpdatePrefs,
+  parseVersion,
+  pickInstallerAsset,
+  shouldAutoDownload,
+  shouldRelaunchAfterInstall,
+} = require('../dist/main/updateRules.js');
+
+test('检查间隔白名单：认不出的值回 6 小时', () => {
+  assert.deepEqual([...UPDATE_CHECK_INTERVALS], [30, 60, 360, 1440]);
+  assert.equal(normalizeCheckInterval(30), 30);
+  assert.equal(normalizeCheckInterval(1440), 1440);
+  // 坏文件里的字符串、超范围数字、null 都回默认
+  assert.equal(normalizeCheckInterval('360'), 360);
+  assert.equal(normalizeCheckInterval(45), 360);
+  assert.equal(normalizeCheckInterval(null), 360);
+  assert.equal(normalizeCheckInterval(undefined), 360);
+});
+
+test('自动下载：关着不下、已在等重启不下、24 小时内不下', () => {
+  const base = { autoDownload: true, alreadyReady: false, lastDownloadAt: null, now: 1e12 };
+  assert.equal(shouldAutoDownload(base), true);
+  assert.equal(shouldAutoDownload({ ...base, autoDownload: false }), false);
+  assert.equal(shouldAutoDownload({ ...base, alreadyReady: true }), false);
+  assert.equal(shouldAutoDownload({ ...base, lastDownloadAt: base.now - 1000 }), false);
+  assert.equal(
+    shouldAutoDownload({ ...base, lastDownloadAt: base.now - AUTO_DOWNLOAD_WINDOW_MS }),
+    true,
+  );
+});
+
+test('版本比较：相等与回退都不算新', () => {
+  assert.deepEqual(parseVersion('v1.2.3'), [1, 2, 3]);
+  assert.deepEqual(parseVersion('2.0.0-beta.1'), [2, 0, 0]);
+  assert.equal(parseVersion('latest'), null);
+  assert.equal(isNewer('1.2.4', '1.2.3'), true);
+  assert.equal(isNewer('1.2.3', '1.2.3'), false);
+  assert.equal(isNewer('1.2.2', '1.2.3'), false);
+  assert.equal(isNewer('1.10.0', '1.9.9'), true);
+  assert.equal(isNewer('1.2', '1.2.0'), false);
+  assert.equal(isNewer(null, '1.2.3'), false);
+  assert.equal(isNewer('garbage', '1.2.3'), false);
+});
+
+test('单轨判定：整包比线上旧才装', () => {
+  assert.equal(decideVersion({ current: '2.0.0', remote: '2.0.1' }), true);
+  assert.equal(decideVersion({ current: '2.0.1', remote: '2.0.1' }), false);
+  assert.equal(decideVersion({ current: '2.0.2', remote: '2.0.1' }), false);
+  assert.equal(decideVersion({ current: '2.0.0', remote: null }), false);
+});
+
+test('装完必须重启：用户已在退出时不跟安装器抢文件', () => {
+  assert.equal(shouldRelaunchAfterInstall({ installed: true, quitting: false }), true);
+  assert.equal(shouldRelaunchAfterInstall({ installed: true, quitting: true }), false);
+  assert.equal(shouldRelaunchAfterInstall({ installed: false, quitting: false }), false);
+});
+
+test('挑安装包：优先 latest.yml 的 path，绝不给 blockmap', () => {
+  const assets = [
+    { name: 'latest.yml' },
+    { name: 'GAF-Setup-2.0.1.exe' },
+    { name: 'GAF-Setup-2.0.1.exe.blockmap' },
+    { name: 'SHA256SUMS' },
+  ];
+  assert.equal(pickInstallerAsset(assets), 'GAF-Setup-2.0.1.exe');
+  assert.equal(pickInstallerAsset(assets, 'GAF-Setup-2.0.1.exe'), 'GAF-Setup-2.0.1.exe');
+  // prefer 指向不存在的资产时退回后缀筛，而不是返回 null
+  assert.equal(pickInstallerAsset(assets, 'nope.exe'), 'GAF-Setup-2.0.1.exe');
+  // 没有 exe 就没有可下的安装包
+  assert.equal(pickInstallerAsset([{ name: 'latest.yml' }]), null);
+});
+
+test('更新偏好：缺键逐个兜底，坏间隔回白名单默认值', () => {
+  assert.deepEqual(normalizeUpdatePrefs(undefined), UPDATE_PREF_DEFAULTS);
+  assert.deepEqual(normalizeUpdatePrefs(null), UPDATE_PREF_DEFAULTS);
+  // 老配置文件里只有一部分键：缺的必须回默认值，而不是留 undefined
+  // （undefined 在 `if (!prefs.autoInstallOnQuit)` 里是假，会把"开着自动装"静默关掉）
+  assert.deepEqual(normalizeUpdatePrefs({ autoDownload: true }), {
+    ...UPDATE_PREF_DEFAULTS,
+    autoDownload: true,
+  });
+  // 类型不对的键同样回默认值
+  assert.equal(normalizeUpdatePrefs({ autoInstallOnQuit: 'yes' }).autoInstallOnQuit, true);
+  assert.equal(normalizeUpdatePrefs({ checkIntervalMinutes: 7 }).checkIntervalMinutes, 360);
+  assert.equal(normalizeUpdatePrefs({ checkIntervalMinutes: 30 }).checkIntervalMinutes, 30);
+});

@@ -16,14 +16,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   readFile: (filePath: string) => ipcRenderer.invoke('read-file', filePath),
   getServerStatus: () => ipcRenderer.invoke('get-server-status'),
 
-  onUpdateAvailable: (callback: (info: { version: string; releaseNotes: unknown }) => void) => {
-    ipcRenderer.on('update-available', (_event, info) => callback(info));
-  },
-  onUpdateDownloadProgress: (callback: (progress: { percent: number; transferred: number; total: number }) => void) => {
-    ipcRenderer.on('update-download-progress', (_event, progress) => callback(progress));
-  },
-  onUpdateDownloaded: (callback: () => void) => {
-    ipcRenderer.on('update-downloaded', () => callback());
-  },
-  checkForUpdates: () => ipcRenderer.send('check-for-updates'),
+  // 更新链：状态由主进程持有（托盘与设置页看到的是同一份），渲染进程只读不缓存。
+  // 从前这里有三个 `ipcRenderer.on` 订阅，而主进程一个都没发 —— 死代码。
+  getUpdateState: () => ipcRenderer.invoke('get-update-state'),
+  checkForUpdates: () => ipcRenderer.invoke('check-update'),
+  downloadUpdate: () => ipcRenderer.invoke('download-update'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+  openLogFile: () => ipcRenderer.invoke('open-log-file'),
 });
