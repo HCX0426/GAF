@@ -8,16 +8,31 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 from typing import Any
 
 from django.conf import settings
 from django.http import HttpResponse
-from rest_framework.response import Response
 
 from gaf_core.error_codes import ErrorCode
 from gaf_core.perf_monitor import Timer
 
 logger = logging.getLogger(__name__)
+
+
+def _is_drf_response(response: Any) -> bool:
+    """判断是不是 DRF 的 ``Response``，且不为此导入 DRF。
+
+    本模块在 Django ``MIDDLEWARE`` 里，``get_asgi_application()`` 会立刻导入它。
+    顶层 ``from rest_framework.response import Response`` 会把
+    ``rest_framework.serializers``（约 200ms）拉进 ASGI 启动路径。而
+    ``rest_framework.response`` 没被导入时，内存里不可能存在它的 ``Response``
+    实例，所以直接看 ``sys.modules`` 就够了，不导入也能给出正确答案。
+    """
+    module = sys.modules.get("rest_framework.response")
+    if module is None:
+        return False
+    return isinstance(response, module.Response)
 
 
 class PerfMiddleware:
@@ -86,7 +101,7 @@ class UnifiedResponseMiddleware:
 
     @staticmethod
     def _is_json_response(response: HttpResponse) -> bool:
-        if isinstance(response, Response):
+        if _is_drf_response(response):
             # DRF responses are JSON once rendered; skip the content-type check
             # so we can wrap them even before rendering happens.
             return True
@@ -95,7 +110,7 @@ class UnifiedResponseMiddleware:
 
     @staticmethod
     def _parse_payload(response: HttpResponse) -> Any | None:
-        if isinstance(response, Response):
+        if _is_drf_response(response):
             # DRF keeps the decoded data object even after rendering.
             return response.data
         try:
@@ -123,7 +138,7 @@ class UnifiedResponseMiddleware:
 
     @staticmethod
     def _apply_payload(response: HttpResponse, payload: dict[str, Any]) -> None:
-        if isinstance(response, Response):
+        if _is_drf_response(response):
             response.data = payload
             if getattr(response, "accepted_renderer", None) is not None:
                 response.render()

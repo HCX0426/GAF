@@ -28,6 +28,15 @@ class GafCoreConfig(AppConfig):
         install_db_query_timing()
         install_celery_task_timing()
 
+        # Celery 的 current app 必须在这里就位，且早于任何 ``@shared_task``
+        # 模块被导入。``config/__init__.py`` 已不再导入 ``config.celery``
+        # （那会让每个 ``config.*`` 导入都背上整个 celery），若没人先把
+        # ``gaf`` app 设为 current，celery 在第一个 ``shared_task`` 注册时
+        # 会 fallback 到自带的默认 app —— broker 变回 amqp ``localhost:5672``，
+        # ``.delay()`` 全部连不上。``django_celery_beat`` 已经加载了
+        # ``celery.app``，这里补上只多十几毫秒（实测约 15ms）。
+        import config.celery  # noqa: F401  # 副作用: 设为 current app
+
         # Single-machine deployments run no Celery Beat; the in-process
         # scheduler runs the same beat_schedule table instead. It is gated
         # internally (off in tests / management commands / reload parent).
