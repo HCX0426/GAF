@@ -57,6 +57,21 @@ REDIS_CHANNEL_BACKEND = "channels_redis.core.RedisChannelLayer"
 MEMORY_CHANNEL_BACKEND = "channels.layers.InMemoryChannelLayer"
 
 
+def channel_layer_config(
+    decision: ChannelLayerDecision, host: str, port: int
+) -> dict | None:
+    """``CHANNEL_LAYERS['default']['CONFIG']`` —— 内存档返回 ``None``。
+
+    只有 Redis 后端认 ``hosts``。``InMemoryChannelLayer`` 会把多余的关键字
+    透传给 ``BaseChannelLayer.__init__`` (只认 expiry/capacity/channel_capacity),
+    带上就是每次广播抛 "unexpected keyword argument 'hosts'" —— 没装 Redis 的
+    机器 (安装包的全部目标机器) WebSocket 推送全挂, 只剩 HTTP 能用。
+    """
+    if decision.degraded:
+        return None
+    return {"hosts": [(host, port)]}
+
+
 # ---------------------------------------------------------------- SECRET_KEY
 
 

@@ -40,7 +40,7 @@ Redis / Python / Node。装完双击图标就能用。
 双击桌面图标，Electron 会：
 
 1. 建单实例锁（已经在跑就只把窗口提到前台，不会再起第二个后端）。
-2. 首次启动跑一次数据库迁移，建 `db.sqlite3`。
+2. 首次启动跑一次数据库迁移，在 `%APPDATA%\GAF\` 下建 `db.sqlite3`。
 3. 起 daphne（`127.0.0.1:8000`），它**同源托管** API 和前端页面。
 4. 等 `/api/v2/system/healthz/` 回 200 后开窗口。
 
@@ -53,12 +53,17 @@ Redis / Python / Node。装完双击图标就能用。
 
 | 内容 | 位置 |
 |------|------|
-| 数据库 | `<安装目录>\resources\app\backend\db.sqlite3` |
-| 截图 / 媒体 | `<安装目录>\resources\app\backend\media\` |
+| 数据库 | `%APPDATA%\GAF\db.sqlite3` |
+| 截图 / 媒体 | `%APPDATA%\GAF\media\` |
 | 应用配置（服务器地址、托盘、自启） | `%APPDATA%\GAF\config.json` |
 | 运行日志 / 调试产物 | `%APPDATA%\GAF\debug\` |
 
-日志刻意不落安装目录：装到 `Program Files` 时那里是只读的，写不进去。
+可写的东西**一律不落安装目录**：一是装到 `Program Files` 时那里只读，写不进去；
+二是覆盖安装会整个换掉 `resources\`，卸载时 NSIS 会删安装目录——库和截图留在
+那里就会连人一起没。安装目录下的 `resources\` 只有程序本体。
+
+后端通过 `GAF_DATA_DIR` 拿到这个根（由 Electron 壳注入）；手工跑 daemon 时不设，
+数据仍留在仓库根的 `backend/` 下。
 
 备份就拷 `db.sqlite3` 加 `media\`；恢复时先退出应用再覆盖。
 

@@ -84,6 +84,28 @@ class TestChannelLayer:
         assert decision.degraded is True
         assert any("无法识别" in r.message for r in caplog.records)
 
+    def test_memory_config_carries_no_hosts(self):
+        """内存档不能带 CONFIG: 带了每次广播都抛 TypeError。
+
+        没装 Redis 的机器 (安装包的全部目标机器) 走的就是这一档, 起一次 layer
+        就能复现, 所以这里真起一次而不是只比字典。
+        """
+        decision = rd.resolve_channel_layer("memory", "127.0.0.1", 6379)
+        config = rd.channel_layer_config(decision, "127.0.0.1", 6379)
+        assert config is None
+
+        from channels.layers import InMemoryChannelLayer
+        from asgiref.sync import async_to_sync
+
+        layer = InMemoryChannelLayer(**({"CONFIG": config} if config else {}))
+        async_to_sync(layer.send)("probe-channel", {"type": "probe"})
+
+    def test_redis_config_points_at_configured_host(self):
+        decision = rd.resolve_channel_layer("redis", "10.0.0.5", 6380, probe=lambda h, p: True)
+        assert rd.channel_layer_config(decision, "10.0.0.5", 6380) == {
+            "hosts": [("10.0.0.5", 6380)]
+        }
+
     def test_probe_tcp_returns_false_for_closed_port(self):
         assert rd.probe_tcp("127.0.0.1", 6399, timeout=0.05) is False
 

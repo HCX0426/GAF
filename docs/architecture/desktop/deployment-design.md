@@ -248,10 +248,16 @@ schtasks /Create /TN "GAF" /TR "python D:\code\GAF\scripts\gaf_daemon.py start" 
 
 | 对象 | 路径 | 频率 | 保留 |
 |------|------|------|------|
-| SQLite 数据库 | `backend/db.sqlite3`（含 `-wal` / `-shm`） | 每日（内置定时任务） | 7 份 |
-| 资源包 | `resources/` | 手动/每周 | 4 周 |
+| SQLite 数据库 | `<数据根>/db.sqlite3`（含 `-wal` / `-shm`） | 每日（内置定时任务） | 7 份 |
+| 截图 / 媒体 | `<数据根>/media/` | 随库 | — |
+| 资源包 | `resources/`（代码仓的一部分，随版本走） | 手动/每周 | 4 周 |
 | 调试产物 | `debug/` | 按需 | 90 天（`DEBUG_ARCHIVE_RETENTION_DAYS`） |
 | 配置 | `.env` | 手动 | — |
+
+**数据根**：打包态由 Electron 壳注入 `GAF_DATA_DIR` = `%APPDATA%\GAF`，开发态
+不设、退化成仓库根（即 `backend/`）。库、截图刻意不落安装目录：覆盖安装会整个
+换掉 `resources/`，卸载时 NSIS 会删安装目录。`resources/` 本身是可写的用户
+资产（资源包），不属于安装产物。
 
 **内置定时备份**：`beat_schedule` 里有 `scheduled-backup`（每天 02:30 全量快照存到
 `MEDIA_ROOT/backups/`，保留 7 份），由 §2.2 的进程内调度器执行，不需要额外配置。
@@ -282,7 +288,7 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 ```
 1. python scripts/gaf_daemon.py stop
 2. 新机器跑 setup-dev-env.ps1（装环境）
-3. 拷 backend/db.sqlite3 + resources/ + .env 过去
+3. 拷 `<数据根>/db.sqlite3` + `<数据根>/media/` + resources/ + .env 过去
 4. 跑一次 manage.py migrate（新版本可能有新迁移）
 5. python scripts/gaf_daemon.py start
 ```
@@ -293,7 +299,7 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 
 ```
 1. 停全部服务
-2. 用最近一次备份覆盖 db.sqlite3（-wal / -shm 一并删掉，让 SQLite 重建）
+2. 用最近一次备份覆盖 `<数据根>/db.sqlite3`（-wal / -shm 一并删掉，让 SQLite 重建）
 3. 恢复 resources/
 4. 启动 → 验证设备列表与任务历史
 ```

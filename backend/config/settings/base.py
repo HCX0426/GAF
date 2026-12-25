@@ -9,6 +9,12 @@ from config.settings import runtime_defaults
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
+# 数据根 (库、截图、备份)。安装包形态由 Electron 壳注入 GAF_DATA_DIR
+# (= %APPDATA%\GAF), 否则跟着安装目录走会出事: 覆盖安装整目录替换
+# resources/, 卸载时 NSIS 删安装目录 —— 库和截图都会一起没。开发态不设,
+# 仍用仓库根, 与 DEBUG_DIR 同一套取舍。
+DATA_DIR = Path(os.getenv("GAF_DATA_DIR") or BASE_DIR)
+
 load_dotenv(BASE_DIR.parent / ".env")
 
 # 装到别人机器上时 .env 里大概率还是仓库里的占位密钥 —— 那是公开的, 等于
@@ -103,7 +109,7 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": os.getenv("DB_ENGINE", "django.db.backends.sqlite3"),
-        "NAME": os.getenv("DB_NAME", BASE_DIR / "db.sqlite3"),
+        "NAME": os.getenv("DB_NAME", str(DATA_DIR / "db.sqlite3")),
         # 单机安装: SQLite + WAL, 本机并发 < 100 场景
         # WAL 模式: 读写并发不阻塞, 写性能 ~1000 TPS
         # synchronous=NORMAL: 崩溃时可能丢最后一两个事务, 单机可接受
@@ -152,7 +158,7 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = DATA_DIR / "media"
 
 # ---------- Debug directory (N194 归一化, 2026-07-28) ----------
 # Root for ALL per-execution debug artifacts (backend + agent): run.log,
@@ -351,10 +357,14 @@ CHANNEL_LAYER_DECISION = runtime_defaults.resolve_channel_layer(
     CHANNEL_LAYERS_PORT,
 )
 
+_CHANNEL_CONFIG = runtime_defaults.channel_layer_config(
+    CHANNEL_LAYER_DECISION, CHANNEL_LAYERS_HOST, CHANNEL_LAYERS_PORT
+)
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": CHANNEL_LAYER_DECISION.backend,
-        "CONFIG": {"hosts": [(CHANNEL_LAYERS_HOST, CHANNEL_LAYERS_PORT)]},
+        # 内存档没有 CONFIG (原因见 channel_layer_config)。
+        **({"CONFIG": _CHANNEL_CONFIG} if _CHANNEL_CONFIG else {}),
     }
 }
 
