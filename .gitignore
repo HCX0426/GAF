@@ -62,6 +62,10 @@ frontend/.npm-cache/
 # Electron
 frontend/electron-builder.yml
 frontend/release/
+desktop/release/
+
+# 安装包里的便携 Python 运行时 (scripts/build-runtime.ps1 现场铺, 不进仓库)
+runtime/
 
 # Coverage
 htmlcov/
