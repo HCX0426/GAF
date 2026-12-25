@@ -92,8 +92,10 @@ python dev-skills/scripts/gate.py --manifest gate-manifest.json --ci     # CI �
 python scripts/bootstrap/check_session_active.py --create
 python scripts/bootstrap/check_session_active.py --check
 
-# check_3step_evidence.py: 验证 3 步 evidence 完整 (M0.J)；2026-12-25 起不在 commit 热路径，手动跑
-python scripts/hooks/check_3step_evidence.py
+# check_evidence_completeness.py: 证据链唯一闸门 (三件套 + 占位符 + 历史目录)
+# 加 --require-runnable 时 "## Verification" 段没可执行命令也判失败
+python scripts/hooks/check_evidence_completeness.py
+python scripts/hooks/check_evidence_completeness.py --require-runnable
 
 # check_lessons_updated.py: lessons frontmatter 校验 (M0.B)
 python scripts/hooks/check_lessons_updated.py

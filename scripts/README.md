@@ -218,7 +218,7 @@ Run with: `.venv\Scripts\python.exe -m pytest scripts/tests/`.
 | ------------------------------------------- | -------------------------------------------------------------------------------- |
 | `tests/test_gaf_commit_wrapper.py`          | `gaf-commit.sh` session/audit + `--no-verify` rejection logic                                       |
 | `tests/test_session_active.py`              | `check_session_active.py` 24h TTL binding                                        |
-| `tests/test_check_3step_evidence.py`        | 3-step evidence validator rules                                                  |
+| `tests/test_check_evidence_completeness.py` | evidence triplet + placeholder + runnable-command + history scan rules            |
 | `tests/test_check_git_status_after_hook.py` | N105 MM-state detector                                                           |
 | `tests/test_extract_lessons.py`             | lesson extractor frontmatter generation                                          |
 | `tests/test_cross_language_parser.py`       | `source_parser.py` multi-language parsing                                        |

@@ -60,7 +60,7 @@ last_updated: 2026-12-23
 | [`specs/`](specs/) | 跨设计文档的 spec 索引 + 已归档 spec |
 | [`archive/`](archive/) | 归档文件：技术债详情、已完成功能、健康报告、spec-context 承载体 |
 | [`health/`](health/) | 月度健康检查指南 (`procedure.md`) |
-| [`reference/`](reference/) | 参考资料：技术栈、数据流、CLI 速查、已知陷阱总结 |
+| [`reference/`](reference/) | 参考资料：技术栈、数据流、CLI 速查、已知陷阱总结、[待办清单](reference/backlog.md) |
 
 ## 顶层文件
 

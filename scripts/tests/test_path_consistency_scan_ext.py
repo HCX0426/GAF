@@ -51,7 +51,7 @@ def test_scan_file_detects_script_ref_in_yaml(tmp_path: Path) -> None:
         "  - repo: local\n"
         "    hooks:\n"
         "      - id: demo\n"
-        "        entry: python scripts/hooks/check_3step_evidence.py\n",
+        "        entry: python scripts/hooks/check_lessons_updated.py\n",
         encoding="utf-8",
     )
 
@@ -60,7 +60,7 @@ def test_scan_file_detects_script_ref_in_yaml(tmp_path: Path) -> None:
     categories = [cat for _line, _literal, cat in hits]
     literals = [literal for _line, literal, _cat in hits]
     assert "script_ref" in categories
-    assert "scripts/hooks/check_3step_evidence.py" in literals
+    assert "scripts/hooks/check_lessons_updated.py" in literals
 
 
 def test_wrong_subdir_in_yaml_is_reported_as_error(tmp_path: Path) -> None:
@@ -68,7 +68,7 @@ def test_wrong_subdir_in_yaml_is_reported_as_error(tmp_path: Path) -> None:
     # 负例里的错误路径在运行时拼出来：本文件自身也会被 check_path_consistency
     # 扫描，写成字面量会让「故意写错的样例」被当成真的漂移报出来（首次提交时
     # 门禁正是这样抓到它的）。
-    wrong_path = "/".join(("scripts", "check_3step_evidence.py"))
+    wrong_path = "/".join(("scripts", "check_lessons_updated.py"))
     yml = tmp_path / "ci.yml"
     yml.write_text(
         "jobs:\n"
@@ -83,4 +83,4 @@ def test_wrong_subdir_in_yaml_is_reported_as_error(tmp_path: Path) -> None:
 
     assert error_count == 1
     assert "script path drift" in messages[0]
-    assert "scripts/hooks/check_3step_evidence.py" in messages[0]
+    assert "scripts/hooks/check_lessons_updated.py" in messages[0]

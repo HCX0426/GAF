@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (新增 TD-441/442, TD-439 已解决待归档; 现 8 条活跃: TD-426/427/437/438/439/440/441/442)"
+last_updated: "2026-12-26 (TD-438/439 归档; 现 6 条活跃: TD-426/427/437/440/441/442)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-26 (新增 TD-441/442, TD-439 已解决待归档; 现 8 �
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 7 项待办 (TD-426/427/437/438/440/441/442) + ✅ 1 项已解决待归档 (TD-439)
+> **状态**: 🔧 6 项待办 (TD-426/427/437/440/441/442)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -102,35 +102,6 @@ last_updated: "2026-12-26 (新增 TD-441/442, TD-439 已解决待归档; 现 8 �
 
 ---
 
-## TD-438: 两组重复钩子待合并 (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P3（不影响功能，纯去重）
-- **登记时间**: 2026-12-26
-- **来源**: 文档/规则清洗时核对 `scripts/hooks/` 清单，发现两组钩子职责重叠
-- **症状**: 两组钩子各守一半重叠判据：
-  - `check_3step_evidence.py`（302 行）vs `check_evidence_completeness.py`（252 行）— 都在校验证据链完整性
-  - `check_big_change_hook.py`（118 行）vs `check_spec_context.py`（355 行）— 都在校验大改动是否带 spec/context
-- **根因**: 不同时期各自加钩子，后来者未合并前者判据
-- **影响**: 同一改动被两套规则各判一次，口径不一致时结论互相打脸；维护要改两处
-- **修复方案**: 每组保留判据更全的那个（证据组取 `check_3step_evidence`、spec 组取 `check_spec_context`），把另一组的独有判据并进去后删掉被合并的钩子，同步改 `.pre-commit-config.yaml` / `gaf_governance_batch.py` CHECKS
-- **验证标准**: 两组各只剩 1 个钩子；门禁总数与合并前一致（被并判据不丢）；pre-commit 热路径全绿
-## TD-439: 出站 LLM 请求未绕系统代理 (✅ 已解决, 待归档)
-
-- **状态**: ✅ 已解决（就地标记，等本轮提交后随归档脚本迁到 `fixed-tech-debt.md`；条目保留在原位，便于与下面的登记对照）
-- **优先级**: P2（本机网关 + 系统代理并存时会整路失败）
-- **登记时间**: 2026-12-26
-- **来源**: 对照 magpie 上游 `docs/integrating.md` 核对 LLM 出站路径
-- **症状**: `gaf_ai/qa_llm_client.py` 的两发 `requests.post` 都吃 `HTTP_PROXY` / `HTTPS_PROXY`。本机网关是 `127.0.0.1:3425`，机器上开了代理时这一发会被送进代理，网关回连不上或 502，报错却是"模型不可用"，看不出是代理的锅。
-- **根因**: 出站没有统一的会话构造，每个调用点自己 `requests.post`，漏了 `trust_env=False`
-- **影响**: 用量与降级原因都会误导排查；rolecard-agent 侧已有 `base/outbound.py` 收口，本仓没有
-- **修复方案（已执行）**: 四处 `requests.*` 直接加 `trust_env=False`，不另建会话层 —— 调用点只有四处，`requests` 的 `trust_env` 就是为这件事准备的；再包一层 Session 只是多一个文件。`gaf_ai/qa_llm_client.py` 两发 `requests.post`（`chat` / `stream_chat`）、`settings/views.py` 探活与拉目录两发 `requests.get`。设置页那两发同时补上 `Authorization: Bearer magpie-gaf`（取自 `gaf_ai.magpie_gateway.MAGPIE_APP_KEY`），探活与跑模型那一发在用量页归到同一笔。
-- **验证标准（已核）**: 新增 `backend/settings/tests/test_llm_provider.py::TestMagpieSettingsPath::test_probe_and_catalog_skip_system_proxy` 断言两发都带 `trust_env=False` 与 `Bearer magpie-gaf`
-- **不做**: `backend/accounts/oauth_views.py` 的 4 处 `requests.*` 是真公网 OAuth，走系统代理是用户想要的，不动
-- **何时修**: 已修
-
----
-
 ## TD-440: 模型目录下拉一次拉全就覆盖用户已选项 (🔧 待修)
 
 - **状态**: 🔧 待修
@@ -185,7 +156,7 @@ last_updated: "2026-12-26 (新增 TD-441/442, TD-439 已解决待归档; 现 8 �
 - **补核发现并已修**:
   - 空 key 兜底一律 `not-needed`：设置页目录请求报 `Bearer magpie-gaf`（记作 `gaf`），跑模型那一发报 `not-needed`，同一应用在用量页分成两笔。修法：端口/路径/应用名收进 `gaf_ai/magpie_gateway.py` 单处定义，`magpie_api_key()` 按端点决定空 key 兜底（`gaf_ai/agent/llm_adapter.py`、`gaf_ai/llm_service.py` 两路都改走它）。
   - 探活只校验 `name`：任何回 `{"name":"magpie"}` 的占位服务都被当网关，到拉目录才炸。修法：`name` 与 `version` 都要有。
-- **仍未跟的上游面**（记在 TD-439/440 与下面"刻意未跟"里，不是遗漏）：
+- **仍未跟的上游面**（记在 TD-440 与下面"刻意未跟"里，不是遗漏）：
 - **上游逐条对齐情况**: 端口读 `settings.json` 的 `port`、缺省 3425；`GET /api/hello` 探活 ≤1s 且失败静默降级；`XDG_CONFIG_HOME/magpie` 优先、否则 `~/.config/magpie`（不用 `%APPDATA%`）；该文件只读；key 预填 `magpie-<应用名>`；网关作为**新增一档**供应商、不替换用户原有供应商；base 归一到 `/v1` 并砍掉精确后缀；免费路由 `group/cheap-first` 当普通模型名用、不抬 `max_tokens`。
 - **实测**: 本机网关在线（`/api/hello` 回 `{"name":"magpie","version":"0.1.7463"}`）；`/v1/models` 返 14 条，首条 `group/cheap-first` 带 `display_name` / `context_window:512000` / `max_output_tokens:128000` / `reasoning_levels` / `modalities`，两个项目读的字段都在；`group/cheap-first` 在 `max_tokens=4096` 下回 200。
 - **刻意未跟的上游新面**（不是欠债，是取舍）：`?kind=image,video,…` 分类（rolecard 侧按用途分档，另记）、`?format=text`、`/v1/models/{id}`、`X-Magpie-Session` / `X-Magpie-Account`、`/v1/magpie/*`（route/quotas/usage/limit）、`/v1/magpie/native/<provider>/<path>`、`POST /v1/magpie/usage/requests`、推理档位（`reasoning_levels`）。理由：两个项目只发 chat 请求、不做多模态与用量台账；要扩时按上游文档加，别自己发明字段。
@@ -202,4 +173,4 @@ last_updated: "2026-12-26 (新增 TD-441/442, TD-439 已解决待归档; 现 8 �
   3. `ci.yml` 重写: 触发只剩 `workflow_dispatch`; 删 backend 的 `submodules` 与 `DEV_SKILLS_TOKEN`（拿不到私有仓权限, 这条路本机无解）; job 收窄为 `cold-install`（干净 Windows 从零装依赖 + `compileall` + `import backend, worker` 冒烟）与 `frontend`（`npm ci` + `lint` + `build`）。本地门禁已覆盖的 pytest / vitest 不再在 CI 重复。
   4. `docs/architecture/cross-cutting/pre-commit-stages.md` §4 同步: 兜底从「CI 的 backend/frontend job」改成「本地 `gate.py --full` 的 `frontend-lint` / `frontend-build` 步」, 并写明 CI 为何不再产出信号。
 - **验证**: `gate.py --manifest gate-manifest.json --full` 六步全过; `npx eslint . --quiet` 零错误; `npx tsc -b` 零错误; `scripts/tests/` 605 passed。
-- **刻意不动**: `.pre-commit-config.yaml` 的三组钩子（commit 热路径 + pre-push 重活）职责已分工清楚; TD-438 记的两组重复钩子仍在待办里, 不在本轮。
+- **刻意不动**: `.pre-commit-config.yaml` 的三组钩子（commit 热路径 + pre-push 重活）职责已分工清楚。原先 TD-438 记的两组重复钩子已于 2026-12-26 处理（证据组已合并、spec 组评估为链式依赖不合并），见 `fixed-tech-debt.md`。

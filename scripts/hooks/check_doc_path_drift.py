@@ -393,7 +393,7 @@ WHITELIST_FRAGMENTS = [
     # Hook 自身 (定义 FORBIDDEN_PATTERNS 字符串, 不能不写旧路径):
     "scripts/hooks/check_doc_path_drift.py",
     # docstring/注释中的旧路径示例 (作为说明, 非真实路径):
-    "scripts/hooks/check_3step_evidence.py",  # docstring 含 <date>-<task> 格式说明
+    "scripts/hooks/check_evidence_completeness.py",  # docstring 含 <date>-<task> 格式说明
     # governance 检查器代码 (含 `", "` 路径列表分隔符, 非真实路径引用):
     "scripts/governance/check_dimensions/d1_overlap.py",
     "scripts/governance/check_dimensions/d5_frontmatter.py",

@@ -87,7 +87,9 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     # .ai-memory/evidence/active/<date>-<task>/」已无规则来源（rules/project_rules.md
     # 只剩「大阶段完成必跑 3 步验证」，没有每日证据目录要求），实际效果是每次
     # commit 都要先补一个占位目录才放行。占位符扫描已并入 check_evidence_completeness
-    # （同一批 active/ 目录，读一次文件同时判存在性/大小/占位符），脚本保留供手动跑。
+    # （同一批 active/ 目录，读一次文件同时判存在性/大小/占位符）。
+    # 2026-12-26 该脚本已删除，其余判据（可执行命令/历史占位符/模板齐全）
+    # 全部并入 check_evidence_completeness，证据链只剩这一个闸门。
     ("hooks.check_lessons_updated", "main", [], "lessons front-matter"),
     # 2026-12-24 摘除：check_spec_consistency / check_tier_alignment 恒返回 0
     # （前者只对 docs/specs/legacy-trae/ 打印 ⚠️，后者是纯提示），挂在热路径上

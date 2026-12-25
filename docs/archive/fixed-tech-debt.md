@@ -179,6 +179,8 @@ last_updated: "2026-12-26 (TD-436 闭环: 模块 README 补「不管什么」+ �
 | [TD-432](#L) | magpie 网关接入对齐官方 integrating.md —— XDG 路径 / 目录字段透传 / 只读约定 (✅ FIXED — 2026-12-25) |
 | [TD-433](#L) | magpie 跑模型那一发没带网关 key, Usage 归因落到 SDK 名 (✅ FIXED — 2026-12-25, 前端选 magpie 预填 magpie-gaf + 回归用例) |
 | [TD-435](#L) | LLM 供应商接入只对齐了 magpie 文档的一半 — 推理档与模型类别没透传 (✅ FIXED — 2026-12-25, 多协议后缀落地; 推理档刻意不做, 只拉 chat 留痕) |
+| [TD-438](#L) | 两组重复钩子待合并 (✅ FIXED — 2026-12-26, 证据组并入 check_evidence_completeness 后删除 check_3step_evidence; spec 组评估为链式依赖不合并) |
+| [TD-439](#L) | 出站 LLM 请求未绕系统代理 (✅ FIXED — 2026-12-26, 四处 requests 加 trust_env=False; OAuth 那 4 处刻意不动) |
 
 ## TD-423: LLM 多服务商 Provider 配置缺失 + AI 页签分组混乱 (✅ FIXED — 2026-09-01)
 
@@ -1335,5 +1337,39 @@ last_updated: "2026-12-26 (TD-436 闭环: 模块 README 补「不管什么」+ �
 - **修复方案（已执行）**: ① 18 份 app README 把「不管」提升为独立小节「## 不管什么」，各写 2-3 条边界（内容取自各模块 README 已有的「职责 / 依赖 / 数据模型」，不新增判断）；② 新增 `backend/certs/README.md` 与 `backend/config/README.md`，照同一七节模板；③ `backend/README.md` 补「分派口径」一段、修正 `config/settings` 的文件列表、补 `certs` / `tests` 与纯数据目录的归属、新增模块检查清单的第 3 步要求「不管什么不能空」；④ 顺手修正 `accounts` 的测试计数（6 → 5，实测 `backend/accounts/tests/test_*.py`）。**不做**：不按文件数拆模块；不把功能视角（业务流程、时序）写进模块 README，那留在架构总览
 - **验证标准（已核）**: `backend/` 下 20 个模块目录都有 `README.md` 且「## 不管什么」非空（每份 ≥ 2 条）；`backend/README.md` 的模块一览 19 行 = 18 个 app + `backend/tests`；`scripts/hooks/check_doc_path_drift.py` 0 violation
 - **遗留（未做，登记在 `backend/README.md`「已知冗余与重叠」）**: 「数据模型」一节与「接口」有小幅重复表述；`executions` 空壳待合并
+
+---
+
+## TD-438: 两组重复钩子待合并 (✅ FIXED — 2026-12-26)
+
+- **状态**: ✅ FIXED
+- **优先级**: P3（不影响功能，纯去重）
+- **登记时间**: 2026-12-26
+- **来源**: 文档/规则清洗时核对 `scripts/hooks/` 清单，发现两组钩子职责重叠
+- **症状**: 两组钩子各守一半重叠判据：
+  - `check_3step_evidence.py`（302 行）vs `check_evidence_completeness.py`（252 行）— 都在校验证据链完整性
+  - `check_big_change_hook.py`（118 行）vs `check_spec_context.py`（355 行）— 都在校验大改动是否带 spec/context
+- **根因**: 不同时期各自加钩子，后来者未合并前者判据
+- **影响**: 同一改动被两套规则各判一次，口径不一致时结论互相打脸；维护要改两处
+- **修复方案（已执行）**:
+  - **证据组：合并后删前者**。`check_3step_evidence` 早已在 2026-12-25 从 `CHECKS` 摘除（核心判据「当天必须建 `evidence/active/<date>-<task>/`」已无规则来源），占位符扫描此前已并入 `check_evidence_completeness`。本轮把**剩余三项独有判据**一并搬过去：① `## Verification` 段必须含可执行命令（正则 `RUNNABLE_HINT`，默认 WARNING，`--require-runnable` 才 ERROR —— 保住原 `--strict` 语义但不给热路径凭空加硬拦）；② 历史证据（`evidence/archived/YYYY-MM/` + `evidence/` 根下遗留目录）也扫占位符，只查这一项（历史目录已冻结，不再要求补缺文件）；③ `evidence/templates/` 存在时必须三模板齐全。**刻意不搬**「当天必须存在 `<today>-<task>` 目录」那条 —— 它的规则来源已被删除，搬过去等于复活一条无依据的硬拦。随后删除脚本 + 11 条旧测试，引用点改 7 处（`gaf_governance_batch` 注释、`check_path_consistency` 映射表、`check_doc_path_drift` 白名单、`scripts/README` 测试表、`cli-cheatsheet`、`tech-stack`、`test_path_consistency_scan_ext` 的样例文件名）。
+  - **spec 组：评估后不合并**。两者不是重复实现，是**链式依赖**：`check_spec_context.main()` 先调 `check_big_change_staged()`，非大改动或 B2 evidence 无效就直接 `return 0`，那条硬拦由排在 CHECKS 更前面的 `check_big_change_hook` 承担。合并会丢掉这个顺序保证，所以保留两份，并在 `check_spec_context.py` 的 docstring 里写清上下游关系（免得下个 agent 重开）。另：`scripts/check_big_change.py --staged --acknowledge` 是**手动**写 B2 evidence 的工具，不进 hook 注册表，与这两者都不同一件事。
+- **验证标准（已核）**: 证据链只剩 `check_evidence_completeness` 一个闸门且热路径行为不变（默认仍 exit 0，`--require-runnable` 才拦）；新测试 10 条覆盖合并后全部规则；`scripts/tests/` 全量绿（仅既存 RAG 预热性能红）；`check_path_consistency` 0 error；`check_doc_path_drift` 0 violation
+- **顺带**: `docs/reference/backlog.md` 新增「待清冗余钩子与 CI」一节，把其余过时/重复/不会触发的钩子登记成待办（本轮只登记，不删）
+
+---
+
+## TD-439: 出站 LLM 请求未绕系统代理 (✅ FIXED — 2026-12-26)
+
+- **状态**: ✅ FIXED
+- **优先级**: P2（本机网关 + 系统代理并存时会整路失败）
+- **登记时间**: 2026-12-26
+- **来源**: 对照 magpie 上游 `docs/integrating.md` 核对 LLM 出站路径
+- **症状**: `gaf_ai/qa_llm_client.py` 的两发 `requests.post` 都吃 `HTTP_PROXY` / `HTTPS_PROXY`。本机网关是 `127.0.0.1:3425`，机器上开了代理时这一发会被送进代理，网关回连不上或 502，报错却是「模型不可用」，看不出是代理的锅。
+- **根因**: 出站没有统一的会话构造，每个调用点自己 `requests.post`，漏了 `trust_env=False`
+- **影响**: 用量与降级原因都会误导排查；rolecard-agent 侧已有 `base/outbound.py` 收口，本仓没有
+- **修复方案（已执行）**: 四处 `requests.*` 直接加 `trust_env=False`，不另建会话层 —— 调用点只有四处，`requests` 的 `trust_env` 就是为这件事准备的；再包一层 Session 只是多一个文件。`gaf_ai/qa_llm_client.py` 两发 `requests.post`（`chat` / `stream_chat`）、`settings/views.py` 探活与拉目录两发 `requests.get`。设置页那两发同时补上 `Authorization: Bearer magpie-gaf`（取自 `gaf_ai.magpie_gateway.MAGPIE_APP_KEY`），探活与跑模型那一发在用量页归到同一笔。
+- **验证标准（已核）**: `backend/settings/tests/test_llm_provider.py::TestMagpieSettingsPath::test_probe_and_catalog_skip_system_proxy` 断言两发都带 `trust_env=False` 与 `Bearer magpie-gaf`
+- **不做**: `backend/accounts/oauth_views.py` 的 4 处 `requests.*` 是真公网 OAuth，走系统代理是用户想要的，不动
 
 ---

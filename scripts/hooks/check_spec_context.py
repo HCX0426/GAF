@@ -11,6 +11,14 @@ The hook is a no-op (exit 0) when:
 
 Otherwise the commit is blocked with a remediation hint.
 
+不是 check_big_change_hook.py 的重复实现（2026-12-26 评估结论，别重开）:
+本 hook 是 B2 之后的**下游**闸门，判的是另一件事——B2 过了之后，这次大改动有没有
+留下 spec-context 承载体（含 N173 用时字段）。两者的顺序是链式的：`main()` 先调
+`check_big_change_staged()`，非大改动或 B2 evidence 无效就直接 `return 0`（那条
+硬拦由 `check_big_change_hook.py` 在 CHECKS 里排在前面承担）。合并会丢掉这个顺序
+保证，所以两者保留各自一份。`scripts/check_big_change.py --staged --acknowledge`
+则是**手动**写 B2 evidence 的工具，不进 hook 注册表。
+
 spec-context 承载体内容要求 (project_rules.md §6 spec-context 承载体条):
 - 用户决策原文 (对话片段)
 - N151 5 步法评估过程
