@@ -95,13 +95,6 @@ if [[ "$MODE" == "full" ]]; then
         echo "⚠️ [$MODE] dev-skills 未挂载,请运行: git submodule update --init dev-skills"
     fi
 
-    # 3.5.6. (C1 治本机制 2026-07-16) Auto-build .ai-memory/ semantic index for hybrid search.
-    # Incremental update (mtime-based); skip if chromadb not installed.
-    if [[ -f "scripts/bootstrap/build_memory_index.py" ]]; then
-        echo "🔧 [$MODE] build_memory_index running (C1 hybrid search)..."
-        "$GAF_ENV_PY" scripts/bootstrap/build_memory_index.py 2>&1 | head -10 || true
-    fi
-
     # 3.6. (2026-12-22 迁移) Verify new-framework mount + project rules
     DEV_SKILLS_OK=$(test -f "dev-skills/AGENTS.md" && echo 1 || echo 0)
     RULES_OK=$(test -f "rules/project_rules.md" && echo 1 || echo 0)

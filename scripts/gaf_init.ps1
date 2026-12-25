@@ -91,12 +91,6 @@ if ($MODE -eq "full") {
         Write-Host "⚠️ [$MODE] dev-skills 未挂载,请运行: git submodule update --init dev-skills"
     }
 
-    # 3.5.6. (C1 治本机制 2026-07-16) Auto-build .ai-memory/ semantic index for hybrid search.
-    if (Test-Path "scripts/bootstrap/build_memory_index.py") {
-        Write-Host "🔧 [$MODE] build_memory_index running (C1 hybrid search)..."
-        & $GafEnvPython scripts/bootstrap/build_memory_index.py 2>&1 | Select-Object -First 10
-    }
-
     # 3.6. (2026-12-22 迁移) Verify new-framework mount + project rules
     $devSkillsOk = Test-Path "dev-skills/AGENTS.md"
     $rulesOk = Test-Path "rules/project_rules.md"

@@ -339,7 +339,7 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 
 **full-only 块额外做**: pre-commit 自动安装 + hook 安装、sync_ai_memory、dev-skills 挂载校验
 (`dev-skills/AGENTS.md` 存在性, 缺失提示 `git submodule update --init dev-skills`)、
-sync_session_context、build_memory_index (C1 hybrid search, chromadb)、
+sync_session_context、
 sync_docs_index --check (90 天 stale 警告)、doc_health_check (7 维度扫描, < 2s)。
 
 ### 9.6 AI 任务工作流 (dev-skills 通用集 + GAF 专属技能)

@@ -581,12 +581,12 @@ def query_semantic(query: str, top_k: int = 5) -> List[Dict[str, object]]:
     """
     collection = _load_chroma_collection()
     if collection is None:
-        print("⚠️  [C1] chromadb 不可用或索引未建, 降级为 fuzzy (跑: python scripts/bootstrap/build_memory_index.py)")
+        print("⚠️  [C1] chromadb 不可用或索引未建, 降级为 fuzzy")
         return []
     try:
         count = collection.count()
         if count == 0:
-            print("⚠️  [C1] gaf_memory collection 为空, 跑: python scripts/bootstrap/build_memory_index.py")
+            print("⚠️  [C1] gaf_memory collection 为空, 降级为 fuzzy")
             return []
         results = collection.query(query_texts=[query], n_results=top_k)
         matches: List[Dict[str, object]] = []
