@@ -353,7 +353,11 @@ def scenario_collaboration(repo: Path) -> tuple[bool, str]:
         sys.path.insert(0, scripts_dir)
     from sync_lock import LockTimeout, SyncLock  # type: ignore[import-not-found]
 
-    lock_path = Path(tempfile.mkstemp(prefix="gaf_collaboration_")[1])
+    # mkstemp 返回的 fd 必须显式关掉: Windows 下被占用的文件 unlink 会静默失败
+    # (suppress 吃掉), 于是每跑一次 e2e 就在 %TEMP% 留一个空的 gaf_collaboration_*。
+    fd, lock_name = tempfile.mkstemp(prefix="gaf_collaboration_")
+    os.close(fd)
+    lock_path = Path(lock_name)
     try:
         with SyncLock(lock_path, timeout=2.0):
             # Lock is held; second attempt must time out.
