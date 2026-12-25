@@ -298,10 +298,7 @@ KNOWN_SCRIPTS: dict[str, str] = {
     "check_env.py": "scripts/bootstrap/",
     # scripts/lessons/
     "promote_lessons.py": "scripts/lessons/",
-    "extract_lessons.py": "scripts/lessons/",
-    "append_lesson_block.py": "scripts/lessons/",
     "weekly_summary.py": "scripts/lessons/",
-    "generate_architecture_mistakes_summary.py": "scripts/lessons/",
     # scripts/hooks/
     "check_lessons_updated.py": "scripts/hooks/",
     "check_git_status_after_hook.py": "scripts/hooks/",
@@ -310,7 +307,6 @@ KNOWN_SCRIPTS: dict[str, str] = {
     # scripts/ (root)
     "check_big_change.py": "scripts/",
     "gaf_init.sh": "scripts/",
-    "gaf-commit.sh": "scripts/",
 }
 
 # Regex to match inline path construction patterns.

@@ -14,12 +14,6 @@ Scope:
       `sync_ai_memory.py` does not falsely match a substring of
       `sync_ai_memory_extra.py`).
 
-Relation to audit_scripts.py:
-    - audit_scripts.py: quarterly audit (stale mtime + frontmatter + README
-      ref). Heavier, run quarterly.
-    - scan_scripts_vs_readme.py: CI basename-set diff. Lightweight, run on
-      every commit. Catches new unregistered scripts immediately.
-
 Exit codes:
     0: All .py scripts registered in README.md.
     1: One or more .py scripts not registered (printed to stdout).
