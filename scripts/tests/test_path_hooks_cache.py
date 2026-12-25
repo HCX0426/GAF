@@ -628,5 +628,41 @@ class PathConsistencyIncrementalScanTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class PathConsistencySkipDirStaleCacheTests(unittest.TestCase):
+    """SKIP_DIRS 里的目录不得被旧缓存重新拉回扫描范围.
+
+    runtime/ 这类构建产物目录加入 SKIP_DIRS 之前, 缓存里已经记着它的文件.
+    增量逻辑把「从清单里消失」当成已删除文件, 于是每次运行都会从缓存里
+    把这些文件取出来重扫一遍, 再写回缓存 —— 跳过等于没生效, 而且会一直
+    报第三方库里的绝对路径.
+    """
+
+    def test_skipped_dir_files_not_resurrected_from_cache(self):
+        tmp = _make_temp_repo({"runtime/site-packages/vendor.py": SAMPLE_PY_WITH_ABS_PATH})
+        try:
+            # 第一次扫描把 SKIP_DIRS 之外的文件写进缓存.
+            self.assertEqual(_run_path_consistency(tmp), 0)
+            cache_file = check_path_consistency._cache_path(tmp)
+            cache = check_path_consistency._load_cache(tmp)
+            self.assertIsNotNone(cache)
+            # 模拟「缓存写在加入 SKIP_DIRS 之前」: 手工塞入 runtime/ 的命中记录.
+            rel = "runtime/site-packages/vendor.py"
+            cache["manifest"][rel] = "0:0"
+            cache["per_file_hits"][rel] = [[1, "C:\\\\Users\\\\developer\\\\app_config.json", "abs"]]
+            import json
+
+            cache_file.write_text(json.dumps(cache), encoding="utf-8")
+
+            # 再跑一次: 该目录的文件既不能被重扫, 也不能留在缓存里.
+            self.assertEqual(_run_path_consistency(tmp), 0)
+            after = check_path_consistency._load_cache(tmp)
+            self.assertNotIn(rel, after["manifest"])
+            self.assertNotIn(rel, after["per_file_hits"])
+        finally:
+            import shutil
+
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()
