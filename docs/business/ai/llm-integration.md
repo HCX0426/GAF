@@ -805,14 +805,20 @@ PRICE_PER_1K_OUTPUT = {
 客户端多于一个时，用 `.with_fallbacks()` 串成链；一个都没配直接抛错，不静默走离线。
 
 **本机 magpie 网关是「首选档的一种端点」，不是第五档**：在设置页把 base 填成
-`http://127.0.0.1:3425`、模型选网关目录里的 `group/cheap-first` 即可，降级链结构不变。
+`http://127.0.0.1:3425/v1`、模型从 `GET /v1/models` 返回的 id 里原样挑一个即可
+（单项模型名，或网关路由分组的 `group/<id>`），降级链结构不变。
 网关端口/配置路径/应用名只在 `backend/gaf_ai/magpie_gateway.py` 定义，别处不要重拼：
 端口读网关自己的 `settings.json`（`$XDG_CONFIG_HOME/magpie/` 或 `~/.config/magpie/`，
 Windows 上也在用户目录，不用 `%APPDATA%`；该文件**只读**）；key 缺省预填
 `magpie-gaf`，用量页据此按本应用记账；探活走 `GET /api/hello` 先认人再 `GET /v1/models`
-拉目录，超时 ≤1 秒，失败静默降级到静态目录（本机没装网关是正常状态，不是故障）。
-免费路由 `group/cheap-first` 与 `*-free` 单项当普通模型名用，不做前缀校验、不按名字推
-计价；`max_tokens` 别抬（子模型上限不一致，过大可能 400）。
+拉目录，失败静默降级到静态目录（本机没装网关是正常状态，不是故障，不报错、不阻塞
+设置页）——这是 magpie 接入规则明写的行为：探不到网关就照常提供应用自带的供应商。
+超时分档，别混用：设置页探活 1 秒（`settings/views.py` 的 `_MAGPIE_TIMEOUT_S`）、
+视觉能力查目录 1 秒（`llm_router._MAGPIE_CATALOG_TIMEOUT_S`）、按目录取输出上限 2 秒
+（`agent/llm_adapter._output_cap`）、真正生成 120 秒（`config/app_info.LLM_REQUEST_TIMEOUT`
+/ `OpenAIClient` 缺省）。
+分组名与 `*-free` 这类单项都当普通模型名用，不做前缀校验、不按名字推计价；
+`max_tokens` 走下面的 4096 兜底与目录封顶，不按模型单独抬（子模型上限不一致，过大可能 400）。
 
 ### 8.2 降级规则
 
@@ -833,7 +839,21 @@ Windows 上也在用户目录，不用 `%APPDATA%`；该文件**只读**）；ke
 | 本地 | `LLM_LOCAL_BASE_URL` 非空 | `LLM_LOCAL_API_KEY/PROVIDER/MODEL`（缺省 `custom` / `llama3`） |
 | 离线 | 前三档都没装配或全失败 | `OfflineClient`（`backend/gaf_ai/llm_router.py`） |
 
-每档的 `max_tokens` 都是 1024，别按模型单独抬。
+每档的 `max_tokens` 缺省 4096（`LLMConfig.max_tokens` 与 `base_client` / `llm_router` /
+`llm_service` / `qa_llm_client` 的签名缺省一致，`agent/llm_adapter._DEFAULT_MAX_TOKENS`
+是同一数值的兜底常量）。配了网关时再取 `min(配置值, 目录里该模型的 max_output_tokens)`，
+所以不要按模型单独抬——抬了也会被目录封顶。
+
+注意生效范围不一致：`LLMConfig.max_tokens` **只有** `agent/llm_adapter._output_cap` 读；
+`llm_service` / `llm_router` / `qa_llm_client` 这条路径不读 DB，用的是各自的签名缺省。
+`LLMConfig.temperature` 则**全仓没有任何读取点**，采样温度是写死的（agent 0.3、
+客户端缺省 0.7），设置页改了它不会改变实际请求。
+
+出站一律**不走环境代理**：Windows 上系统代理会把 `127.0.0.1` 环回也劫持进代理，
+表现为网关明明在线却拉不到目录、每发请求都失败。`agent/llm_adapter` 用
+`httpx.Client(trust_env=False)`；`magpie_gateway` 与 `qa_llm_client` 走 `requests` 时
+用 `Session(trust_env=False)` / 显式空 `proxies`（`trust_env` 是 `Session` 的属性，
+不是 `requests.get/post` 的关键字，传成关键字会直接 `TypeError`）。
 
 ### 8.4 离线模式
 

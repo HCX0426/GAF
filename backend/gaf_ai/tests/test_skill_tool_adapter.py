@@ -477,11 +477,19 @@ class BuildAgentWithSkillsTest(TestCase):
         mock_create.assert_called_once()
 
     @patch('gaf_ai.agent.graph._resolve_preferred_model_name', return_value='gpt-4o')
+    @patch('gaf_ai.llm_router._gateway_declared_modalities', return_value={})
     @patch('gaf_ai.agent.graph.create_agent')
     @patch('gaf_ai.agent.graph.build_agent_llm')
     @patch.dict(os.environ, {'AGENT_USE_CREATE_AGENT': '1'}, clear=False)
-    def test_agent_vision_model_gets_screenshot_tool(self, mock_llm, mock_create, _mock_model):
-        """spec §7.2.2 — 任务 2.4: 视觉模型 (gpt-4o) 应拿到 get_screenshot_base64."""
+    def test_agent_vision_model_gets_screenshot_tool(
+        self, mock_llm, mock_create, _mock_catalog, _mock_model,
+    ):
+        """spec §7.2.2 — 任务 2.4: 视觉模型 (gpt-4o) 应拿到 get_screenshot_base64.
+
+        必须先把网关声明打成空: 本机起着 magpie 时 ``is_vision_capable`` 会真去拉
+        ``/v1/models``, 而 ``gpt-4o`` 不在目录里就判 False, 这条测试随机器而红绿。
+        空声明才会走 ``VISION_CAPABLE_MODELS`` 名单, 正是要验的那条路径。
+        """
         mock_llm.return_value = MagicMock(name='fake_llm')
         mock_create.return_value = MagicMock(name='fake_agent')
 

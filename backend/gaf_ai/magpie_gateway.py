@@ -98,18 +98,22 @@ def magpie_model_catalog(
 
     设置页目录与 agent 视觉能力判定共用这一处，避免两处各实现一份字段归一。
     ``trust_env=False`` 必须 stays：Windows 系统代理会劫持 ``127.0.0.1``。
+    它只能设在 ``Session`` 的属性上 —— ``requests.get(..., trust_env=...)`` 是非法
+    关键字（``TypeError``，被下面的 ``except`` 吞成"目录为空"，网关明明起着却读不到
+    任何模型）。所以这里一律走 ``Session``，不走模块级 ``requests.get``。
     """
     own_session = session is None
-    client = session or requests.Session()
-    if own_session:
-        client.trust_env = False
-    get = client.get if session is not None else requests.get
+    client = None
     try:
-        resp = get(
+        if own_session:
+            client = requests.Session()
+            client.trust_env = False
+        else:
+            client = session
+        resp = client.get(
             f"{endpoint}/v1/models",
             headers={"Authorization": f"Bearer {MAGPIE_APP_KEY}"},
             timeout=timeout,
-            **({} if session is not None else {"trust_env": False}),
         )
         resp.raise_for_status()
         data = resp.json() or {}
@@ -117,7 +121,7 @@ def magpie_model_catalog(
         logger.debug("读取 magpie /v1/models 失败: %s", exc)
         return []
     finally:
-        if own_session:
+        if own_session and client is not None:
             client.close()
 
     rows: list[dict] = []

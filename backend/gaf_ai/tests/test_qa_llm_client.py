@@ -204,6 +204,26 @@ class OpenAIClientStreamChatTest(SimpleTestCase):
         self.assertEqual(chunks, ['Hello', ' world'])
 
     @patch('gaf_ai.qa_llm_client.requests.post')
+    def test_stream_tolerates_empty_choices_usage_tail(self, mock_post):
+        """``[DONE]`` 前那个只带 ``usage`` 的尾块 ``choices`` 是空列表, 不能炸。
+
+        回归: 从前直接取 ``choices[0]``, 抛 ``IndexError``, 被外层
+        ``except Exception`` 包成"流式调用失败" —— 内容其实已经收完, 用户看到的
+        却是报错。网关(以及不少 OpenAI 兼容实现)都会发这个尾块。
+        """
+        lines = [
+            'data: ' + json.dumps({'choices': [{'delta': {'content': 'Hello'}}]}),
+            'data: ' + json.dumps({
+                'choices': [],
+                'usage': {'prompt_tokens': 5, 'completion_tokens': 1, 'total_tokens': 6},
+            }),
+            'data: [DONE]',
+        ]
+        mock_post.return_value = self._mock_stream_response(lines)
+        client = self._make_client()
+        self.assertEqual(list(client.stream_chat(messages=[])), ['Hello'])
+
+    @patch('gaf_ai.qa_llm_client.requests.post')
     def test_stream_stops_at_done_marker(self, mock_post):
         """The [DONE] marker stops the stream."""
         lines = [
@@ -442,3 +462,49 @@ class HttpErrorReasonTest(SimpleTestCase):
                 client.chat([{'role': 'user', 'content': 'hi'}])
             self.assertEqual(ctx.exception.reason, expected)
             self.assertEqual(getattr(ctx.exception, 'status_code', None), status_code)
+
+
+class NoEnvProxyTest(SimpleTestCase):
+    """环回请求不能吃 ``HTTP_PROXY`` / ``HTTPS_PROXY``（TD-439）。
+
+    回归: 从前把 ``trust_env`` 当关键字传给 ``requests.post`` —— 那是 ``Session`` 的
+    属性, 不是 ``post`` 的关键字。``requests`` 直接抛 ``TypeError``, 于是每一发都
+    失败, 报错还写成"LLM 调用失败", 看起来像网关的问题。
+    """
+
+    @patch('gaf_ai.qa_llm_client.requests.post')
+    def test_chat_sends_empty_proxies_never_trust_env(self, mock_post):
+        """``trust_env`` 不能当 ``post`` 的关键字; 空 ``proxies`` 才能压过环境变量。"""
+        mock_post.return_value = _mock_response(
+            {'choices': [{'message': {'content': 'ok'}}], 'model': 'm'},
+        )
+        client = OpenAIClient(
+            api_key='magpie-gaf', provider='custom',
+            base_url='http://127.0.0.1:3425/v1', model='group/cheap-first', timeout=5,
+        )
+        result = client.chat([{'role': 'user', 'content': 'hi'}])
+
+        self.assertEqual(result['content'], 'ok')
+        kwargs = mock_post.call_args.kwargs
+        self.assertNotIn(
+            'trust_env', kwargs,
+            'trust_env 是 Session 的属性, 传给 post 会 TypeError',
+        )
+        self.assertEqual(kwargs['proxies'], {'http': None, 'https': None})
+
+    @patch('gaf_ai.qa_llm_client.requests.post')
+    def test_stream_sends_empty_proxies_never_trust_env(self, mock_post):
+        mock_post.return_value = MagicMock(
+            raise_for_status=MagicMock(),
+            iter_lines=MagicMock(return_value=[b'data: [DONE]']),
+        )
+        client = OpenAIClient(
+            api_key='magpie-gaf', provider='custom',
+            base_url='http://127.0.0.1:3425/v1', model='group/cheap-first', timeout=5,
+        )
+        list(client.stream_chat([{'role': 'user', 'content': 'hi'}]))
+
+        kwargs = mock_post.call_args.kwargs
+        self.assertNotIn('trust_env', kwargs)
+        self.assertEqual(kwargs['proxies'], {'http': None, 'https': None})
+        self.assertTrue(kwargs['stream'])

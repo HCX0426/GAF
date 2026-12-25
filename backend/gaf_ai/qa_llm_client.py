@@ -110,6 +110,19 @@ def _generic_error_reason(exc):
     return "other"
 
 
+def _post_without_env_proxy(url, **kwargs):
+    """``requests.post``，但不吃 ``HTTP_PROXY`` / ``HTTPS_PROXY``（TD-439）。
+
+    ``trust_env`` 是 ``Session`` 的**属性**，不是 ``requests.post`` 的关键字 ——
+    从前把它当关键字传，``requests`` 直接抛 ``TypeError: Session.request() got an
+    unexpected keyword argument``，每一发都失败，报错却写成"LLM 调用失败"。
+    默认端点是本机网关/本机 Ollama，Windows 系统代理会把环回请求劫持成 502，
+    所以显式传空的 ``proxies``：它压过环境变量，只影响这一发，不动用户的代理配置。
+    """
+    kwargs.setdefault("proxies", {"http": None, "https": None})
+    return requests.post(url, **kwargs)
+
+
 def _llm_allowed_hosts() -> set:
     """白名单 = 默认本机项 + GAF_LLM_ALLOWED_HOSTS (逗号或 os.pathsep 分隔)。"""
     raw = os.getenv("GAF_LLM_ALLOWED_HOSTS", "")
@@ -218,13 +231,12 @@ class OpenAIClient(BaseLLMClient):
             "max_tokens": max_tokens,
             **kwargs,
         }
-        # ``trust_env=False``: 不吃 ``HTTP_PROXY`` / ``HTTPS_PROXY`` (TD-439)。默认端点是
-        # 本机网关/本机 Ollama, 系统代理会把环回请求劫持成 502, 报错却写成"模型不可用"。
-        # 真要经代理出公网, 就把代理地址直接写进 ``base_url``, 别指望环境变量。
+        # 不走环境代理: 见 ``_post_without_env_proxy``。真要经代理出公网, 就把代理地址
+        # 直接写进 ``base_url``, 别指望环境变量。
         try:
-            response = requests.post(
+            response = _post_without_env_proxy(
                 url, headers=headers, json=payload,
-                timeout=self._timeout, trust_env=False,
+                timeout=self._timeout,
             )
             response.raise_for_status()
             data = response.json()
@@ -274,9 +286,9 @@ class OpenAIClient(BaseLLMClient):
             **kwargs,
         }
         try:
-            response = requests.post(
+            response = _post_without_env_proxy(
                 url, headers=headers, json=payload,
-                timeout=self._timeout, stream=True, trust_env=False,
+                timeout=self._timeout, stream=True,
             )
             response.raise_for_status()
             for line in response.iter_lines():
@@ -290,12 +302,18 @@ class OpenAIClient(BaseLLMClient):
                     break
                 try:
                     chunk = json.loads(data_str)
-                    delta = chunk.get("choices", [{}])[0].get("delta", {})
-                    content = delta.get("content", "")
-                    if content:
-                        yield content
                 except json.JSONDecodeError:
                     continue
+                # 网关(以及不少 OpenAI 兼容实现)会在 ``[DONE]`` 前多发一个只带
+                # ``usage`` 的尾块, ``choices`` 是**空列表**。从前直接取 ``[0]``,
+                # 抛 ``IndexError``, 被外层 ``except Exception`` 包成"流式调用失败" ——
+                # 内容其实已经收完, 用户看到的却是报错。
+                choices = chunk.get("choices") or []
+                if not choices:
+                    continue
+                content = (choices[0] or {}).get("delta", {}).get("content", "")
+                if content:
+                    yield content
         except requests.exceptions.Timeout:
             logger.error("LLM 流式请求超时")
             raise LLMTimeoutError("LLM 流式请求超时") from None

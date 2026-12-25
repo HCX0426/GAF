@@ -13,6 +13,39 @@ import pytest
 from gaf_ai import magpie_gateway as gw
 
 
+class _FakeSession:
+    """替身 ``requests.Session``：记下属性与实参，不触网。"""
+
+    def __init__(self, payload=None):
+        self.payload = payload if payload is not None else {"data": []}
+        self.trust_env = True
+        self.closed = False
+        self.calls = []
+
+    def get(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        resp = mock.MagicMock()
+        resp.raise_for_status = mock.MagicMock()
+        resp.json.return_value = self.payload
+        return resp
+
+    def post(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        resp = mock.MagicMock()
+        resp.raise_for_status = mock.MagicMock()
+        resp.json.return_value = self.payload
+        return resp
+
+    def close(self):
+        self.closed = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
 @pytest.fixture
 def default_port():
     """把端口钉在缺省值上，避免本机真有 ``settings.json`` 改端口时用例随机器漂移。"""
@@ -87,3 +120,68 @@ def test_broken_settings_file_falls_back_to_default_port():
         (target / "settings.json").write_text("{not json", encoding="utf-8")
         with mock.patch.dict("os.environ", {"XDG_CONFIG_HOME": tmp}, clear=False):
             assert gw.magpie_port() == gw.MAGPIE_DEFAULT_PORT
+
+
+_CATALOG_ROW = {
+    "id": "group/cheap-first",
+    "display_name": "免费优先",
+    "owned_by": "opencode-zen-free",
+    "context_window": 512000,
+    "max_output_tokens": 128000,
+    "reasoning": True,
+    "modalities": {"input": ["text", "image"]},
+}
+
+
+def test_catalog_goes_through_session_never_requests_get():
+    """目录请求只能走 ``Session``。
+
+    回归: 从前把 ``trust_env`` 当关键字传给 ``requests.get`` —— 那是非法关键字,
+    ``requests`` 抛 ``TypeError``, 又被 ``except`` 吞成"目录为空"。症状是网关明明
+    起着(``/api/hello`` 有应答)、设置页却一个模型都列不出来, 且日志里没有报错。
+    """
+    fake = _FakeSession({"data": [_CATALOG_ROW]})
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("模块级 requests.get 不接受 trust_env, 必须走 Session")
+
+    with (
+        mock.patch.object(gw.requests, "Session", return_value=fake),
+        mock.patch.object(gw.requests, "get", side_effect=_boom),
+    ):
+        rows = gw.magpie_model_catalog(endpoint="http://127.0.0.1:3425", timeout=1.0)
+
+    assert fake.trust_env is False, "环回请求不能吃 HTTP_PROXY / HTTPS_PROXY"
+    url, kwargs = fake.calls[0]
+    assert url == "http://127.0.0.1:3425/v1/models"
+    assert kwargs["headers"]["Authorization"] == "Bearer magpie-gaf"
+    assert "trust_env" not in kwargs
+    assert fake.closed is True, "自己开的 session 要关"
+    assert rows == [
+        {
+            "id": "group/cheap-first",
+            "display_name": "免费优先",
+            "owned_by": "opencode-zen-free",
+            "context_window": 512000,
+            "max_output_tokens": 128000,
+            "reasoning": True,
+            "modalities": {"input": ["text", "image"]},
+        }
+    ]
+
+
+def test_catalog_borrowed_session_is_left_open():
+    """调用方给的 session 由调用方管: 不覆盖它的 trust_env, 也不关它。"""
+    fake = _FakeSession({"data": [_CATALOG_ROW]})
+    fake.trust_env = True
+
+    gw.magpie_model_catalog(endpoint="http://127.0.0.1:3425", timeout=1.0, session=fake)
+
+    assert fake.trust_env is True
+    assert fake.closed is False
+
+
+def test_catalog_failure_returns_empty_list():
+    """网关没起是常态, 不是故障: 失败返回空列表, 不抛。"""
+    with mock.patch.object(gw.requests, "Session", side_effect=OSError("no gateway")):
+        assert gw.magpie_model_catalog(endpoint="http://127.0.0.1:3425", timeout=1.0) == []
