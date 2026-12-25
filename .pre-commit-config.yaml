@@ -5,7 +5,7 @@ fail_fast: false
 repos:
   - repo: local
     hooks:
-      # 事实源：本文件的 - id / stages / args 与 gaf_governance_batch.py 的 CHECKS；
+      # 事实源：本文件的 - id / stages / --stage 与 gaf_governance_batch.py 的 CHECKS / HEAVY；
       # 摘除理由与性能基线见 docs/architecture/cross-cutting/pre-commit-stages.md。
 
       - id: gaf-governance-batch
@@ -16,14 +16,8 @@ repos:
         always_run: true
         stages: [pre-commit]
         args:
-          - --skip
-          - hooks.check_deps_sync
-          - bootstrap.sync_docs_index
-          - bootstrap.scan_scripts_vs_readme
-          - lessons.promote_lessons
-          - hooks.check_yn_matrices_index
-          - hooks.check_doc_path_drift
-          - hooks.check_section_numbers
+          - --stage
+          - commit
 
       # 必须最后跑：捕获其他 hook 改动已暂存文件造成的 MM/MD/AM/AD 状态。
       - id: gaf-git-status-check
@@ -42,11 +36,5 @@ repos:
         always_run: true
         stages: [pre-push]
         args:
-          - --select
-          - hooks.check_deps_sync
-          - bootstrap.sync_docs_index
-          - bootstrap.scan_scripts_vs_readme
-          - lessons.promote_lessons
-          - hooks.check_yn_matrices_index
-          - hooks.check_doc_path_drift
-          - hooks.check_section_numbers
+          - --stage
+          - push

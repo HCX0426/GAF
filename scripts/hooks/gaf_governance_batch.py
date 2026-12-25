@@ -29,11 +29,10 @@ What it runs
 Authoritative ordered list is the ``CHECKS`` tuple below — this docstring
 does not repeat it (it used to, and drifted to 20 entries while CHECKS had 24).
 
-Tier split: COMMIT hot-path runs every CHECKS entry except the modules passed
-via ``--skip``; PRE-PUSH cold-path re-runs those via ``--select``. The two
-sets must be complementary; the authoritative lists are ``CHECKS`` and
-``.pre-commit-config.yaml`` ``args`` (see pre-commit-stages.md §3).
-Every check on both paths is hard; there is no advisory downgrade tier.
+Tier split: ``--stage commit`` runs the COMMIT hot-path (HEAVY checks skipped),
+``--stage push`` runs only the HEAVY checks. The authoritative grouping is
+``HEAVY`` below; ``.pre-commit-config.yaml`` only passes ``--stage``.
+Both stages are hard; there is no advisory downgrade tier.
 
 What it does NOT run (must stay separate)
 ------------------------------------------
@@ -60,7 +59,8 @@ Usage
       stages: [pre-commit]
 
     # Manual run for debugging:
-    python scripts/hooks/gaf_governance_batch.py
+    python scripts/hooks/gaf_governance_batch.py --stage commit
+    python scripts/hooks/gaf_governance_batch.py --stage push
     python scripts/hooks/gaf_governance_batch.py --root <p> # different repo
 """
 from __future__ import annotations
@@ -121,6 +121,20 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("hooks.check_spec_context", "main", [], "spec-context carrier"),
     ("hooks.check_code_rules", "main", [], "code rules (M1)"),
 ]
+
+# 纯 verify 的重型校验挪到 pre-push，commit 热路径不跑；与 CHECKS 同源，
+# 避免 .pre-commit-config.yaml 两处重复维护 --skip / --select 字面量。
+HEAVY: frozenset[str] = frozenset(
+    {
+        "hooks.check_deps_sync",
+        "bootstrap.sync_docs_index",
+        "bootstrap.scan_scripts_vs_readme",
+        "lessons.promote_lessons",
+        "hooks.check_yn_matrices_index",
+        "hooks.check_doc_path_drift",
+        "hooks.check_section_numbers",
+    }
+)
 
 
 def _ensure_scripts_on_path(root: Path) -> None:
@@ -244,16 +258,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="GAF governance batch checker (all CHECKS in one hook)")
     parser.add_argument("--root", default=".", help="repo root (default: cwd)")
     parser.add_argument(
-        "--skip",
-        nargs="*",
-        default=[],
-        help="fnmatch patterns (module_path or display) of checks to SKIP",
-    )
-    parser.add_argument(
-        "--select",
-        nargs="*",
-        default=[],
-        help="if given, run ONLY checks whose module_path/display matches any pattern",
+        "--stage",
+        choices=("commit", "push"),
+        default="commit",
+        help="commit: hot-path (skip HEAVY); push: HEAVY only",
     )
     args = parser.parse_args()
 
@@ -264,12 +272,15 @@ def main() -> int:
 
     _ensure_scripts_on_path(root)
 
-    # Apply --select / --skip filters (TD-377 option B: split hot/cold paths)
-    checks = CHECKS
-    if args.select:
-        checks = [c for c in checks if _check_matches(c, args.select)]
-    if args.skip:
-        checks = [c for c in checks if not _check_matches(c, args.skip)]
+    checks = [
+        check
+        for check in CHECKS
+        if (check[0] in HEAVY) == (args.stage == "push")
+    ]
+    unknown_heavy = HEAVY - {check[0] for check in CHECKS}
+    if unknown_heavy:
+        print(f"[governance-batch] ERROR: HEAVY has unknown modules: {sorted(unknown_heavy)}", file=sys.stderr)
+        return 2
 
     print(f"[governance-batch] Running {len(checks)} checks in-process (v2 import-based, N171 optimized)")
     print(f"[governance-batch] repo: {root}")
@@ -306,7 +317,7 @@ def main() -> int:
     # 只把本趟结果落进被忽略的 `.cache/`；不写任何 tracked 文件
     # （写 tracked 就得自己 `git add` 修索引，那是个自我实现的循环）。
     # pre-push 那一趟是同一批检查的另一次运行，跳过以免覆盖热路径读数。
-    if not args.select and not args.skip:
+    if args.stage == "commit":
         _record_last_run(root, len(checks) - len(failures), len(checks), total_elapsed, failures)
 
     if failures:
