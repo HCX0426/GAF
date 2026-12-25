@@ -202,13 +202,13 @@ WorkerConsumer.connect()
 ```
 触发方式                              队列                       消费者
 ─────────────────────────────         ──────                     ──────
-Celery beat (周期)                    Redis/RabbitMQ             celery worker
-tasks/beat.py                                                        │
+进程内调度器 (周期)                  无队列 (就地调用)           backend 进程
+gaf_core/inproc_scheduler.py → config/celery.py 的 beat_schedule
                                                                        │
-Django signals (model 变更)           Celery                        tasks.tasks
+Django signals (model 变更)           Celery eager (就地)           tasks.tasks
 accounts/signals.py → 邮件/Webhook                                     │
                                                                        │
-WebSocket (实时)                       Channels (in-memory)         WorkerConsumer
+WebSocket (实时)                       Channels (Redis 或 in-memory) WorkerConsumer
 protocol/consumers.py                                                 │
                                                                        │
 SSE 推送 (进度)                        StreamingHttpResponse       Frontend hook
@@ -232,10 +232,11 @@ gaf_ai/agent/views.py: agent_session_status_view → 轮询查 PENDING/RUNNING/C
 └──────────────────────────────────────────────────────────────────┘
                                  ↕ migrations
 ┌──────────────────────────────────────────────────────────────────┐
-│  Redis (缓存 + 队列)           CELERY_BROKER_URL                 │
-│  - Celery 任务队列                                               │
-│  - Channels layer (WebSocket group)                              │
-│  - Session cache                                                 │
+│  Redis (可选)                  CHANNEL_LAYERS_HOST:PORT          │
+│  - Channels layer (WebSocket group) — 缺省 auto，探不到就降级     │
+│    为进程内 InMemoryChannelLayer，单机形态不需要 Redis            │
+│  - Session cache / 热点缓存 / 分布式锁                            │
+│  - 注意: Celery 恒 eager，任务不进队列，Redis 不承担队列职责      │
 └──────────────────────────────────────────────────────────────────┘
                                  ↕
 ┌──────────────────────────────────────────────────────────────────┐
@@ -303,7 +304,7 @@ Frontend 渲染链路追踪图
 
 ## 7. 网络拓扑（单机）
 
-GAF 是单机工具：前端、后端、Worker、Redis 全在同一台机器上，全部走 loopback，
+GAF 是单机工具：前端、后端、Worker（以及可选的 Redis）全在同一台机器上，全部走 loopback，
 没有反向代理层、没有公网入口。
 
 ```
@@ -323,11 +324,13 @@ GAF 是单机工具：前端、后端、Worker、Redis 全在同一台机器上�
   worker (独立 Python 进程, 单机 1 个)  ◄──WS──────┘
     └─ 本机 Device（窗口 / 模拟器），可多个，进程内线程池并行
 
-[SQLite:backend/db.sqlite3]   [Redis:localhost:6379]   [S3/MinIO: 可选]
+[SQLite:backend/db.sqlite3]   [Redis:localhost:6379 可选]   [S3/MinIO: 可选]
 ```
 
 > 进程内定时调度（`backend/gaf_core/inproc_scheduler.py`）按 `config/celery.py` 的
 > `beat_schedule` 跑全部定时任务，因此**没有 celery worker / celery beat 进程**。
+> Redis 同样是可选项：`GAF_CHANNEL_LAYER=auto`（缺省）先探 `localhost:6379`，
+> 探不到就用进程内 `InMemoryChannelLayer`，启动日志会打 WARN 说明降级。
 > 部署与自启细节见 `docs/architecture/desktop/deployment-design.md`。
 
 ## 8. AI 速查决策树

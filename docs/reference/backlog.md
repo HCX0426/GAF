@@ -53,4 +53,3 @@ last_updated: 2026-12-27
 - `workers/apps.py` 删 gunicorn 分支：`gunicorn.conf.py`、依赖、启动脚本全无，`is_gunicorn` 永假；单机只有 `gaf_daemon` 一个入口。
 - `docs/health/procedure.md` K 节从「部署就绪度」改为「本机安装就绪度」：去掉 `check --deploy`（HTTPS/HSTS 语义）与 `collectstatic`（无静态托管方），换成配置加载 + 换机器可迁移性。
 - `ci.yml` 的 import 冒烟从「compileall 全仓 + 导入 GAF 自身模块」缩成「关键运行时依赖能 import」：语法面归门禁 `syntax-check`，GAF 模块导入归门禁 pytest。
-- `redis_utils.py` 注释里「production deployments with a remote Redis」改成中性表述：单机也可能改 `REDIS_URL`，与部署形态无关。

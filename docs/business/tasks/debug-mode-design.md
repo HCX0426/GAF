@@ -100,17 +100,18 @@ debug/
 
 ## 3. 服务启动与调试模式
 
-### gaf_services.ps1
+### gaf_daemon.py
 
-服务管理脚本 `scripts/gaf_services.ps1` 统一管理 4 个服务:
+服务管理脚本 `scripts/gaf_daemon.py` 统一管理 3 个必需服务（Redis 可选，装了才多一个）:
 
-1. **Redis** — 缓存/消息队列
-2. **Backend (Daphne)** — ASGI 服务器，支持 WebSocket
-3. **Agent** — 任务执行引擎
-4. **Frontend (Vite)** — 前端开发服务器
+1. **Backend (Daphne)** — ASGI 服务器，支持 WebSocket
+2. **Agent** — 任务执行引擎
+3. **Frontend (Vite)** — 前端开发服务器
+4. **Redis**（可选）— Channel Layer / 缓存；未安装时该服务从启动计划中摘掉，
+   backend 降级为进程内 channel layer
 
-启动顺序: Redis → Backend → Agent → Frontend
-停止顺序: Frontend → Agent → Backend → Redis
+启动顺序: [Redis] → Backend → Agent → Frontend
+停止顺序: Frontend → Agent → Backend → [Redis]
 
 ### 环境变量传递
 

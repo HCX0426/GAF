@@ -9,7 +9,9 @@ key_decisions:
   - 权限类拆细（IsOwner/IsAdmin/HasAPIKey），不用 superuser 单一判断
   - 统一响应格式 { code, message, data }（已实现，通过 GAF_UNIFIED_RESPONSE_ENABLED 开启，默认 False 兼容旧客户端）
   - 错误码统一 4 位（1xxx 通用 / 2xxx 认证 / 3xxx 业务 / 4xxx 限流 / 5xxx 第三方），错误消息走 i18n
-  - 异步任务用 Celery + redis broker，长任务必须 ack_late
+  - 异步任务用 Celery，长任务必须 ack_late；broker 缺省走 `auto`——本机有
+    Redis 用 Redis，没有则回落 `memory://`（eager 模式下 broker 实际不参与派发，
+    配合法值只为让启动不报错）。不要写死 `redis://`。
   - 测试用 pytest-django + factory_boy（factories 位于各 app 的 `factories.py`）
 last_updated: 2026-07-22
 ---

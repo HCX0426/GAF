@@ -34,10 +34,11 @@ Select-String -Path ".env" -Pattern "GAF_DEBUG"
 
 | 服务 | 检查命令 | 正常状态 |
 |------|---------|---------|
-| Redis | `redis-cli ping` | 返回 `PONG` |
+| Redis（可选） | `redis-cli ping` | 返回 `PONG`；未安装不算故障，backend 会用进程内 channel layer |
 | Backend (Daphne) | `curl http://localhost:8000/api/v2/` | 返回 JSON（非 502/503） |
 | Agent | 检查 agent.log 是否有心跳日志 | 每 10s 有 heartbeat 日志 |
-| Celery Worker | 见 §10 | 任务队列正常消费 |
+
+> 没有 Celery Worker / Celery Beat 这两项可查——本产品不跑它们，见 §10。
 
 ### 0.3 排查原则
 
@@ -472,51 +473,47 @@ Get-Process python | Select-Object CPU, WorkingSet, Id
 - [ ] 是否命中已有设备？(而非创建新设备)
 - [ ] 匹配方式是否正确？(window_title / hwnd)
 
-## 10. Celery Worker 排查
+## 10. 「Celery 任务没跑」排查（本产品没有 Worker 进程）
 
 ### 症状
 - 任务提交后一直处于 `pending` 状态，不会被 agent 执行
 - 后端 API 返回 201 但 execution 状态不推进
 
+> **先看这条**：本产品 `GAF_CELERY_MODE=eager`，任务在调用线程**同步执行**，
+> 没有 Celery Worker 进程、没有队列、没有 Beat 进程。所以
+> 「`celery -A ... worker` 没起来」**不是**故障——本来就该没有。
+> 以前那份「启动 `--pool=solo` worker」的排查步骤已删除，照它做只会多起一个空转进程。
+
 ### 排查步骤
 
-#### 10.1 检查 Celery Worker 是否运行
+#### 10.1 确认 backend 进程活着
 
 ```powershell
-# 检查是否有 celery worker 进程
-Get-Process python | Where-Object { $_.CommandLine -match "celery" } | Select-Object Id, CommandLine
+python scripts/gaf_daemon.py status
 ```
 
-**无输出** = Celery Worker 未启动。
+backend 不在 → 任务当然不动。起不来时看 `debug/system/services/backend.log`。
 
-#### 10.2 启动 Celery Worker
+#### 10.2 确认 dispatch_task 真的被调用了
 
-```powershell
-.venv\Scripts\python.exe -m celery -A config.celery_app worker --loglevel=info --pool=solo -Q celery -n worker1@%COMPUTERNAME%
-```
+`dispatch_task` 在 backend 进程内同步跑，日志里应有
+`dispatch_task` / `WorkerSelector` 的输出。没有 → 上游 `transaction.on_commit`
+没触发（事务回滚、或创建 execution 的请求本身失败）。
 
-**注意**:
-- 使用 `--pool=solo`（Windows 兼容，避免 `OSError: [WinError 87] 参数错误`）
-- 队列名 `-Q celery` 必须与 `CELERY_TASK_DEFAULT_QUEUE` 配置一致
-- 启动后看到 `celery@<hostname> ready.` 表示成功
+#### 10.3 确认定时任务在 tick
 
-#### 10.3 检查 Celery 任务队列
-
-```powershell
-# 通过 Redis 检查队列长度
-redis-cli -n 0 LLEN celery
-# 返回 0 表示队列为空，任务已被消费
-# 返回 > 0 表示有任务堆积
-```
+进程内调度器（`gaf_core/inproc_scheduler.py`）每 60s 扫一次
+`retry_pending_executions`。backend 日志里没有调度 tick → 调度器线程没起，
+检查 `GAF_CELERY_MODE` 与 `gaf_daemon.py` 的 backend 启动参数。
 
 #### 10.4 常见问题
 
 | 问题 | 原因 | 解决 |
 |------|------|------|
-| Celery worker 启动后立即退出 | `--pool` 参数不支持 Windows | 使用 `--pool=solo` |
-| 任务一直 pending | Worker 未启动或队列名不匹配 | 启动 worker，检查 `-Q` 参数 |
-| Worker 启动成功但不消费 | 路由配置错误（`CELERY_TASK_ROUTES`） | 检查 `config/celery_app.py` 路由配置 |
-| `CELERY_TASK_ALWAYS_EAGER=True` 导致死锁 | HTTP 请求等待 celery 任务完成，但 celery 又等 HTTP 请求释放 | 设为 `False`，让 celery 异步执行 |
+| 任务一直 pending | 无可用 Agent / 设备忙 / 并发满载 | 见 §12 |
+| 任务一直 pending 且日志无 `dispatch_task` | `on_commit` 未触发 | 查创建 execution 的那次请求是否成功提交事务 |
+| 定时任务不跑 | 进程内调度器未启动 | 重启 backend，看启动日志有无调度器初始化 |
+| 有人在手动起 celery worker | 文档过期误导 | 停掉它，本产品不需要 |
 
 ## 11. Agent 测试命令
 
@@ -538,7 +535,7 @@ redis-cli -n 0 LLEN celery
 # 耗时: ~2.5min（全量）, 0.02s（单测）
 ```
 
-**根因**: `pyproject.toml` 配置了 `DJANGO_SETTINGS_MODULE = "config.settings.test"`，pytest-django 插件检测到后强制 `django.setup()`（含 channels Redis 连接超时）。
+**根因**: `pyproject.toml` 配置了 `DJANGO_SETTINGS_MODULE = "config.settings.test"`，pytest-django 插件检测到后强制 `django.setup()`，把整个 Django 栈（含 channels 初始化）都拖进 worker 单测。
 
 #### 11.2 正确命令
 
@@ -647,8 +644,8 @@ $r.Content | ConvertFrom-Json | Select-Object id, name, status, agent, game_acco
 | 配置修改不生效 | reconfigure 未调用 | §6 |
 | WGC 初始化失败 | 系统不支持 WGC | §2.1 |
 | DXGI 返回黑屏 | GPU 渲染窗口不兼容 | §2.1 |
-| 任务一直 pending | Celery Worker 未启动 | §10 |
-| 任务 pending 但 Celery 运行 | 陈旧 execution 占用设备 | §12 |
+| 任务一直 pending | 无可用 Agent / 设备忙 / 并发满载 | §10 §12 |
+| 任务 pending 且无 `dispatch_task` 日志 | `on_commit` 未触发 | §10 |
 | 任务长时间 running 无进展 | 节点卡住（截图/匹配/死循环） | §5.4 |
 | Agent 测试极慢（单测 > 10s） | pytest-django 强制加载 Django | §11 |
 | execution 提交后 500 错误 | Celery retry 参数错误 | 检查 tasks.py self.retry() kwargs |

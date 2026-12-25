@@ -672,7 +672,8 @@ POST /api/v2/logs/frontend-errors/    # 接收浏览器端崩溃报告 (匿名, 
 
 ### 18.1 `GET /api/v2/monitors/services/` — 服务状态列表
 
-返回 5 项服务（redis/backend/worker/frontend/daemon；原 `agent` 已归一为 `worker`，OQ-10）的健康/进程/报错信息：
+返回 5 项服务（redis/backend/worker/frontend/daemon；原 `agent` 已归一为 `worker`，OQ-10）的健康/进程/报错信息。
+`redis` 未安装时该卡恒为健康态，`detail` 注明「未安装 Redis（backend 使用进程内 channel layer，单机可用）」，不会触发看门狗重启。
 
 ```json
 {

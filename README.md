@@ -53,7 +53,11 @@ GAF 术语已归一化（OQ-10）：**执行节点/进程改称 Worker**，"Agen
 - PowerShell 5.1+
 
 - 至少 20GB 可用空间（D 盘）
-- Redis 由 `scripts/setup-dev-env.ps1` 装到 `D:\code\environment\redis`，daemon 启动时自动拉起，不用单独装
+- **Redis 不是必需的**：`scripts/setup-dev-env.ps1` 会尝试装一份到 `D:\code\environment\redis`
+  给本机开发用，**装不上也只记 WARN、不会中止环境安装**。backend 探不到 6379 就自动降级成
+  进程内 channel layer，启动日志会写一行 WARN，设置页健康检查也会标出来。
+  单机单进程用不着跨进程推送。想强制走 Redis 就设 `GAF_CHANNEL_LAYER=redis`
+  （连不上会直接启动失败，免得悄悄降级）。
 
 ### 一键部署开发环境
 
@@ -72,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
 服务编排入口只有一个：`scripts/gaf_daemon.py`（原 `gaf_services.ps1` 兼容层已删除）。
 
 ```powershell
-python scripts/gaf_daemon.py start     # 启动 Redis + Backend + Worker + Frontend (后台 + 看门狗，立即返回)
+python scripts/gaf_daemon.py start     # 启动 Backend + Worker + Frontend (后台 + 看门狗，立即返回; 有 redis-server 才带 Redis)
 python scripts/gaf_daemon.py status    # daemon + 各服务状态
 python scripts/gaf_daemon.py stop      # 停全部 (反向: Frontend → Worker → Backend → Redis)
 python scripts/gaf_daemon.py restart   # 重启全部
@@ -80,8 +84,8 @@ python scripts/gaf_daemon.py logs      # 实时 tail 各服务终端日志 (Ctrl
 python scripts/gaf_daemon.py daemon    # 前台模式（调试用，Ctrl+C 退出）
 ```
 
-daemon 会依次拉起 Redis、backend（daphne，定时任务在同一进程内按 `config/celery.py` 的
-`beat_schedule` 跑，不需要单独的 worker / beat 进程）、Worker、前端。
+daemon 会依次拉起 Redis（可选，没有就跳过）、backend（daphne，定时任务在同一进程内按
+`config/celery.py` 的 `beat_schedule` 跑，不需要单独的 worker / beat 进程）、Worker、前端。
 
 Linux/macOS 用 `bash scripts/start_gaf_unix.sh`（不保证唯一实例）。
 
@@ -112,7 +116,7 @@ GAF 的步骤命令只在 `gate-manifest.json`，跑法与分层口径见
 平时用上面的 daemon 一键启动即可；只有要单独调某个进程时才逐个起。
 
 ```powershell
-# 1. Redis
+# 1. Redis（可选 —— 没有就跳过这一步，backend 会用进程内 channel layer）
 cd D:\code\environment\redis
 .\redis-server.exe
 
@@ -145,7 +149,7 @@ npm run dev
 
 | 层      | 技术                                                                           |
 | ------ | ---------------------------------------------------------------------------- |
-| 后端     | Django 5.2 + DRF + Django Channels + Celery（eager 模式，无独立 worker）+ Redis |
+| 后端     | Django 5.2 + DRF + Django Channels + Celery（eager 模式，无独立 worker）；Redis 可选（缺则进程内 channel layer） |
 | 前端     | React 19 + TypeScript + Vite + Ant Design + Zustand                          |
 | 桌面客户端  | Electron                                                                     |
 | 数据库    | SQLite + WAL（零配置，单机部署 < 100 并发）                                              |

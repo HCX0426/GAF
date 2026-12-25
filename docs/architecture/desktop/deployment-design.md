@@ -58,7 +58,7 @@ GAF 管控**这台机器上**连着（或在本机跑着）的安卓设备与模
 | 操作系统 | Windows 10 64-bit | Windows 11 64-bit |
 | Python | 3.11 | 3.11 |
 | Node.js | 20 LTS | 20 LTS |
-| Redis | 7.0+ | 7.2+ |
+| Redis | 可选 | 可选（缺则自动降级为进程内 channel layer，见 §2.1.1） |
 | 内存 | 4 GB | 8 GB |
 | 磁盘 | 2 GB | 10 GB |
 
@@ -100,7 +100,8 @@ cd ..
 # 4. 初始化前端
 cd frontend && npm install && cd ..
 
-# 5. Redis：装 redis-server 并保证在 PATH（daemon 会拉起它）
+# 5. Redis（可选）：装 redis-server 并保证在 PATH，daemon 才会拉起它。
+#    不装也能跑 —— backend 自动降级为进程内 channel layer（见 §2.1.1）
 ```
 
 ---
@@ -118,14 +119,38 @@ cd frontend && npm install && cd ..
 | 跨平台 | `python scripts/gaf_daemon.py start` | `python scripts/gaf_daemon.py stop` | daemon 权威实现（看门狗 + 重启 + 健康探针） |
 | Linux / macOS | `bash scripts/start_gaf_unix.sh` | 手动 pkill | 不保证唯一实例 |
 
-启动后拉起 4 个进程：
+启动后拉起 4 个进程（Redis 只在找到 `redis-server` 时才算一个）：
 
 | 进程 | 端口 | 说明 |
 |------|------|------|
-| Redis | `:6379` | Channels WS layer + 缓存；daemon 拉起本机 `redis-server.exe` |
+| Redis | `:6379` | **可选**。Channels WS layer；daemon 找到 `redis-server` 才拉起，找不到就跳过 |
 | backend | `:8000` | daphne；**定时任务在同一进程内跑**（见 §2.3） |
 | worker | — | `python -m src`，执行设备控制与 Pipeline |
 | frontend | `:5173` | Vite dev server |
+
+#### 2.1.1 Redis 缺失时的自动降级
+
+单机安装的机器上不一定有 Redis，所以 backend 默认 `GAF_CHANNEL_LAYER=auto`：
+启动时用标准库 socket 探一次 `6379`（超时 0.2s），通则用 `channels_redis`，
+不通则换成 `channels.layers.InMemoryChannelLayer`。Celery 已 eager（broker
+不发消息），`gaf_core.inproc_scheduler` 也在 backend 进程内跑定时任务，daphne
+单进程 —— 进程内 channel layer 完全够用。
+
+三档语义：
+
+| `GAF_CHANNEL_LAYER` | 行为 |
+|---|---|
+| `auto`（默认） | 探测；通则 Redis，不通降级 + WARN 日志 |
+| `redis` | 强制 Redis；连不上**直接启动失败**（显式选择要显式失败） |
+| `memory` | 强制进程内，不探测 |
+
+降级是可见的，不静默：启动日志写一行 WARN，`SystemHealthView` 的 `redis`
+字段给 `warning` 并说明「进程内 channel layer，无跨进程推送」，daemon 的
+健康探针在没装 `redis-cli` 时判 healthy 并标注「未安装 Redis」而不是 fail
+（否则看门狗会去重启一个不存在的服务）。
+
+判定逻辑的单一实现在 `backend/config/settings/runtime_defaults.py`，测试在
+`backend/tests/test_runtime_defaults.py` 与 `test_settings_wiring.py`。
 
 backend 的 `INSTALLED_APPS` 注册的是 `config.apps.LazyDaphneConfig` 而不是裸 `"daphne"`：
 上游 `daphne/apps.py` 在导入时就会 `import daphne.server`，把 twisted 拖进每个进程
@@ -184,7 +209,7 @@ cd d:\code\GAF\frontend; npm run dev
 |------|---------|---------------|
 | 后端 HTTP | 8000 | `BACKEND_PORT` |
 | 前端 dev | 5173 | `FRONTEND_PORT` |
-| Redis | 6379 | `REDIS_URL` |
+| Redis（可选） | 6379 | `REDIS_URL` / `CHANNEL_LAYERS_PORT` |
 | HTTPS（可选） | 8443 | `HTTPS_PORT` |
 
 日常访问：浏览器打开 `http://localhost:5173`。桌面客户端（Electron）装好后直接开，等价。

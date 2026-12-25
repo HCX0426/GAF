@@ -73,7 +73,7 @@ last_manual_edit: 2026-07-19
 
 | 改动 | 影响范围 | 修复 |
 |------|----------|------|
-| InMemoryChannelLayer 弃用 | dev settings | 必用 channels-redis |
+| InMemoryChannelLayer 弃用 | `GAF_CHANNEL_LAYER=memory` 降级档 | 升 5.0 前确认降级路径：仍须保留 `channels_redis` 依赖，缺 Redis 时降级到进程内层会直接 ImportError |
 | `AsyncWebsocketConsumer` 默认 reconnect | consumers | 已有 reconnect logic |
 
 ### 1.4 Python 3.11 → 3.12

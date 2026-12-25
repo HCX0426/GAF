@@ -904,7 +904,7 @@ desktop/
 
 > 多机不在本产品范围内：有几台机器就装几份，各管各自连的设备。
 
-> **关键约束**：单机无论设备多少都只跑 **1 个 Worker 进程**（"一台机器一个 Worker" + PID 单例锁 §10.3），多设备并发是进程内多 Device 并行，不是多进程。**因此"单设备模式"并不减少服务数量**——服务骨架（redis/backend/worker/frontend）在所有形态下都是必需的；可缩减的是调度/ AI / 打包类服务（§15.3）。
+> **关键约束**：单机无论设备多少都只跑 **1 个 Worker 进程**（"一台机器一个 Worker" + PID 单例锁 §10.3），多设备并发是进程内多 Device 并行，不是多进程。**因此"单设备模式"并不减少服务数量**——服务骨架（backend/worker/frontend）在所有形态下都是必需的，Redis 可按需省（§15.2）；可缩减的还有调度/ AI / 打包类服务（§15.3）。
 
 ### 15.2 服务清单与必要性矩阵
 
@@ -912,7 +912,7 @@ desktop/
 
 | 服务 | 进程 | 单机单设备/纯手动 | 单机多设备 | 无人值守/循环 | 可缩减性 |
 |------|------|:-----------------:|:-----------:|:-------------:|----------|
-| **redis** | redis-server :6379 | ✅ 必需 | ✅ 必需 | ✅ 必需 | 不可省（Channels WS layer + 缓存） |
+| **redis** | redis-server :6379 | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | 可省：探不到就降级为进程内 channel layer（`GAF_CHANNEL_LAYER=auto`，见 deployment-design §2.1.1） |
 | **backend** | daphne :8000 | ✅ 必需 | ✅ 必需 | ✅ 必需 | 不可省（含进程内定时调度） |
 | **worker** | `python -m src` | ✅ 必需（派发后执行） | ✅ 必需（1 进程多设备） | ✅ 必需 | 不可省（执行载体） |
 | **frontend** | vite dev :5173 | ✅ 必需（UI） | ✅ 必需 | ✅ 必需 | 可 `build` 后静态托管（省 dev server） |
@@ -926,10 +926,10 @@ desktop/
 
 ### 15.3 缩减建议（按运行形态裁剪）
 
-1. **纯手动线性任务**：只保留 **redis + backend + worker + frontend** 4 个进程；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（`python scripts/gaf_daemon.py start`）。
+1. **纯手动线性任务**：只保留 **backend + worker + frontend** 3 个进程（Redis 可选，缺了自动降级）；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（`python scripts/gaf_daemon.py start`）。
 2. **无人值守/循环/夜间**：什么都不用加 —— 进程内调度器已按 `beat_schedule` 跑全部定时任务。
 3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、vite dev server（build 后静态托管）、Electron 壳（不打包）、GafDaemon（手动起服务）。
-4. **不可裁的骨架**：redis（WS layer）、backend、worker、frontend —— 这 4 个是所有形态的基础，与单/多设备无关。
+4. **不可裁的骨架**：backend、worker、frontend —— 这 3 个是所有形态的基础，与单/多设备无关。Redis 只在需要跨进程推送时才装，单机单进程不需要。
 
 > 安装、启动、自启、备份与迁移见 `docs/architecture/desktop/deployment-design.md`。
 
