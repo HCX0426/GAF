@@ -1,0 +1,83 @@
+name: GAF Release
+
+# 单机安装形态: 用户从 GitHub Release 下 `GAF-Setup-<版本>.exe`, 双击装完即用。
+# 安装包内容 = Electron 壳 + Django 后端工程 + 前端构建产物 + 便携 Python 运行时,
+# 目标机器不需要装 Python / Node / Redis, 也不需要公网。
+#
+# 触发: 推 `v*` 标签 (唯一发布路径), 或手动指定版本重跑。
+# 不发 push / PR / 定时: 那些触发只烧 runner, 质量判据权威是本地 gate.py。
+#
+# 不做代码签名: 证书要年费加企业主体, 收益只是消掉首次运行的 SmartScreen
+# 提示。自用场景接受该提示, 安装说明里写了怎么点「仍要运行」。
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的版本标签 (如 v2.0.0), 必须是已存在的标签"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+        # 私有子模块 dev-skills 不在此 checkout; 门禁由本机负责。
+
+      # 版本单源 = backend/config/app_info.py 的 APP_VERSION。
+      # 标签与它不一致就停: 安装包内嵌的版本号会跟发布说明对不上, 自动更新也乱。
+      - name: Verify tag matches APP_VERSION
+        shell: pwsh
+        run: |
+          # 兼容三种入参: v2.0.0 / 2.0.0 / refs/tags/v2.0.0
+          $tag = ("${{ inputs.tag || github.ref_name }}".Split('/')[-1]).TrimStart('v')
+          $line = Select-String -Path backend/config/app_info.py -Pattern '^APP_VERSION\s*=\s*'
+          if (-not $line) { throw "app_info.py 里找不到 APP_VERSION" }
+          $version = ($line.Line -split '=', 2)[1].Trim().Trim("'").Trim('"')
+          $pkg = (Get-Content desktop/package.json -Raw | ConvertFrom-Json).version
+          Write-Host "标签=$tag APP_VERSION=$version desktop/package.json=$pkg"
+          if ($tag -ne $version) { throw "标签 v$tag 与 APP_VERSION $version 不一致" }
+          if ($pkg -ne $version) { throw "desktop/package.json 版本 $pkg 与 APP_VERSION $version 不一致" }
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      # 铺 runtime/ (便携 Python + 按 uv.lock 装的依赖)。脚本自己跑 uv sync,
+      # 所以这里不用再单独装一次。
+      - name: Build portable Python runtime
+        shell: pwsh
+        run: ./scripts/build-runtime.ps1
+
+      # 前端产物不入库 (见 .gitignore), 每次发布现场构建一次。
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      # electron-builder 直接从 extraResources 收 backend / scripts /
+      # frontend/dist / runtime 四处, 见 desktop/electron-builder.yml。
+      - name: Build installer and publish
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run release:win
