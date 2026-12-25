@@ -27,6 +27,9 @@ const {
   pickInstallerAsset,
   shouldAutoDownload,
   shouldRelaunchAfterInstall,
+  SNAPSHOT_KEEP,
+  snapshotDirName,
+  snapshotsToEvict,
 } = require('../dist/main/updateRules.js');
 
 test('检查间隔白名单：认不出的值回 6 小时', () => {
@@ -180,4 +183,40 @@ test('镜像 → feed：空串走默认 github，非空换 generic', () => {
     provider: 'generic',
     url: 'https://mirror.example.com/gaf',
   });
+});
+
+test('升级快照：只留最近两份，刚写的那份永远不删', () => {
+  assert.equal(SNAPSHOT_KEEP, 2);
+  const names = ['snapshot-2026-01-01T00-00-00', 'snapshot-2026-01-02T00-00-00', 'snapshot-2026-01-03T00-00-00'];
+  // 刚写的是最后一个 → 裁掉最旧那份，其余不动
+  assert.deepEqual(snapshotsToEvict(names, names[2]), [names[0]]);
+  // 份数没超 → 一个都不删（包括保护最新那份的规则不该凭空产生删除）
+  assert.deepEqual(snapshotsToEvict(names.slice(0, 2), names[1]), []);
+  // 只写了一份 → 空列表
+  assert.deepEqual(snapshotsToEvict([names[0]], names[0]), []);
+  // 空目录
+  assert.deepEqual(snapshotsToEvict([], 'snapshot-x'), []);
+});
+
+test('升级快照：名字排错也不会裁掉刚写的那份', () => {
+  const newest = 'snapshot-2026-01-01T00-00-00';
+  // 故意让"最新"排在第一个：判据保护的是名字而不是下标，所以仍要跳过它。
+  const names = [newest, 'snapshot-2026-01-03T00-00-00', 'snapshot-2026-01-02T00-00-00'];
+  const doomed = snapshotsToEvict(names, newest);
+  assert.equal(doomed.includes(newest), false);
+  assert.equal(doomed.length, 1);
+});
+
+test('升级快照：keep 小于 1 时除刚写的那份外全删', () => {
+  const names = ['a', 'b', 'c'];
+  assert.deepEqual(snapshotsToEvict(names, 'c', 0), ['a', 'b']);
+  assert.deepEqual(snapshotsToEvict(names, 'a', 0), ['b', 'c']);
+});
+
+test('快照目录名：Windows 文件名合法、秒级、可排序', () => {
+  const name = snapshotDirName(new Date('2026-03-04T05:06:07.890Z'));
+  assert.equal(name, 'snapshot-2026-03-04T05-06-07');
+  assert.equal(/[:.]/.test(name), false);
+  // 字典序 = 时间序：后一天的名字更大
+  assert.ok(snapshotDirName(new Date('2026-03-05T00:00:00Z')) > name);
 });

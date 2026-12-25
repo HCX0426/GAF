@@ -306,3 +306,49 @@ export function pickInstallerAsset(
     .filter((asset) => !/\.blockmap$/i.test(asset.name));
   return installers.length > 0 ? installers[0].name : null;
 }
+
+/** 升级前快照保留份数。库只有一份 sqlite，两份够「这次坏了下这次、下两次坏了才发现」。 */
+export const SNAPSHOT_KEEP = 2;
+
+/**
+ * 升级前快照要留哪几份、删哪几份。
+ *
+ * 为什么要有这一层：装新版会**换掉后端代码**，而新库第一次启动就跑 `migrate`。
+ * 迁移不可逆（Django 的 `migrate` 不回退数据），升级完打不开旧数据时，唯一的出路
+ * 是升级前那一份库文件。所以装之前必须复制一份，且**装完不删** —— 它是回滚路径，
+ * 不是临时文件。
+ *
+ * 只裁份数不裁字节：GAF 的库是 sqlite 单文件（`DATA_DIR/db.sqlite3`），媒体与截图
+ * 不在快照范围内，单份量级是几十 MB，两份封顶不会失控。rolecard 那边还要按字节裁，
+ * 是因为它整目录快照（含 OCR 缓存），前提不同，不照抄。
+ *
+ * `names` 必须是**已按时间序排好**的快照目录名（`snapshot-<ISO>`，字典序 = 时间序）。
+ * `newest` 是这一轮刚写的那份 —— **永远不删**，哪怕份数已经超了：删掉它等于这次
+ * 升级没有回滚路径，而份数超了只是多占几十 MB。判据写成"保护一个名字"而不是
+ * "保护最后一个下标"，调用方排错了也不会把刚写的那份裁掉。
+ */
+export function snapshotsToEvict(
+  names: readonly string[],
+  newest: string,
+  keep: number = SNAPSHOT_KEEP,
+): string[] {
+  if (keep < 1) return names.filter((name) => name !== newest);
+  const excess = names.length - keep;
+  if (excess <= 0) return [];
+  const doomed: string[] = [];
+  for (const name of names) {
+    if (doomed.length >= excess) break;
+    if (name === newest) continue;
+    doomed.push(name);
+  }
+  return doomed;
+}
+
+/**
+ * 快照目录名。ISO 时间戳去掉 `:` 与 `.`（Windows 文件名不许），秒级即可 ——
+ * 两次升级不会落在同一秒里。
+ */
+export function snapshotDirName(now: Date): string {
+  const stamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  return `snapshot-${stamp}`;
+}

@@ -32,7 +32,7 @@
  */
 import { app, dialog } from 'electron';
 import { autoUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
-import { readFileSync, writeFileSync } from 'fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import net from 'net';
 import path from 'path';
 
@@ -43,6 +43,8 @@ import {
   normalizeCheckInterval,
   shouldAutoDownload,
   shouldRelaunchAfterInstall,
+  snapshotDirName,
+  snapshotsToEvict,
   type UpdatePrefs,
 } from './updateRules';
 
@@ -124,6 +126,52 @@ function saveLastDownloadAt(stamp: number): void {
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** 升级前快照放在 `userData` 旁边，不放进 `GAF_DATA_DIR` 里面 —— 否则会被下一次快照递归复制。 */
+function snapshotRoot(): string {
+  return path.join(path.dirname(app.getPath('userData')), 'GAF-update-snapshots');
+}
+
+/**
+ * 装之前把库复制一份。
+ *
+ * 为什么必须做：新包的 `migrate` 会改表结构，而 Django 的迁移**没有数据回退**。升级完
+ * 打不开旧数据时，用户唯一的出路就是这一份文件。所以这条不是"锦上添花"，是安装的前置
+ * 条件之一 —— 复制失败就中止升级，别赌。
+ *
+ * 只复制 `db.sqlite3`：媒体、截图、日志都在同一个 `GAF_DATA_DIR` 下，但它们的体量
+ * 随使用无限增长，整目录复制会让"点更新"变成"等几分钟"。迁移只碰库，回滚只需要库。
+ *
+ * 用 `copyFileSync` 而不是 `sqlite3.backup()`：调用点在 `stopBackend()` **之前**，
+ * 此时库还在被 daphne 用着。SQLite 在 WAL 模式下单文件复制可能拿到不一致的快照，
+ * 所以顺序改成**先停后端再复制**（见 `doInstall` 的注释），停完库文件是静的。
+ *
+ * 复制失败**抛错**（由 `doInstall` 接住中止），不返回 null —— 与"没有库所以不用备份"
+ * 是两件事：全新机器还没 migrate 过，那时 `db.sqlite3` 不存在，属于合法跳过。
+ */
+function snapshotDatabase(): string | null {
+  const dataDir = app.getPath('userData');
+  const dbPath = path.join(dataDir, 'db.sqlite3');
+  if (!existsSync(dbPath)) {
+    logLine('updater', '升级快照跳过：库里还没有 db.sqlite3（首次安装尚未建库）');
+    return null;
+  }
+  const root = snapshotRoot();
+  const name = snapshotDirName(new Date());
+  const dest = path.join(root, name);
+  mkdirSync(dest, { recursive: true });
+  copyFileSync(dbPath, path.join(dest, 'db.sqlite3'));
+
+  const all = readdirSync(root)
+    .filter((entry) => entry.startsWith('snapshot-'))
+    .sort();
+  for (const doomed of snapshotsToEvict(all, name)) {
+    rmSync(path.join(root, doomed), { recursive: true, force: true });
+    logLine('updater', `升级快照已裁：${doomed}（只留最近两份，刚写的那份永远不删）`);
+  }
+  logLine('updater', `升级快照已写：${dest}（升级后打不开旧数据就从这里还原 db.sqlite3）`);
+  return dest;
+}
 
 /** 端口还能连上 = 后端还没死透。连不上（ECONNREFUSED / 超时）才算空。 */
 function portBusy(port: number): Promise<boolean> {
@@ -298,6 +346,16 @@ export function createUpdater(options: UpdaterOptions): Updater {
     const port = options.backendPort();
     if (!(await waitForPortFree(port, 10_000))) {
       abortInstall(`端口 ${port} 上仍有应答：后端没退干净，已中止更新（强装会撞上文件占用）。`);
+      return;
+    }
+
+    // 约束 1.5：库快照。**排在停后端之后**是有原因的 —— 停之前 daphne 还握着库，
+    // 复制出来可能是不一致的半截文件。停完之后库是静的，`copyFileSync` 才等于快照。
+    // 复制失败就中止：这一次升级没有回滚路径，不该放行。
+    try {
+      snapshotDatabase();
+    } catch (error) {
+      abortInstall(`升级前数据库快照失败，已中止更新：${String(error).slice(0, 160)}`);
       return;
     }
 
