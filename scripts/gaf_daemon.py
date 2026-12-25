@@ -79,9 +79,9 @@ MAX_SERVICE_LOG_BYTES = 5 * 1024 * 1024  # 单服务终端日志 5MB 轮转
 # like every other path here; `launch_detached` fails loudly instead of guessing.
 #
 # 安装包形态: 打包版没有 .venv, 解释器在 <安装目录>/runtime/python 下,
-# 由 Electron 壳通过 GAF_PYTHON_EXE 指过来 (依赖装在 runtime/site-packages,
-# 靠 PYTHONPATH 注入, 见 desktop/src/main/backend.ts)。仍然是"外部给路径",
-# 这里不猜。
+# 由 Electron 壳通过 GAF_PYTHON_EXE 指过来 (依赖直接装在解释器自己的
+# Lib/site-packages 里, 不靠 PYTHONPATH, 见 desktop/src/main/backend.ts)。
+# 仍然是"外部给路径", 这里不猜。
 def _venv_python() -> Path:
     """Python 解释器: GAF_PYTHON_EXE 优先, 否则仓库 .venv."""
     override = os.environ.get("GAF_PYTHON_EXE", "").strip()

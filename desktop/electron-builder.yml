@@ -58,8 +58,9 @@ win:
 
 nsis:
   oneClick: false
-  # 按用户安装 (%LOCALAPPDATA%\Programs\GAF), 不要管理员权限, 也不要装进
-  # Program Files —— 数据库、截图、日志都落在安装目录里, 那里必须可写。
+  # 按用户安装 (%LOCALAPPDATA%\Programs\GAF), 不要管理员权限。安装目录只放
+  # 程序本体: 数据库 / 截图 / 日志由壳注入 GAF_DATA_DIR 指到 %APPDATA%\GAF,
+  # 覆盖安装与卸载都不会碰到它们。
   perMachine: false
   allowToChangeInstallationDirectory: true
   installerIcon: resources/icon.ico

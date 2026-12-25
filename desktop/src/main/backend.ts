@@ -12,10 +12,15 @@
  *
  * 目录约定 (安装后):
  *   resources/runtime/python/python.exe   python-build-standalone
- *   resources/runtime/site-packages       uv sync --extra worker 装出来的依赖
+ *   resources/runtime/python/Lib/site-packages  uv export --extra worker 装出来的依赖
  *   resources/app/backend                 Django 工程
  *   resources/app/frontend/dist           前端构建产物 (daphne 同源托管)
  *   resources/app/scripts                 启动脚本 (本文件的 spawn 目标)
+ *
+ * 依赖为什么不另开目录、靠 PYTHONPATH 注入: `.pth` 只在解释器自身的
+ * site-packages 里执行。pywin32 靠 `pywin32.pth` 注册 win32 / win32\lib /
+ * pythonwin 并跑 bootstrap; 注入式布局下 `.pth` 被忽略, import win32api 直接
+ * DLL load failed —— Windows 的窗口发现和截图全走 pywin32, 那样装出来必崩。
  *
  * 开发态 (<仓>/desktop 下跑 npm run dev) 没有 runtime/, 这时不起后端 ——
  * 开发者用 scripts/gaf_daemon.py start 自己管服务, 前端走 vite dev server。
@@ -40,8 +45,6 @@ export interface RuntimeLayout {
   root: string;
   /** 便携 Python 解释器 */
   pythonExe: string;
-  /** 依赖目录 (注入 PYTHONPATH) */
-  sitePackages: string;
   /** Django 工程目录 (manage.py 所在) */
   appRoot: string;
 }
@@ -59,7 +62,6 @@ export function resolveRuntimeLayout(): RuntimeLayout {
   return {
     root,
     pythonExe: path.join(root, 'runtime', 'python', 'python.exe'),
-    sitePackages: path.join(root, 'runtime', 'site-packages'),
     appRoot,
   };
 }
@@ -169,11 +171,16 @@ function backendEnv(layout: RuntimeLayout): NodeJS.ProcessEnv {
     GAF_SERVE_MODE: 'static',
     // 后端自己的子进程 (跑脚本/探针) 复用同一个便携解释器。
     GAF_PYTHON_EXE: layout.pythonExe,
-    // 依赖不在默认 site-packages, 靠 PYTHONPATH 注入。
-    PYTHONPATH: layout.sitePackages,
     // 日志与截图产物必须落用户可写目录: 安装到 Program Files 时应用目录只读,
     // 后端往那儿写会 500。开发态沿用仓库里的 debug/ 方便直接翻。
-    ...(app.isPackaged ? { DEBUG_DIR: path.join(app.getPath('userData'), 'debug') } : {}),
+    // GAF_DATA_DIR 同理, 而且更要紧: 库和截图落安装目录的话, 覆盖安装会把
+    // resources/ 整目录换掉, 用户历史记录直接丢。
+    ...(app.isPackaged
+      ? {
+          DEBUG_DIR: path.join(app.getPath('userData'), 'debug'),
+          GAF_DATA_DIR: app.getPath('userData'),
+        }
+      : {}),
     // 这三个与 scripts/gaf_daemon.py 的 backend 服务保持一致, 缺一个行为就不同:
     // 回环请求免令牌 (单机单用户, 没有远端调用方)、进程内定时调度、
     // 让 config.apps 知道这是真服务进程 (不是管理命令/测试)。
@@ -191,6 +198,7 @@ function backendEnv(layout: RuntimeLayout): NodeJS.ProcessEnv {
  *
  * 仓库里没有任何地方自动跑 migrate —— 开发机上是手工跑过一次所以
  * `backend/db.sqlite3` 才存在。装到别人机器上必须先建表, 否则每个 API 都 500。
+ * 库的位置由 GAF_DATA_DIR 决定 (打包态 = %APPDATA%\GAF), 不是 backend/。
  * `--noinput` 保证不交互; 已有库时是幂等空跑。
  *
  * cwd 必须是 backend/ (manage.py 在那里), 不是 appRoot: 与 daphne 用同一个

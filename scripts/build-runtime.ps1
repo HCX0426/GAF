@@ -14,7 +14,14 @@
 
     产物布局 (对应 desktop/src/main/backend.ts 的 resolveRuntimeLayout):
         runtime/python/python.exe     PBS 解释器
-        runtime/site-packages/        依赖 (uv sync 装好后整目录拷出来)
+        runtime/python/Lib/site-packages/   依赖 (uv export 后装进解释器自身)
+
+    为什么装进解释器自己的 Lib\site-packages 而不是旁边单开一个目录再用
+    PYTHONPATH 注入: .pth 文件只在解释器自身的 site-packages 里被执行。
+    pywin32 的 win32api / win32gui 全靠 pywin32.pth 把 win32、win32\lib、
+    pythonwin 三个子目录加进 sys.path 并跑 pywin32_bootstrap; 通过 PYTHONPATH
+    注入时 .pth 被忽略, import win32api 直接 DLL load failed。Windows 上的
+    窗口发现与截图全走 pywin32, 注入式布局在安装版上必崩。
 
     重复执行是幂等的。
 
@@ -33,11 +40,11 @@ $ErrorActionPreference = 'Stop'
 $RootDir = Split-Path -Parent $PSScriptRoot
 $RuntimeDir = Join-Path $RootDir 'runtime'
 $PythonDir = Join-Path $RuntimeDir 'python'
-# 依赖装进 runtime/site-packages, 由 Electron 主进程用 PYTHONPATH 注入。
-# 不放解释器自己的 Lib\site-packages: 那是 PBS 的, 混进去以后分不清哪些是
-# 解释器自带、哪些是装出来的; 而 .pth 方案只能写绝对路径, 换台机器就指向
-# 不存在的目录。PYTHONPATH 由父进程给, 子进程自动继承。
-$SitePackages = Join-Path $RuntimeDir 'site-packages'
+# 依赖装进解释器自身的 Lib\site-packages: 只有这里才会执行 .pth (pywin32
+# 依赖它注册 win32 / win32\lib / pythonwin)。代价是这份目录里 PBS 自带的
+# pip/setuptools 与装出来的依赖混在一起 —— 反正整个 runtime/ 都是构建产物,
+# 不需要分辨。
+$SitePackages = Join-Path $PythonDir 'Lib\site-packages'
 
 # PBS 版本与 Python 版本: 对齐 pyproject.toml 的 requires-python 和 CI 的 3.12。
 $PbsVersion = '20241206'
@@ -75,7 +82,7 @@ if ($Force -or -not (Test-Path $PythonExe)) {
 
 # -------------------------------------------------------------------- 依赖
 Write-Step "按 uv.lock 把运行时依赖装进便携解释器 (base + worker, 不含 dev) ..."
-# 直接装到 runtime/site-packages, 不经过仓库的 .venv: 从 .venv 整目录拷会
+# 直接装到便携解释器的 Lib\site-packages, 不经过仓库的 .venv: 从 .venv 整目录拷会
 # 顺带搬走开发专用的 .pth (a1_coverage / pytest-cov) 和绝对路径, 而且要先
 # 用 --no-dev 重写 .venv 才能保证拷贝面干净 —— 构建脚本不该改动开发环境。
 #
@@ -116,19 +123,29 @@ if ($LASTEXITCODE -ne 0) {
     throw "依赖安装失败 (exit=$LASTEXITCODE)"
 }
 
-if (Test-Path $SitePackages) {
-    [System.IO.Directory]::Delete($SitePackages, $true)
-}
-Copy-Item $StageSite $SitePackages -Recurse -Force
+# 拷进解释器自身的 site-packages (覆盖同名文件, 保留 PBS 自带的 pip 等)。
+# PBS 每次 -Force 重下解释器都会把这些依赖一起清掉, 所以这一步不能省。
+Copy-Item (Join-Path $StageSite '*') $SitePackages -Recurse -Force
 [System.IO.Directory]::Delete($StageVenv, $true)
 [System.IO.File]::Delete($ReqFile)
 
-# 自检必须模拟安装包里的真实调用方式 (PYTHONPATH 注入), 不能只看 venv。
-$env:PYTHONPATH = $SitePackages
+# 旧布局 (runtime/site-packages + PYTHONPATH 注入) 的残留目录: 里面还有一份
+# 依赖副本, 不删会让安装包白白多占几百 MB。
+$LegacySite = Join-Path $RuntimeDir 'site-packages'
+if (Test-Path $LegacySite) {
+    [System.IO.Directory]::Delete($LegacySite, $true)
+    Write-Step "已清理旧布局的 runtime/site-packages"
+}
+
+# 自检必须模拟安装包里的真实调用方式 (解释器自己的 site-packages), 不能只看 venv。
+$env:PYTHONPATH = ''
 
 # ------------------------------------------------------------------- 自检
 Write-Step "自检: 关键依赖能否 import ..."
+# win32api / win32gui 单独列出来: 它们走 pywin32 的 .pth 注册, 布局一错就
+# DLL load failed —— 这正是本脚本曾经踩过的坑, 必须留在自检里防回归。
 $Probe = 'import django, celery, channels, daphne, cv2, adbutils, chromadb; ' +
+    'import win32api, win32gui, win32con; ' +
     'print("runtime ok", django.VERSION)'
 & $PythonExe -c $Probe
 if ($LASTEXITCODE -ne 0) {

@@ -42,7 +42,9 @@ export function checkForUpdates(): void {
     console.error('自动更新错误:', err);
   });
 
-  if (process.env.VITE_DEV_SERVER_URL) {
+  // 开发态不查更新: 那里版本号还没定, 也不该去碰生产 Release。
+  // vite 已经从本项目移除, 判断口径与 window.ts 一致 —— 只看显式给的 dev 地址。
+  if (process.env.GAF_DEV_SERVER_URL || process.env.VITE_DEV_SERVER_URL) {
     return;
   }
 
