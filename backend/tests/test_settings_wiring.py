@@ -72,15 +72,47 @@ def test_debug_dir_is_absolute():
     assert settings.DEBUG_ARCHIVE_DIR.startswith(settings.DEBUG_DIR)
 
 
-def test_data_dir_drives_db_and_media():
+def test_data_dir_drives_db_and_media(tmp_path):
     """库与媒体必须跟着 GAF_DATA_DIR 走, 不能各算各的。
 
     安装包形态下它 = %APPDATA%\\GAF; 落安装目录的话, 覆盖安装整目录替换
     resources/, 用户的历史记录直接丢。
+
+    必须在子进程里验: pytest-django 会把已加载 settings 的 DATABASES["NAME"]
+    原地改成 file:memorydb_default?mode=memory, 在进程内断言路径关系永远是红的
+    (那不是接线问题, 是测试库本来就该换)。子进程给一个临时 GAF_DATA_DIR,
+    正好就是安装包首启的形态。
     """
+    import json
+    import os
+    import subprocess
+    import sys
     from pathlib import Path
 
-    data_dir = Path(settings.DATA_DIR)
-    assert data_dir.is_absolute()
-    assert Path(settings.DATABASES["default"]["NAME"]).parent == data_dir
-    assert Path(settings.MEDIA_ROOT) == data_dir / "media"
+    assert Path(settings.DATA_DIR).is_absolute()
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    probe = (
+        "import json;"
+        "from config.settings import base as b;"
+        "print(json.dumps({"
+        "'data_dir': str(b.DATA_DIR),"
+        "'db': b.DATABASES['default']['NAME'],"
+        "'media': str(b.MEDIA_ROOT)}))"
+    )
+    env = {**os.environ, "GAF_DATA_DIR": str(tmp_path), "DB_NAME": ""}
+    env.pop("DB_NAME")  # 空串也会被 getenv 当成已设置, 必须整个去掉
+    done = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=str(backend_dir),
+        env={**env, "PYTHONPATH": str(backend_dir)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout.strip().splitlines()[-1])
+
+    assert Path(got["data_dir"]) == tmp_path
+    assert Path(got["db"]).parent == tmp_path
+    assert Path(got["media"]) == tmp_path / "media"
