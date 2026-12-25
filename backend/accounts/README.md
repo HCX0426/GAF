@@ -4,8 +4,14 @@
 
 ## 入口
 
-`urls.py` → 挂 `/api/v2/accounts/`。对外 API 全部在 `views.py` + `oauth_views.py`。
+`urls.py` → 挂 `/api/v2/accounts/`。对外 API 全部在 `views/` 包 + `oauth_views.py`。
 `permissions.py` 是 `RoleBasedPermission`。
+
+### views 包的分块
+
+`views.py` 已按域拆成 `views/` 包：`auth`（登录/token/2FA/cookie）、`accounts`（用户与游戏账号）、
+`ops`（运维自检）、`audit`（审计）。`views/__init__.py` 原样重导出全部公开名，导入方照旧写
+`from accounts.views import X`。按域找类直接看对应模块的 docstring，新增视图放进匹配的域模块。
 
 ## 职责
 

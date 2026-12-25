@@ -1,6 +1,6 @@
 """Worker domain services — single source of truth for Worker lifecycle.
 
-Extracted from accounts/views.py:WorkerTokenViewSet (spec-41 / TD-277) to
+Extracted from accounts/views/auth.py:WorkerTokenViewSet (spec-41 / TD-277) to
 decouple the accounts app from the workers app. accounts.views now calls
 these services instead of importing workers.models directly, removing the
 top-level ``from workers.models import Worker`` cross-app import.

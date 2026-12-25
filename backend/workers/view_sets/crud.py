@@ -355,7 +355,7 @@ class DeviceGroupViewSet(AuditMixin, viewsets.ModelViewSet):
         """创建分组时自动关联当前用户，并触发 AuditMixin 审计日志。"""
         # AuditMixin.perform_create calls super().perform_create which invokes
         # serializer.save() with no args; we need to inject the user here.
-        # Mirrors the GameAccountGroupViewSet pattern (accounts/views.py).
+        # Mirrors the GameAccountGroupViewSet pattern (accounts/views/accounts.py).
         instance = serializer.save(user=self.request.user)
         if self.audit_log_create:
             self._log_audit(AuditAction.CREATE, instance)

@@ -170,7 +170,7 @@ User 登录 (Frontend Login 页)
   │ POST /api/v2/accounts/login/ → JWT access + refresh
   ▼
 Backend (accounts app)
-  │ accounts/views.py: login → JWT encode (HS256)
+  │ accounts/views/auth.py: login → JWT encode (HS256)
   │ 存 refresh token → accounts/models.py: RefreshToken
   │ AuditMixin.perform_create → accounts/models.py: AuditLog (C-045)
   ▼
@@ -179,7 +179,7 @@ Frontend 存 access (memory) + refresh (httpOnly cookie)
   │ 401 → POST /api/v2/accounts/refresh/
   ▼
 Backend (accounts app)
-  │ accounts/views.py: refresh → 验签 + 滚动 access
+  │ accounts/views/auth.py: refresh → 验签 + 滚动 access
 ```
 
 **Agent 鉴权 (不同路径)**:

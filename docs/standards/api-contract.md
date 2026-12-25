@@ -169,7 +169,7 @@ POST /api/v2/accounts/auth/logout/
   httpOnly Cookie `gaf_refresh`（`Secure` 随 `request.is_secure()`，`SameSite=Lax`，
   remember_me 时 max_age=30d 否则会话级）。浏览器前端不再把活跃 refresh 存入
   JS 可读存储；多账户切换仍经 body 携带 sessionStorage parked 令牌（已知权衡，
-  见 `accounts/views.py` 头注释）。OAuth 重定向流程保持 legacy body 机制。
+  见 `accounts/views/auth.py` 头注释）。OAuth 重定向流程保持 legacy body 机制。
 
 ### 5.2 Agent：Agent Token（WebSocket）
 
