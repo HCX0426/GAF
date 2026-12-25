@@ -204,9 +204,11 @@ export function createUpdater(options: UpdaterOptions): Updater {
   /**
    * 通道与镜像落到 electron-updater。
    *
-   * **通道**（`channel`）：只决定去 Release 里取哪个 `<channel>.yml`，不是发版频率。
+   * **通道**（`channel`）：两档，只决定去 Release 里取哪个 feed，不是发版频率。
+   * `beta` 收预发布（`allowPrerelease` 为真时 GitHub provider 才把 prerelease Release
+   * 当候选；`beta.yml` 缺失回退 `latest.yml` 是 electron-updater 自己的行为）。
    * 设 `autoUpdater.channel` 会顺带把 `allowDowngrade` 置 true（`AppUpdater.js` 的
-   * channel setter），所以从 `daily` 切回 `stable` 能降回稳定版 —— 想要的。
+   * channel setter），所以从 `beta` 切回 `stable` 能降回正式版 —— 想要的。
    *
    * **镜像**（`mirror`）：GitHub provider 的下载域名来自 `githubUrl(options)` =
    * `${protocol}://${host}`（`builder-util-runtime/out/publishOptions.js`），`host`

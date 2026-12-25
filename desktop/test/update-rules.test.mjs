@@ -108,28 +108,39 @@ test('更新偏好：缺键逐个兜底，坏间隔回白名单默认值', () =>
   assert.equal(normalizeUpdatePrefs({ checkIntervalMinutes: 30 }).checkIntervalMinutes, 30);
 });
 
-test('通道：只认三档，坏值回 stable（不许拐进日更）', () => {
-  assert.deepEqual([...UPDATE_CHANNELS], ['stable', 'daily', 'every']);
+test('通道：只认两档，坏值回 stable（不许拐进预发布）', () => {
+  assert.deepEqual([...UPDATE_CHANNELS], ['stable', 'beta']);
   assert.equal(normalizeChannel('stable'), 'stable');
-  assert.equal(normalizeChannel('daily'), 'daily');
-  assert.equal(normalizeChannel('every'), 'every');
+  assert.equal(normalizeChannel('beta'), 'beta');
   // 大小写、前后空格、老字段名、非字符串全部回 stable
-  assert.equal(normalizeChannel('Daily'), 'stable');
-  assert.equal(normalizeChannel(' daily '), 'stable');
-  assert.equal(normalizeChannel('beta'), 'stable');
+  assert.equal(normalizeChannel('Beta'), 'stable');
+  assert.equal(normalizeChannel(' beta '), 'stable');
+  assert.equal(normalizeChannel('nightly'), 'stable');
   assert.equal(normalizeChannel(1), 'stable');
   assert.equal(normalizeChannel(null), 'stable');
   assert.equal(normalizeChannel(undefined), 'stable');
   // 偏好里带的坏通道同样被收窄
   assert.equal(normalizeUpdatePrefs({ channel: 'nightly' }).channel, 'stable');
-  assert.equal(normalizeUpdatePrefs({ channel: 'daily' }).channel, 'daily');
+  assert.equal(normalizeUpdatePrefs({ channel: 'beta' }).channel, 'beta');
   assert.equal(normalizeUpdatePrefs({}).channel, 'stable');
 });
 
-test('通道 → feed：只有 stable 不认预发布，其余都读自己的 yml', () => {
+test('通道：老配置里的 daily / every 静默落回 stable（不报错、不崩）', () => {
+  // 三档时代存下来的值：两档收窄后它们不再是合法档位，但老文件必须能直接读
+  assert.equal(normalizeChannel('daily'), 'stable');
+  assert.equal(normalizeChannel('every'), 'stable');
+  assert.equal(normalizeUpdatePrefs({ channel: 'daily' }).channel, 'stable');
+  assert.equal(normalizeUpdatePrefs({ channel: 'every' }).channel, 'stable');
+  // 整块偏好照样能读出来，其余键不受影响
+  assert.deepEqual(normalizeUpdatePrefs({ channel: 'daily', autoDownload: true }), {
+    ...UPDATE_PREF_DEFAULTS,
+    autoDownload: true,
+  });
+});
+
+test('通道 → feed：只有 stable 不认预发布，beta 读 beta.yml', () => {
   assert.deepEqual(feedForChannel('stable'), { channel: 'latest', allowPrerelease: false });
-  assert.deepEqual(feedForChannel('daily'), { channel: 'daily', allowPrerelease: true });
-  assert.deepEqual(feedForChannel('every'), { channel: 'every', allowPrerelease: true });
+  assert.deepEqual(feedForChannel('beta'), { channel: 'beta', allowPrerelease: true });
 });
 
 test('镜像：只收纯 origin，file/路径/乱码一律回空串', () => {

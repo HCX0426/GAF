@@ -16,9 +16,9 @@ function intervalLabel(minutes: number): string {
   return minutes < 60 ? `${minutes} 分钟` : `${minutes / 60} 小时`;
 }
 
-/** 通道标签。`stable` 之外两档都读预发布 feed，没有对应文件时回退 `latest.yml`。 */
+/** 通道标签。`beta` 收预发布；没有 `beta.yml` 时回退 `latest.yml` 是 electron-updater 的行为。 */
 function channelLabel(channel: UpdateChannel): string {
-  return channel === 'stable' ? '稳定版' : channel === 'daily' ? '每日构建' : '每版都跟';
+  return channel === 'stable' ? '正式版' : '灰度（beta）';
 }
 
 /** 创建系统托盘 */

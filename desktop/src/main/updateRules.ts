@@ -25,26 +25,35 @@ export function normalizeCheckInterval(value: unknown): number {
 export const AUTO_DOWNLOAD_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
- * 本机读哪个 feed。三档名字借自 magpie 的 `update channel`，但**语义要读准**：
+ * 本机读哪个 feed。**两档**，与 rolecard-agent 的 `UpdaterChannel` 同名同义。
  *
  * 通道不是发版频率，是本机读哪个 feed。electron-updater 的 channel 只决定去 Release
  * 资产里取哪个 `<channel>.yml`（`util.js` 的 `getChannelFilename`）。GAF 的 feed 是
  * GitHub Releases 的 `latest.yml`，所以：
  *
  *   - `stable` → `latest.yml`，不认预发布
- *   - `daily`  → `daily.yml`，认预发布；没有这个文件时 electron-updater 的 GitHub
- *                provider 自己回退 `latest.yml`（`GitHubProvider.js` 里 catch 住 404
- *                后 `fetchData(getDefaultChannelName())`），本模块**不**实现回退
- *   - `every`  → `every.yml`，其余同 `daily`
+ *   - `beta`   → 收预发布。GitHub provider 下 `allowPrerelease` 为真才会把 prerelease
+ *                Release 当候选；`beta.yml` 不存在时 electron-updater 的 GitHub provider
+ *                自己回退 `latest.yml`（`GitHubProvider.js` 里 catch 住 404 后
+ *                `fetchData(getDefaultChannelName())`）——那是上游行为，本模块**不**实现回退
+ *
+ * 为什么不学 magpie 的 `stable` / `daily` / `every` 三档：那三档要发布链真的产出
+ * `daily.yml` / `every.yml` 才有意义，而本仓 `electron-builder.yml` 只产出 `latest.yml`、
+ * `release.yml` 也只上传 `latest.yml`。照抄过来就是**三个名字一个行为**，纯误导。
  *
  * "stable 一周一次" 那种节流是**发版方的事**（CI 的 tag 策略），本机实现不了也不该
  * 假装实现 —— 这里只决定读哪个文件。
  */
-export type UpdateChannel = 'stable' | 'daily' | 'every';
+export type UpdateChannel = 'stable' | 'beta';
 
-export const UPDATE_CHANNELS: readonly UpdateChannel[] = ['stable', 'daily', 'every'];
+export const UPDATE_CHANNELS: readonly UpdateChannel[] = ['stable', 'beta'];
 
-/** 认不出的值一律回 `stable`：坏文件不许把用户拐进日更/每版都更的通道。 */
+/**
+ * 认不出的值一律回 `stable`：坏文件不许把用户拐进预发布通道。
+ *
+ * 老配置文件里可能存着已删掉的 `daily` / `every`（三档时代的残留），它们**不是**报错
+ * 条件，静默落回 `stable` 即可 —— 用户不需要知道历史档位存在过。
+ */
 export function normalizeChannel(value: unknown): UpdateChannel {
   return typeof value === 'string' && (UPDATE_CHANNELS as readonly string[]).includes(value)
     ? (value as UpdateChannel)
@@ -56,10 +65,10 @@ export function normalizeChannel(value: unknown): UpdateChannel {
  *
  * 直接返回 electron-updater 认的两个字段，接线层照抄即可。改 `channel` 会顺带把
  * `allowDowngrade` 置 true（`AppUpdater.js` 的 channel setter），所以切回 `stable`
- * 能把从 `daily` 装上的预发布版降回稳定版 —— 这是想要的，不是副作用。
+ * 能把从 `beta` 装上的预发布版降回正式版 —— 这是想要的，不是副作用。
  */
 export function feedForChannel(channel: UpdateChannel): {
-  channel: 'latest' | 'daily' | 'every';
+  channel: 'latest' | 'beta';
   allowPrerelease: boolean;
 } {
   return channel === 'stable'

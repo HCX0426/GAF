@@ -32,8 +32,8 @@ const { Text, Paragraph } = Typography;
 /** 与 `desktop/src/main/updateRules.ts` 的白名单一致，顺序即菜单顺序。 */
 const INTERVAL_OPTIONS = [30, 60, 360, 1440];
 
-/** 同上：通道三档的顺序与主进程 `UPDATE_CHANNELS` 一致。 */
-const CHANNEL_OPTIONS = ['stable', 'daily', 'every'] as const;
+/** 同上：通道两档的顺序与主进程 `UPDATE_CHANNELS` 一致。 */
+const CHANNEL_OPTIONS = ['stable', 'beta'] as const;
 
 const PREF_DEFAULTS: UpdatePrefs = {
   checkOnStartup: true,
