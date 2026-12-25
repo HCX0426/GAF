@@ -5,7 +5,7 @@
 
 区别于 `verify_service` 的 "进程/端口存活" 快检, 本层验证服务是否真正可用:
 
-- redis:    redis-cli PING → PONG
+- redis:    redis-cli PING → PONG（未安装/未配置时记 N/A，不参与健康判定）
 - backend:  ``/api/v2/accounts/init/health/`` (SystemHealthView, 无认证) → HTTP 200 且 db/redis pass
 - worker:   DB 查询 Worker.last_heartbeat 距今 < 30s 且 status ∈ {idle, online, busy}（busy = 正常执行中，心跳新鲜即健康）
 - frontend: ``http://127.0.0.1:<port>`` HTTP 200 (vite dev server)
@@ -57,9 +57,8 @@ _LATEST_MAX_CHARS = 300         # latest 报错文本截断长度
 _ERROR_WINDOW_SECONDS = int(os.getenv("GAF_LOG_ERROR_WINDOW", "3600"))
 
 # N188: PATH 优先, 仓库相对位置兜底. 原来是写死的
-# D:/code/environment/redis/redis-cli.exe -- 换台机器就探不到, 而这里探不到
-# 的后果是 redis 永远被判不健康, 看门狗会反复重启它. 缺失时返回 None,
-# _redis_ping 直接判 False (调用方本来就把异常当不健康处理).
+# <环境根>/redis/redis-cli.exe -- 换台机器就探不到. 缺失时返回 None,
+# _redis_ping 返回 None (表意 N/A), 由 check_redis 决定这条是否参与判定.
 def _resolve_redis_cli() -> str | None:
     """定位 redis-cli: PATH -> tools/redis/ -> None."""
     found = shutil.which("redis-cli")
@@ -94,6 +93,9 @@ class Health:
     healthy: bool
     detail: str = ""
     ts: float = 0.0
+    # N/A: 这项在当前位置不适用 (如未安装 Redis), 不算通过也不算故障.
+    # 置 na=True 时 healthy 恒为 True, 看门狗与总判定都不会因它报红.
+    na: bool = False
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -129,11 +131,45 @@ def _load_ports() -> dict:
     return {"redis": redis_port, "backend": backend_port, "frontend": frontend_port}
 
 
-def _redis_ping(port: int) -> bool:
-    if not REDIS_CLI_EXE:
-        # 找不到 redis-cli 时判不健康, 但不要把 subprocess 炸成 TypeError;
-        # 具体缺什么由 _resolve_redis_cli 的注释和 daemon 侧的 check 负责报。
+def _redis_configured() -> bool:
+    """Redis 是否被显式要求使用.
+
+    ``GAF_CHANNEL_LAYER=redis`` 是显式选择 (连不上直接启动失败);
+    ``.env`` 里写了 ``REDIS_URL`` 也算显式配置。本机装了 redis-server
+    同样算 —— 那种机器上 daemon 会真的把 redis 拉起, 此时 PING 不通是故障
+    (假死/端口冲突), 不能让看门狗当成 N/A 放过。默认 ``auto`` 且本机没有
+    Redis 时才不算配置。
+    """
+    layer = os.getenv("GAF_CHANNEL_LAYER", "").strip().lower() or _read_env(
+        "GAF_CHANNEL_LAYER", ""
+    ).strip().lower()
+    if layer == "redis":
+        return True
+    if layer == "memory":
         return False
+    if shutil.which("redis-server"):
+        return True
+    if (GAF_ROOT / "tools" / "redis").is_dir():
+        return True
+    try:
+        for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("#") or "=" not in stripped:
+                continue
+            key = stripped.split("=", 1)[0].strip()
+            if key == "REDIS_URL":
+                return True
+    except FileNotFoundError:
+        pass
+    return False
+
+
+def _redis_ping(port: int) -> bool | None:
+    """PING Redis: True=通, False=不通, None=本机没有 redis-cli (N/A)."""
+    if not REDIS_CLI_EXE:
+        # 找不到 redis-cli 不等于 Redis 故障: 单机安装本来就可以没有 Redis。
+        # 返回 None 让调用方区分"探不了"与"连不上"。
+        return None
     try:
         # detached daemon (无控制台) 下 spawn redis-cli 必须加 CREATE_NO_WINDOW,
         # 否则每个 PING 会弹出空白终端窗口一闪而过.
@@ -164,20 +200,47 @@ def _http_get(url: str, timeout: float = 3.0) -> int | None:
 def check_redis(ports: dict) -> Health:
     port = ports["redis"]
     # 没装 redis-server 是正常形态: backend 用进程内 channel layer, 单机够用。
-    # 判 healthy 而不是 fail —— 否则 daemon 状态与健康快照里 Redis 永远是 ✗,
-    # 用户会以为装坏了, 看门狗也会试图去重启一个根本不存在的服务。
-    if not REDIS_CLI_EXE:
+    # 所以"探不到"记 N/A, 只有"用户明确要 Redis 却连不上"才判 unhealthy ——
+    # 否则换台没装 Redis 的机器, daemon 状态里 Redis 永远是 ✗, 用户会以为装坏了。
+    ok = _redis_ping(port)
+    configured = _redis_configured()
+    if ok is None:
+        if configured:
+            return Health(
+                service="redis",
+                healthy=False,
+                detail=(
+                    f"已配置 Redis（GAF_CHANNEL_LAYER=redis 或 REDIS_URL）"
+                    f"但本机没有 redis-cli，无法确认 port {port}"
+                ),
+                ts=time.time(),
+            )
         return Health(
             service="redis",
             healthy=True,
-            detail="未安装 Redis（backend 使用进程内 channel layer，单机可用）",
+            na=True,
+            detail="N/A — 未使用 Redis（backend 使用进程内 channel layer，单机可用）",
             ts=time.time(),
         )
-    ok = _redis_ping(port)
+    if ok:
+        return Health(
+            service="redis",
+            healthy=True,
+            detail=f"redis-cli PING -> PONG (port {port})",
+            ts=time.time(),
+        )
+    if configured:
+        return Health(
+            service="redis",
+            healthy=False,
+            detail=f"已配置 Redis 但 PING 失败 (port {port})",
+            ts=time.time(),
+        )
     return Health(
         service="redis",
-        healthy=ok,
-        detail=f"redis-cli PING -> {'PONG' if ok else 'fail'} (port {port})",
+        healthy=True,
+        na=True,
+        detail=f"N/A — 未使用 Redis，本机 {port} 端口没有实例（backend 用进程内 channel layer）",
         ts=time.time(),
     )
 
@@ -391,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         snapshot = check_all()
         for name, h in snapshot.items():
-            flag = "OK " if h.healthy else "FAIL"
+            flag = "N/A" if h.na else ("OK " if h.healthy else "FAIL")
             print(f"[{flag}] {name}: {h.detail}")
         if args.write:
             write_health_snapshot(snapshot)

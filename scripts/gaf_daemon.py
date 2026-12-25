@@ -1264,7 +1264,7 @@ def print_daemon_status(with_health: bool = False):
         try:
             snapshot = check_all()
             for name, h in snapshot.items():
-                flag = "OK " if h.healthy else "FAIL"
+                flag = "N/A" if h.na else ("OK " if h.healthy else "FAIL")
                 logger.info("  [%s] 健康 %s (%s)", name, flag.strip(), h.detail)
             health_detail = {name: h.to_dict() for name, h in snapshot.items()}
         except Exception as exc:

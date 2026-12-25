@@ -3,24 +3,25 @@
 .SYNOPSIS
     GAF 项目开发环境一键部署脚本
 .DESCRIPTION
-    在开发环境根目录（默认 D:\code\environment，可用 -RootDir 或
+    在开发环境根目录（默认 %LOCALAPPDATA%\GAF-env，可用 -RootDir 或
     GAF_ENV_ROOT 环境变量覆盖）下安装并配置完整的 GAF 开发环境：
     - Git for Windows
-    - Redis for Windows
-    - Miniconda3（只提供基础 Python，不建 conda env）
+    - Redis for Windows（仅 -IncludeRedis 时安装；单机形态默认不需要）
+    - Miniconda3（只提供基础 Python 解释器，不建 conda env）
     - Node.js LTS（frontend 用）
     - 所有服务统一使用 uv 管理的仓库 .venv（依赖由 pyproject.toml 单一来源声明）
     Desktop 依赖默认不安装；如需桌面客户端，请加 -IncludeDesktop。
 .NOTES
     请以管理员身份运行 PowerShell 后执行本脚本，否则部分安装可能因权限失败。
-    执行：.\setup-dev-env.ps1 [-RootDir <path>] [-ProjectRoot <path>] [-IncludeDesktop]
+    执行：.\setup-dev-env.ps1 [-RootDir <path>] [-ProjectRoot <path>] [-IncludeRedis] [-IncludeDesktop]
     路径默认值可用环境变量 GAF_ENV_ROOT / GAF_PROJECT_ROOT 覆盖。
     开发阶段默认不安装 Desktop 依赖，如需桌面端请加上 -IncludeDesktop。
 #>
 
 param(
-    [string]$RootDir = $(if ($env:GAF_ENV_ROOT) { $env:GAF_ENV_ROOT } else { "D:\code\environment" }),
-    [string]$ProjectRoot = $(if ($env:GAF_PROJECT_ROOT) { $env:GAF_PROJECT_ROOT } else { "d:\code\GAF" }),
+    [string]$RootDir = $(if ($env:GAF_ENV_ROOT) { $env:GAF_ENV_ROOT } else { Join-Path $env:LOCALAPPDATA "GAF-env" }),
+    [string]$ProjectRoot = $(if ($env:GAF_PROJECT_ROOT) { $env:GAF_PROJECT_ROOT } else { Split-Path -Parent (Split-Path -Parent $PSCommandPath) }),
+    [switch]$IncludeRedis,
     [switch]$IncludeDesktop
 )
 
@@ -29,9 +30,9 @@ $ErrorActionPreference = "Continue"
 
 # ---------------------------- 配置区 ----------------------------
 # $RootDir / $ProjectRoot 由 param() 提供（支持 -RootDir / -ProjectRoot 或
-# GAF_ENV_ROOT / GAF_PROJECT_ROOT 环境变量覆盖，默认值保持向后兼容）。
+# GAF_ENV_ROOT / GAF_PROJECT_ROOT 环境变量覆盖）。默认落 %LOCALAPPDATA%\GAF-env，
+# 项目根由脚本自身位置推导——换台机器不需要先有 D 盘或固定目录。
 $CondaInstallDir = "$RootDir\conda\Miniconda3"
-$CondaEnvsDir = "$RootDir\conda\envs"
 $CondaPkgsDir = "$RootDir\conda\pkgs"
 $NodeInstallDir = "$RootDir\node\nodejs"
 $NodeCacheDir = "$RootDir\node\npm-cache"
@@ -86,10 +87,11 @@ if (-not (Test-Admin)) {
 
 # 创建目录结构
 $dirs = @(
-    $RootDir, $CondaInstallDir, $CondaEnvsDir, $CondaPkgsDir,
-    $NodeInstallDir, $NodeCacheDir, $NodeGlobalDir, $GitInstallDir, $RedisInstallDir,
+    $RootDir, $CondaInstallDir, $CondaPkgsDir,
+    $NodeInstallDir, $NodeCacheDir, $NodeGlobalDir, $GitInstallDir,
     $PipCacheDir, $DownloadDir, $LogDir
 )
+if ($IncludeRedis) { $dirs += $RedisInstallDir }
 foreach ($d in $dirs) {
     if (-not (Test-Path $d)) {
         New-Item -ItemType Directory -Path $d -Force | Out-Null
@@ -140,10 +142,13 @@ if (-not (Test-Path $GitExe)) {
 Write-Log "已配置 Git 用户信息"
 
 # ---------------------------- Redis for Windows ----------------------------
-# 可选件: 这一步失败不 abort 整个环境安装。backend 有 GAF_CHANNEL_LAYER=auto,
-# 探不到 6379 就降级为进程内 channel layer, 功能不缺失。
+# 单机形态不需要 Redis: backend 默认用进程内 channel layer, 一个进程管一个本机。
+# 只有要跨进程推送或压测时才显式加 -IncludeRedis 装一份; 装了但起不来同样不 abort,
+# 因为 backend 探不到 6379 会自动降级 (GAF_CHANNEL_LAYER=auto)。
 $RedisServerExe = "$RedisInstallDir\redis-server.exe"
-if (-not (Test-Path $RedisServerExe)) {
+if (-not $IncludeRedis) {
+    Write-Log "跳过 Redis（单机形态不需要；backend 用进程内 channel layer。需要时加 -IncludeRedis）"
+} elseif (-not (Test-Path $RedisServerExe)) {
     Write-Log "正在查询 Redis for Windows 最新版本..."
     $redisOk = $true
     try {
@@ -223,13 +228,12 @@ if (-not (Test-Path $CondaExe)) {
     Write-Log "Miniconda3 已存在，跳过安装"
 }
 
-# 配置 conda envs/pkgs 路径到 D 盘，并使用清华镜像加速
+# 配置 conda 的包缓存与镜像（conda 只作基础 Python 提供者，不再建 conda env）
 # 先删除旧配置避免重复 key，再用 conda config 命令确保被正确识别
 if (Test-Path $CondaProfile) {
     Remove-Item -Path $CondaProfile -Force
     Write-Log "已清理旧 conda 配置: $CondaProfile"
 }
-& "$CondaInstallDir\Scripts\conda.exe" config --file $CondaProfile --add envs_dirs $CondaEnvsDir | Out-Null
 & "$CondaInstallDir\Scripts\conda.exe" config --file $CondaProfile --add pkgs_dirs $CondaPkgsDir | Out-Null
 & "$CondaInstallDir\Scripts\conda.exe" config --file $CondaProfile --add channels defaults | Out-Null
 & "$CondaInstallDir\Scripts\conda.exe" config --file $CondaProfile --add channels "https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/free/" | Out-Null
@@ -286,7 +290,7 @@ if (-not (Test-Path $NodeExe)) {
     Write-Log "Node.js 已存在，跳过安装"
 }
 
-# 配置 npm 缓存、全局包到 D 盘，并使用腾讯镜像加速
+# 配置 npm 缓存、全局包到 $RootDir，并使用腾讯镜像加速
 & $NpmExe config set cache "$NodeCacheDir" --global
 & $NpmExe config set prefix "$NodeGlobalDir" --global
 & $NpmExe config set registry "https://mirrors.cloud.tencent.com/npm/" --global
@@ -301,28 +305,21 @@ Add-ToPath -PathToAdd "$GitInstallDir\cmd"
 # 只把真的存在的目录加进 PATH: Redis 可选, 缺了就别往 PATH 里塞一个死路径
 if (Test-Path $RedisInstallDir) { Add-ToPath -PathToAdd $RedisInstallDir }
 
-# ---------------------------- conda env gaf + uv ----------------------------
-# conda 只提供基础 Python 3.12; 项目依赖由 uv 从 pyproject.toml + uv.lock
-# 单一来源同步到仓库内 .venv (不再使用 environment.yml / requirements -r).
-$CondaGafPython = "$CondaEnvsDir\gaf\python.exe"
-if (-not (Test-Path $CondaGafPython)) {
-    Write-Log "正在创建 conda env gaf (python=3.12) ..."
-    & "$CondaInstallDir\Scripts\conda.exe" create -p $CondaEnvsDir\gaf python=3.12 -y
+# ---------------------------- uv ----------------------------
+# 不建 conda env: 仓库 .venv 由 uv 直接从 pyproject.toml + uv.lock 建出来,
+# 解释器由 uv 自己管。conda 只提供 base Python, 用来在 PATH 上没有 uv 时装一份。
+$CondaBasePython = "$CondaInstallDir\python.exe"
+$UvExe = (Get-Command uv -ErrorAction SilentlyContinue)?.Source
+if (-not $UvExe) {
+    Write-Log "PATH 上没有 uv，用 conda base Python 装一份 ..."
+    & $CondaBasePython -m pip install uv
     if ($LASTEXITCODE -ne 0) {
-        Write-Log "创建 gaf env 失败" "ERROR"
+        Write-Log "安装 uv 失败" "ERROR"
         exit 1
     }
-    Write-Log "gaf env 创建完成"
-} else {
-    Write-Log "conda env gaf 已存在，跳过创建"
+    $UvExe = "$CondaInstallDir\Scripts\uv.exe"
 }
-
-# uv 安装 (优先 conda-forge，失败回退 pip)
-& "$CondaInstallDir\Scripts\conda.exe" install -p $CondaEnvsDir\gaf -c conda-forge uv -y | Out-Null
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$CondaEnvsDir\gaf\Scripts\uv.exe")) {
-    & $CondaGafPython -m pip install uv
-}
-$UvExe = "$CondaEnvsDir\gaf\Scripts\uv.exe"
+Write-Log "uv: $UvExe"
 $env:UV_CACHE_DIR = $PipCacheDir
 
 # 项目依赖：单一来源 pyproject.toml + uv.lock
@@ -400,13 +397,12 @@ Write-Log "npm 版本: $npmVersion"
 $gitVersion = & $GitExe --version 2>&1
 Write-Log "git 版本: $gitVersion"
 
-# Redis 是可选件: 下载失败 / 机器上不允许装也不影响 GAF 启动
-# (backend 会降级为进程内 channel layer), 所以这里只在存在时取版本。
+# Redis 是可选件: 默认没装, 只在存在时取版本 (backend 用进程内 channel layer)
 if (Test-Path "$RedisInstallDir\redis-server.exe") {
     $redisVersion = & "$RedisInstallDir\redis-server.exe" --version 2>&1
     Write-Log "redis 版本: $redisVersion"
 } else {
-    Write-Log "redis 未安装 (可选: backend 将使用进程内 channel layer)" "WARN"
+    Write-Log "redis 未安装 (单机形态不需要: backend 用进程内 channel layer)"
 }
 
 $gafVersion = & $GafEnvPython --version 2>&1
@@ -461,7 +457,7 @@ if (-not $gitName -or -not $gitEmail) {
 
 # Redis (可选件: 缺了不算环境不完整, 只记 WARN)
 if (-not (Test-Path $RedisServerExe)) {
-    Write-Log "Redis 未安装 (可选: backend 将使用进程内 channel layer)" "WARN"
+    Write-Log "Redis 未安装 (单机形态不需要: backend 用进程内 channel layer)"
 } else {
     Write-Log "Redis: OK"
 }
@@ -490,28 +486,20 @@ if (-not (Test-Path $NodeExe)) {
     Write-Log "Node.js: OK"
 }
 
-# conda envs/pkgs 路径配置
-$condaEnvDirs = & "$CondaInstallDir\Scripts\conda.exe" config --show envs_dirs 2>$null
-if (-not ($condaEnvDirs -like "*$CondaEnvsDir*")) {
-    $allOk = $false
-    Write-Log "conda envs_dirs 未配置到 D 盘: $CondaEnvsDir" "ERROR"
-} else {
-    Write-Log "conda envs_dirs: OK"
-}
-
+# conda pkgs 路径配置（只校验包缓存；不建 conda env，故不校验 envs_dirs）
 $condaPkgsDirs = & "$CondaInstallDir\Scripts\conda.exe" config --show pkgs_dirs 2>$null
 if (-not ($condaPkgsDirs -like "*$CondaPkgsDir*")) {
     $allOk = $false
-    Write-Log "conda pkgs_dirs 未配置到 D 盘: $CondaPkgsDir" "ERROR"
+    Write-Log "conda pkgs_dirs 未配置到 ${RootDir}: $CondaPkgsDir" "ERROR"
 } else {
     Write-Log "conda pkgs_dirs: OK"
 }
 
 # pip cache 路径配置
-$pipCacheConfig = & $AgentPython -m pip config get global.cache-dir 2>$null
+$pipCacheConfig = & $GafEnvPython -m pip config get global.cache-dir 2>$null
 if ($pipCacheConfig -ne $PipCacheDir) {
     $allOk = $false
-    Write-Log "pip cache-dir 未配置到 D 盘: 期望 $PipCacheDir, 实际 $pipCacheConfig" "ERROR"
+    Write-Log "pip cache-dir 未配置到 ${RootDir}: 期望 $PipCacheDir, 实际 $pipCacheConfig" "ERROR"
 } else {
     Write-Log "pip cache-dir: OK"
 }
@@ -520,7 +508,7 @@ if ($pipCacheConfig -ne $PipCacheDir) {
 $npmCacheConfig = & $NpmExe config get cache 2>$null
 if ($npmCacheConfig -ne $NodeCacheDir) {
     $allOk = $false
-    Write-Log "npm cache 未配置到 D 盘: $NodeCacheDir" "ERROR"
+    Write-Log "npm cache 未配置到 ${RootDir}: $NodeCacheDir" "ERROR"
 } else {
     Write-Log "npm cache: OK"
 }
@@ -528,7 +516,7 @@ if ($npmCacheConfig -ne $NodeCacheDir) {
 $npmPrefixConfig = & $NpmExe config get prefix 2>$null
 if ($npmPrefixConfig -ne $NodeGlobalDir) {
     $allOk = $false
-    Write-Log "npm prefix 未配置到 D 盘: $NodeGlobalDir" "ERROR"
+    Write-Log "npm prefix 未配置到 ${RootDir}: $NodeGlobalDir" "ERROR"
 } else {
     Write-Log "npm prefix: OK"
 }

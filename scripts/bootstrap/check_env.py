@@ -1,6 +1,8 @@
 """
 GAF 环境验证脚本
-检查所有依赖是否就绪：Python / Node.js / npm / Redis / Git
+检查所有依赖是否就绪：Python / Node.js / npm / Git
+Redis 是可选件（缺省 GAF_CHANNEL_LAYER=auto，探不到就降级为进程内 channel
+layer），只报 WARN，不计入失败。
 """
 # Bootstrap: make scripts/ importable when this file lives in a subdir.
 import sys as _sys
@@ -23,7 +25,13 @@ WARN = "[WARN]"
 
 def check_command(name: str, cmd: str, min_version: str = None, version_flag: str = "--version") -> dict:
     """检查命令是否可用及版本是否符合要求"""
-    result = {"name": name, "available": False, "version": None, "status": f"{FAIL} 未找到 {cmd}"}
+    result = {
+        "name": name,
+        "available": False,
+        "version": None,
+        "status": f"{FAIL} 未找到 {cmd}",
+        "optional": False,
+    }
     exe = shutil.which(cmd)
     if not exe:
         result["status"] = f"{FAIL} 未找到 {cmd}, 请安装后重试"
@@ -46,7 +54,7 @@ REPO_ROOT = _Path(__file__).resolve().parents[2]
 
 def check_venv() -> dict:
     """检查仓库内 .venv 是否已建好 (N188 唯一解释器口径; 工具链是 uv, 不是 conda)"""
-    result = {"name": "repo .venv", "available": False, "status": f"{FAIL} 未创建"}
+    result = {"name": "repo .venv", "available": False, "status": f"{FAIL} 未创建", "optional": False}
     venv_python = REPO_ROOT / ".venv" / "Scripts" / "python.exe"
     if not venv_python.exists():
         venv_python = REPO_ROOT / ".venv" / "bin" / "python"
@@ -61,8 +69,14 @@ def check_venv() -> dict:
 
 
 def check_redis_connection(url: str = "localhost", port: int = 6379) -> dict:
-    """检查 Redis 是否可连接"""
-    result = {"name": "Redis", "available": False, "status": f"{FAIL} not connected"}
+    """检查 Redis 是否可连接.
+
+    Redis 是非必需项: backend 默认 ``GAF_CHANNEL_LAYER=auto``, 探不到就降级为
+    进程内 channel layer (memory broker 同理), 单机单进程够用。所以连不上只报
+    WARN, ``optional=True`` 让它不进 failed 清单 —— 换台没装 Redis 的机器
+    不该把环境检查判红。
+    """
+    result = {"name": "Redis", "available": False, "status": f"{WARN} not connected", "optional": True}
     try:
         import socket
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -70,11 +84,11 @@ def check_redis_connection(url: str = "localhost", port: int = 6379) -> dict:
         sock.connect((url, port))
         sock.close()
         result["available"] = True
-        result["status"] = f"{PASS} Redis connected ({url}:{port})"
+        result["status"] = f"{PASS} connected ({url}:{port})"
     except Exception:
         result["status"] = (
-            f"{FAIL} Redis not reachable ({url}:{port}), run: "
-            "python scripts/gaf_daemon.py start (daemon 会拉起本机 redis-server)"
+            f"{WARN} not reachable ({url}:{port}) — 可选件, 跳过即可: backend 会"
+            "降级为进程内 channel layer (GAF_CHANNEL_LAYER=auto)"
         )
     return result
 
@@ -101,13 +115,18 @@ def main():
         print(f"{check['name']:<25} {check['status']}")
 
     print()
-    failed = [c for c in checks if not c["available"]]
+    # optional=True 的项 (Redis) 连不上只算 WARN, 不算失败。
+    failed = [c for c in checks if not c["available"] and not c.get("optional")]
     if failed:
-        print(f"{WARN} {len(failed)} check(s) failed, please install missing dependencies")
+        names = ", ".join(c["name"] for c in failed)
+        print(f"{FAIL} {len(failed)} check(s) failed ({names}), please install missing dependencies")
         return 1
-    else:
-        print(f"{PASS} All environment checks passed!")
-        return 0
+    warned = [c for c in checks if not c["available"] and c.get("optional")]
+    if warned:
+        names = ", ".join(c["name"] for c in warned)
+        print(f"{WARN} 可选件未就绪 ({names}) — 不影响单机运行")
+    print(f"{PASS} All required environment checks passed!")
+    return 0
 
 
 if __name__ == "__main__":
