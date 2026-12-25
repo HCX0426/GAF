@@ -58,6 +58,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+          # 缓存 key 只认根 lock: desktop/ 与 frontend/ 的子 lock 已删,
+          # 根 package-lock.json 是唯一权威 (见下方 Install JS dependencies)。
+          cache-dependency-path: package-lock.json
 
       # 铺 runtime/ (便携 Python + 按 uv.lock 装的依赖)。脚本自己跑 uv sync,
       # 所以这里不用再单独装一次。
@@ -65,12 +68,17 @@ jobs:
         shell: pwsh
         run: ./scripts/build-runtime.ps1
 
+      # 依赖只装一次: 根 package.json 是 npm workspaces (frontend + desktop),
+      # 根 package-lock.json 是唯一权威 lock。在子目录各跑一次 npm ci 会各自
+      # 解析一遍依赖树, 与根 lock 打架 (旧 desktop/package-lock.json 里还留着
+      # 已删的 electron-store / vite 和 417 个多余包)。
+      - name: Install JS dependencies
+        run: npm ci --no-audit --no-fund
+
       # 前端产物不入库 (见 .gitignore), 每次发布现场构建一次。
       - name: Build frontend
         working-directory: frontend
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build
+        run: npm run build
 
       # electron-builder 直接从 extraResources 收 backend / scripts /
       # frontend/dist / runtime 四处, 见 desktop/electron-builder.yml。
@@ -78,6 +86,4 @@ jobs:
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          npm ci --no-audit --no-fund
-          npm run release:win
+        run: npm run release:win

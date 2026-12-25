@@ -27,9 +27,14 @@ extraResources:
       - "!**/__pycache__/**"
       - "!**/*.pyc"
       - "!**/tests/**"
-      - "!**/media/**"
-      - "!**/debug/**"
-      - "!**/staticfiles/**"
+      # 只排运行产物, 不排同名源码目录: backend/debug 本身是 INSTALLED_APPS 里的
+      # 一个应用 (debug/apps.py), 按 "**/debug/**" 排会把整个应用删掉 —— 装完
+      # 启动直接 ModuleNotFoundError: No module named 'debug'。
+      - "!media/**"
+      - "!debug/[0-9]*/**"
+      - "!staticfiles/**"
+      - "!data/**"
+      - "!.cache/**"
       - "!**/.pytest_cache/**"
       - "!**/db.sqlite3"
   - from: "../scripts"
