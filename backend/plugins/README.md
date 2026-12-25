@@ -1,7 +1,9 @@
 # plugins
 
-插件系统：上传 zip 包、安装/卸载/启停/重载、沙箱执行 hook。插件解压到 `backend/plugins_data/`
-（仓库里只有一个 `.gitkeep`，运行时才写）。
+插件系统：上传 zip 包、安装/卸载/启停/重载、沙箱执行 hook。插件解压到数据根下的
+`plugins_data/`（安装包形态 = `%APPDATA%\GAF\plugins_data`，开发态 = 仓库的
+`backend/plugins_data/`，仓库里只有一个 `.gitkeep`，运行时才写）。不落安装目录：
+覆盖安装会整目录替换 `resources/`，插件会跟着丢。
 
 ## 入口
 
@@ -10,7 +12,7 @@
 ## 职责
 
 - `PluginPackage`：包元数据；`PluginHook`：hook 注册；`PluginSandbox`：沙箱执行记录。
-- 安装路径：`settings.BASE_DIR/plugins_data/<name>/<version>`（`views.py` 380/458/566 行）。
+- 安装路径：`settings.DATA_DIR/plugins_data/<name>/<version>`（`views.py` 380/458/566 行）。
 - 视图：`upload/`、`<pk>/{install,uninstall,toggle,reload,sandbox-exec}/`、根列表。
 
 ## 依赖

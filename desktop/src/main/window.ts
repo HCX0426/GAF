@@ -30,7 +30,8 @@ export function createMainWindow(): BrowserWindow {
   });
 
   // 默认连后端端口。单机形态下 daphne 同源托管前端产物 (GAF_SERVE_MODE=static),
-  // 所以 http://127.0.0.1:8000/ 本身就是完整 SPA —— 不需要单独的前端服务器。
+  // 所以 http://127.0.0.1:<后端端口>/ 本身就是完整 SPA —— 不需要单独的前端服务器。
+  // 端口由壳在启动时探测 (8000 被占用会顺延), 地址一律来自 loadConfig()。
   //
   // 不能用 loadFile 直接开 dist/index.html: 前端是 BrowserRouter, file:// 下
   // 路由基址是盘符路径, 刷新和深链都会 404, WebSocket 也会因 origin=null 被拒。

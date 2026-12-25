@@ -32,6 +32,12 @@ logger = logging.getLogger(__name__)
 _MAX_TASK_NAME_LEN = 40
 _EXEC_ID_SUFFIX_LEN = 8
 
+# Backend 本地日志镜像的子目录名 (N194 双写): <DATA_DIR>/<这个名字>/...
+# tasks.py 创建镜像目录、handlers.py 反查镜像目录, 两边必须用同一个值。
+# 故意与归一化目录 (DEBUG_DIR) 的名字错开, 避免 DEBUG_DIR 本身落在数据根时
+# 两份日志写进同一棵树。
+BACKEND_MIRROR_DIR_NAME = "backend_logs"
+
 
 def _sanitize_task_name(name: str) -> str:
     """Make task_name safe for use in a directory name.

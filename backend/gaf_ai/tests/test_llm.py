@@ -493,13 +493,17 @@ class GetRagRetrieverTest(SimpleTestCase):
 
         self.assertIs(r1, r2)
 
-    def test_uses_base_dir_for_persist_dir(self):
-        """When Django settings are available, persist_dir should be under BASE_DIR."""
+    def test_uses_data_dir_for_persist_dir(self):
+        """persist_dir 必须落在数据根 (DATA_DIR), 不是安装目录。
+
+        安装包形态下 DATA_DIR = %APPDATA%\\GAF, 覆盖安装会把 resources/ 整目录
+        换掉 —— 索引落安装目录就会跟着丢。
+        """
         from django.conf import settings
         retriever = get_rag_retriever()
 
         self.assertIn('data', retriever.persist_dir)
-        self.assertTrue(retriever.persist_dir.startswith(str(settings.BASE_DIR)))
+        self.assertTrue(retriever.persist_dir.startswith(str(settings.DATA_DIR)))
 
 
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True)

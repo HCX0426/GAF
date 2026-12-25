@@ -12,7 +12,7 @@ import { installLogTee, logLine } from './log';
 import { loadConfig } from './config';
 import { createUpdater, updaterAvailable, type Updater } from './updater';
 import {
-  BACKEND_PORT,
+  getBackendPort,
   registerBackendCleanup,
   restartBackend,
   startBackend,
@@ -74,7 +74,7 @@ async function bootstrap(): Promise<void> {
         prefs: () => loadConfig().updates,
         stopBackend,
         restartBackend,
-        backendPort: () => BACKEND_PORT,
+        backendPort: () => getBackendPort(),
       })
     : null;
   createTray(mainWindow, updater);

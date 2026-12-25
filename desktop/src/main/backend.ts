@@ -31,8 +31,42 @@ import fs from 'fs';
 import net from 'net';
 import path from 'path';
 
-/** 后端 HTTP 端口 (与 backend/config 的默认值一致, 全绑回环) */
-export const BACKEND_PORT = 8000;
+/**
+ * 后端 HTTP 端口首选值 (全绑回环)。
+ *
+ * 只是"先试这个", 不是事实: 新机器上 8000 可能被别的东西占着 (Skype、
+ * 另一份调试服务、用户的 docker), 真占住时 daphne 起不来, 用户看到的是
+ * "后端连不上"。启动前先探, 占用了就往上找, 实际值由 {@link getBackendPort}
+ * 给出 —— 全进程只认那一个来源。
+ */
+const PREFERRED_BACKEND_PORT = 8000;
+/** 往上找空端口的范围上限 (避开常见动态端口段) */
+const BACKEND_PORT_SEARCH_LIMIT = 50;
+
+/**
+ * 实际在用的端口。null = 还没探过。
+ *
+ * 探测发生在 {@link startBackend} 里, 早于任何 URL 拼装: 窗口加载、健康检查、
+ * daphne `-p`、更新安装前的端口等待、后端自己的 CORS 都从这里取, 不许各自
+ * 再写一份默认值。
+ */
+let backendPort: number | null = null;
+
+/** 当前实际端口; 尚未探测时返回首选值 (仅用于探测之前的日志与兜底) */
+export function getBackendPort(): number {
+  return backendPort ?? PREFERRED_BACKEND_PORT;
+}
+
+/**
+ * 端口是否已探测过。
+ *
+ * 调用方据此区分"真的在用这个端口"和"还没探, 这是占位值": 壳没托管后端
+ * (开发态、`GAF_EMBEDDED_BACKEND=0`) 时永远不会探测, 那时不能拿占位值去
+ * 覆盖用户配好的地址。
+ */
+export function isBackendPortProbed(): boolean {
+  return backendPort !== null;
+}
 const BACKEND_HOST = '127.0.0.1';
 
 /** 健康检查: 端口刚 listen 时 Django 可能还没 import 完, 要重试 */
@@ -78,19 +112,88 @@ export function isPackagedRuntime(layout: RuntimeLayout): boolean {
   return process.env.GAF_EMBEDDED_BACKEND === '1' && fs.existsSync(layout.pythonExe);
 }
 
-/** 端口是否已有进程在听 (复用已有实例, 不再起第二份) */
-export function probePort(port: number, host = BACKEND_HOST, timeout = 400): Promise<boolean> {
+/**
+ * 端口能否由我们绑定。
+ *
+ * 真起服务前要问的是"我能不能用", 不是"有没有人在听": Windows 上被独占
+ * 绑定的端口照样能连上, 但 bind 不了。所以这里实际 listen 一次再关掉。
+ * 绑不上(含 EACCES 保留段)一律当不可用。
+ */
+function canBindPort(port: number, host = BACKEND_HOST): Promise<boolean> {
   return new Promise((resolve) => {
-    const socket = net.connect({ port, host });
+    const server = net.createServer();
     const done = (result: boolean) => {
-      socket.removeAllListeners();
-      socket.destroy();
+      server.removeAllListeners();
       resolve(result);
     };
-    socket.setTimeout(timeout, () => done(false));
-    socket.once('connect', () => done(true));
-    socket.once('error', () => done(false));
+    server.once('error', () => done(false));
+    server.once('listening', () => {
+      server.close(() => done(true));
+    });
+    server.listen(port, host);
   });
+}
+
+/**
+ * 从 `start` 起找一个能用的端口。
+ *
+ * 新机器上 8000 空着就用 8000 (与文档、`scripts/gaf_daemon.py` 的开发习惯
+ * 一致); 被占用就顺延, 找到的第一个写进 {@link backendPort}。整段都占满属于
+ * 极端情况, 直接抛错让上层弹可读提示, 不要静默退到"随机端口"。
+ */
+export async function findFreePort(start = PREFERRED_BACKEND_PORT): Promise<number> {
+  for (let port = start; port < start + BACKEND_PORT_SEARCH_LIMIT; port += 1) {
+    if (await canBindPort(port)) return port;
+  }
+  throw new Error(
+    `${start}-${start + BACKEND_PORT_SEARCH_LIMIT - 1} 端口段全被占用, 起不了后端。` +
+      '请关掉占用这些端口的程序后重开 GAF。',
+  );
+}
+
+/**
+ * 端口上听着的那个服务是不是本应用的后端。
+ *
+ * 光"端口有人听"不能复用: 用户机器上任何 Web 服务都可能占着 8000, 复用了
+ * 就是把 GAF 的窗口指到别人的服务上, 界面空白而日志里一句错都没有。
+ * `/system/healthz/` 是本应用的探针 (返回 `{status, checks:{db,redis}}`),
+ * 响应形状对得上才认。健康检查降级成 503 也算"是我们的" —— 状态码不代表
+ * 身份, 形状才代表。
+ */
+async function isOurBackend(port: number): Promise<boolean> {
+  try {
+    const res = await fetch(`http://${BACKEND_HOST}:${port}/api/v2/system/healthz/`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    const body = (await res.json()) as { status?: unknown; checks?: unknown };
+    return typeof body?.status === 'string' && typeof body?.checks === 'object' && body.checks !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 决定这次用哪个端口, 结果记进模块状态。
+ *
+ * 三种情况:
+ * 1. 首选端口空 → 用它。
+ * 2. 首选端口听着的正是我们自己的后端 → 复用 (用户在开发机上也开着
+ *    daemon 时, 不起第二份)。
+ * 3. 首选端口被别的程序占着 → 顺延找空端口, 并记一条日志说明为什么换了
+ *    (换端口是用户可见的变化, 不能悄悄发生)。
+ */
+async function selectBackendPort(): Promise<{ port: number; reused: boolean }> {
+  if (await canBindPort(PREFERRED_BACKEND_PORT)) {
+    return { port: PREFERRED_BACKEND_PORT, reused: false };
+  }
+  if (await isOurBackend(PREFERRED_BACKEND_PORT)) {
+    return { port: PREFERRED_BACKEND_PORT, reused: true };
+  }
+  const port = await findFreePort(PREFERRED_BACKEND_PORT + 1);
+  console.warn(
+    `[backend] ${PREFERRED_BACKEND_PORT} 已被别的程序占用, 改用 ${port} (界面与后端都已指向新端口)`,
+  );
+  return { port, reused: false };
 }
 
 /** 子进程收集器: 记下所有 spawn 出来的进程, 退出时统一回收 */
@@ -207,6 +310,9 @@ function backendEnv(layout: RuntimeLayout): NodeJS.ProcessEnv {
     // 打包态没有 .env, 由 config.settings.runtime_defaults 兜底降级。
     PYTHONUTF8: '1',
     PYTHONIOENCODING: 'utf-8',
+    // 端口只有一份事实: 后端据此生成 CORS 白名单与 OAuth 回调地址,
+    // 否则换了端口, 后端还认为自己在 8000, 同源页面直接被 CORS 拒掉。
+    BACKEND_PORT: String(getBackendPort()),
   };
 }
 
@@ -240,7 +346,8 @@ async function migrateOnce(layout: RuntimeLayout): Promise<void> {
 
 /** 轮询后端健康端点, 直到可用或超时 */
 async function waitHealthy(debugDir: string): Promise<void> {
-  const url = `http://${BACKEND_HOST}:${BACKEND_PORT}/api/v2/system/healthz/`;
+  const port = getBackendPort();
+  const url = `http://${BACKEND_HOST}:${port}/api/v2/system/healthz/`;
   const deadline = Date.now() + HEALTH_TIMEOUT_MS;
   while (Date.now() < deadline) {
     try {
@@ -252,7 +359,7 @@ async function waitHealthy(debugDir: string): Promise<void> {
     await new Promise((r) => setTimeout(r, HEALTH_INTERVAL_MS));
   }
   throw new Error(
-    `后端在 ${HEALTH_TIMEOUT_MS / 1000} 秒内没有就绪。\n` +
+    `后端在 ${HEALTH_TIMEOUT_MS / 1000} 秒内没有就绪 (端口 ${port})。\n` +
       `日志: ${path.join(debugDir, 'logs')}`,
   );
 }
@@ -271,8 +378,11 @@ export async function startBackend(): Promise<void> {
   const layout = resolveRuntimeLayout();
   if (!isPackagedRuntime(layout)) return;
 
-  if (await probePort(BACKEND_PORT)) {
-    console.log(`[backend] ${BACKEND_PORT} 已有实例在听, 复用`);
+  const { port, reused } = await selectBackendPort();
+  backendPort = port;
+
+  if (reused) {
+    console.log(`[backend] ${port} 上已有一份 GAF 后端在听, 复用`);
     return;
   }
 
@@ -291,7 +401,7 @@ export async function startBackend(): Promise<void> {
   spawnChild(
     'daphne',
     layout.pythonExe,
-    ['-m', 'daphne', '-b', BACKEND_HOST, '-p', String(BACKEND_PORT), 'config.asgi:application'],
+    ['-m', 'daphne', '-b', BACKEND_HOST, '-p', String(port), 'config.asgi:application'],
     { cwd: backendDir, env },
   );
 

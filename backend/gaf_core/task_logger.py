@@ -82,7 +82,7 @@ class BackendTaskLogger:
     ``StructuredLogger`` construction pattern (set identity once, log many).
 
     Args:
-        debug_root: Debug root directory (e.g. ``"d:/code/GAF/debug"``).
+        debug_root: Debug root directory (e.g. ``"<项目根>/debug"``).
         pipeline_name: Pipeline name (sanitized for directory use).
         trace_id: Full trace_id UUID (propagated from HTTP request).
         execution_id: Backend execution identifier (e.g. ``exec-<pk>``).

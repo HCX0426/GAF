@@ -377,7 +377,7 @@ class PluginInstallView(APIView):
             return Response({'error': '插件包文件缺失'}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            extract_dir = os.path.join(settings.BASE_DIR, 'plugins_data', pkg.name, pkg.version)
+            extract_dir = os.path.join(settings.DATA_DIR, 'plugins_data', pkg.name, pkg.version)
             os.makedirs(extract_dir, exist_ok=True)
 
             with zipfile.ZipFile(pkg.package_path, 'r') as zf:
@@ -455,7 +455,7 @@ class PluginUninstallView(APIView):
         except PluginPackage.DoesNotExist:
             return Response({'error': '插件不存在'}, status=status.HTTP_404_NOT_FOUND)
 
-        extract_dir = os.path.join(settings.BASE_DIR, 'plugins_data', pkg.name)
+        extract_dir = os.path.join(settings.DATA_DIR, 'plugins_data', pkg.name)
         if os.path.exists(extract_dir):
             import shutil
             shutil.rmtree(extract_dir, ignore_errors=True)
@@ -563,7 +563,7 @@ class PluginSandboxExecView(APIView):
         if not pkg.is_installed:
             return Response({'error': '插件未安装'}, status=status.HTTP_400_BAD_REQUEST)
 
-        extract_dir = os.path.join(settings.BASE_DIR, 'plugins_data', pkg.name, pkg.version)
+        extract_dir = os.path.join(settings.DATA_DIR, 'plugins_data', pkg.name, pkg.version)
         if not os.path.exists(extract_dir):
             return Response({'error': '插件安装目录不存在'}, status=status.HTTP_400_BAD_REQUEST)
 

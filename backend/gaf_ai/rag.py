@@ -651,7 +651,7 @@ _rag_instance_lock = threading.Lock()
 def get_rag_retriever() -> RAGRetriever:
     """获取全局 RAG 检索器单例
 
-    使用 Django settings.BASE_DIR 下的 data/chroma_db 作为持久化目录，
+    使用 Django settings.DATA_DIR 下的 data/chroma_db 作为持久化目录，
     避免相对路径在不同 cwd 下指向不同位置。
 
     Thread-safe double-checked locking: 首次初始化会加载 fastembed 的
@@ -669,7 +669,7 @@ def get_rag_retriever() -> RAGRetriever:
                     import os as _os
 
                     from django.conf import settings
-                    persist_dir = _os.path.join(str(settings.BASE_DIR), 'data', 'chroma_db')
+                    persist_dir = _os.path.join(str(settings.DATA_DIR), 'data', 'chroma_db')
                 except Exception:
                     logger.debug('settings unavailable, RAG persist_dir falls back to ./data/chroma_db')
                 _rag_instance = RAGRetriever(persist_dir=persist_dir)
@@ -694,7 +694,7 @@ def warmup_rag_retriever() -> RAGRetriever | None:
                 persist_dir = './data/chroma_db'
                 try:
                     from django.conf import settings
-                    persist_dir = os.path.join(str(settings.BASE_DIR), 'data', 'chroma_db')
+                    persist_dir = os.path.join(str(settings.DATA_DIR), 'data', 'chroma_db')
                 except Exception:
                     logger.debug('settings unavailable, RAG persist_dir falls back to ./data/chroma_db')
                 _rag_instance = RAGRetriever(persist_dir=persist_dir)

@@ -86,7 +86,7 @@ class FrontendConsoleLogger:
     identity once, log many).
 
     Args:
-        debug_root: Debug root directory (e.g. ``"d:/code/GAF/debug"``).
+        debug_root: Debug root directory (e.g. ``"<项目根>/debug"``).
         page_slug: Frontend page slug (sanitized for directory use).
         trace_id: Full trace_id UUID propagated from the originating HTTP
             request (empty string when no request scope, e.g. anonymous

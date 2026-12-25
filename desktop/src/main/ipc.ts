@@ -138,14 +138,9 @@ export function registerIpcHandlers(mainWindow: BrowserWindow, updater: Updater 
 
   ipcMain.handle('get-server-status', async () => {
     try {
-      const config = loadConfig();
-      const serverUrl = config.serverUrl || (() => {
-        const wsUrl = process.env.GAF_SERVER_URL || 'ws://127.0.0.1:8000/ws/protocol/agents/';
-        try {
-          const url = new URL(wsUrl);
-          return `${url.protocol === 'wss:' ? 'https' : 'http'}://${url.hostname}${url.port ? `:${url.port}` : ''}`;
-        } catch { return 'http://127.0.0.1:8000'; }
-      })();
+      // 地址只从配置里取一份: loadConfig() 已经按实际后端端口推导过,
+      // 这里再写一遍默认值就会在端口顺延后去探旧端口, 状态显示成"离线"。
+      const serverUrl = loadConfig().serverUrl;
       const apiPrefix = process.env.GAF_API_PREFIX || 'api/v2';
       const accountsRoute = process.env.GAF_ROUTE_ACCOUNTS || 'accounts';
       const { net } = require('electron');

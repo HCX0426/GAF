@@ -271,7 +271,7 @@ class PluginInstallViewTests(PluginViewTestBase):
         finally:
             if os.path.exists(tmp.name):
                 os.unlink(tmp.name)
-            extract_dir = os.path.join(settings.BASE_DIR, 'plugins_data', 'inst-ok')
+            extract_dir = os.path.join(settings.DATA_DIR, 'plugins_data', 'inst-ok')
             if os.path.exists(extract_dir):
                 shutil.rmtree(extract_dir, ignore_errors=True)
 

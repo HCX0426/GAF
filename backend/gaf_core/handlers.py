@@ -49,6 +49,8 @@ import time
 import traceback as tb_module
 from datetime import datetime
 
+from gaf_core.debug_path import BACKEND_MIRROR_DIR_NAME
+
 # Default debug directory — overridable via settings.DEBUG_DIR or constructor.
 # Used as the root for per-execution directories.
 _DEFAULT_DEBUG_DIR = "./debug"
@@ -82,7 +84,7 @@ def _resolve_exec_log_dir(debug_dir_root: str, execution_id: str) -> str:
     找不到时降级到系统日志路径 (不再用旧 ``_global/<YYYYMMDD>/`` 路径).
 
     Args:
-        debug_dir_root: Debug root directory (e.g. ``"d:/code/GAF/debug"``).
+        debug_dir_root: Debug root directory (e.g. ``"<项目根>/debug"``).
         execution_id: Execution identifier from contextvar.
 
     Returns:
@@ -113,12 +115,13 @@ def _resolve_exec_log_dir(debug_dir_root: str, execution_id: str) -> str:
 def _resolve_backend_mirror_dir(execution_id: str) -> str | None:
     """Resolve the backend-local mirror directory for dual-write (N194 双写).
 
-    Backend 本地镜像路径: ``<BASE_DIR>/debug/<exec_dir_name>/run.log``.
-    BASE_DIR 是 backend/ 工作目录, 与归一化目录 d:/code/GAF/debug 同级但隔离,
-    让 backend 自己排查时也能在本地翻日志, 不必去归一化目录跨应用找.
+    Backend 本地镜像路径: ``<DATA_DIR>/backend_logs/<exec_dir_name>/run.log``.
+    落数据根而非安装目录: 装到只读位置时安装目录写不进去, 镜像会整片失败.
+    目录名与归一化目录 (``<DEBUG_DIR>``) 错开, 否则 DEBUG_DIR 本身落在数据根
+    时两份日志互相覆盖.
 
     dispatch_task 会同步创建镜像目录 (目录名与归一化目录一致), 所以这里反查
-    命中即可. 找不到说明 dispatch_task 还没执行或 BASE_DIR 未就绪 → 返回 None
+    命中即可. 找不到说明 dispatch_task 还没执行或 settings 未就绪 → 返回 None
     让 caller 跳过镜像写入 (只写归一化目录).
 
     Args:
@@ -127,19 +130,19 @@ def _resolve_backend_mirror_dir(execution_id: str) -> str | None:
     Returns:
         Backend 本地镜像目录路径, 或 None 当:
         - execution_id 为空 / "_global" (无执行上下文, 不需要镜像)
-        - Django settings 未就绪 (无法读 BASE_DIR)
+        - Django settings 未就绪 (无法读 DATA_DIR)
         - 镜像目录尚未创建 (dispatch_task 还没执行到镜像创建步骤)
     """
     if not execution_id or execution_id == "_global":
         return None
     try:
         from django.conf import settings  # type: ignore[import]
-        base_dir = getattr(settings, "BASE_DIR", None)
-        if base_dir is None:
+        data_dir = getattr(settings, "DATA_DIR", None)
+        if data_dir is None:
             return None
-        # BASE_DIR 是 Path 对象, 指向 backend/ 工作目录
-        # 镜像根目录: <backend>/debug/, 子目录名与归一化目录一致 (由 dispatch_task 创建)
-        mirror_root = os.path.join(str(base_dir), "debug")
+        # 镜像根目录: <DATA_DIR>/backend_logs/, 子目录名与归一化目录一致
+        # (由 dispatch_task 创建)。tasks.py 用同一个字面量, 两边必须一致。
+        mirror_root = os.path.join(str(data_dir), BACKEND_MIRROR_DIR_NAME)
         from gaf_core.debug_path import find_exec_dir_by_id
         return find_exec_dir_by_id(mirror_root, execution_id)
     except Exception:

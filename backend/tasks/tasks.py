@@ -409,12 +409,18 @@ def dispatch_task(self, execution_id, start_step_index=0, previous_results=None,
     # 目录结构与归一化目录完全一致 (date/pipeline/HHMMSS_suffix 三层嵌套),
     # 让 FileLogHandler 反查时能命中. 镜像目录只放 run.log, 不重复 screenshots
     # (图片只在归一化目录, 节省磁盘).
-    # BASE_DIR = backend/ 工作目录; 镜像根 = <BASE_DIR>/debug/
+    # 镜像根 = <DATA_DIR>/backend_logs/ —— 与 FileLogHandler 的
+    # _resolve_backend_mirror_dir 必须是同一个常量, 两边各自推导就对不上了。
+    # 落数据根而非安装目录: 装到 Program Files 时安装目录只读, 写镜像会失败。
+    # 目录名与归一化目录错开 (backend_logs 而不是 debug), 避免 DEBUG_DIR 本身
+    # 就落在数据根时两份日志互相覆盖。
     # 用 relpath 保留嵌套层级 (旧版 os.path.basename 只取一层, 嵌套结构下会丢 date/pipeline 两层).
     debug_dir_root_value = getattr(settings, "DEBUG_DIR", "./debug")
     rel_exec_path = os.path.relpath(exec_debug_dir, debug_dir_root_value)
+    from gaf_core.debug_path import BACKEND_MIRROR_DIR_NAME
+
     backend_mirror_dir = os.path.join(
-        str(settings.BASE_DIR), "debug", rel_exec_path,
+        str(settings.DATA_DIR), BACKEND_MIRROR_DIR_NAME, rel_exec_path,
     )
     write_meta_json(
         backend_mirror_dir,

@@ -171,7 +171,7 @@ MEDIA_ROOT = DATA_DIR / "media"
 # 归一化前: backend 写 <BASE_DIR>/debug/ (即 backend/debug/), agent 写 ./debug/
 # (相对 CWD 飘忽). 两者不归一, 用户调试要跨多个根目录翻找.
 #
-# 归一化后: 统一到 d:/code/GAF/debug/. 每次执行一个目录:
+# 归一化后: 统一到 <项目根>/debug/ (安装包形态是 <用户数据目录>/debug/). 每次执行一个目录:
 #   <DEBUG_DIR>/<YYYYMMDD_HHMMSS>_<safe_task_name>_<exec_id_suffix8>/
 #     ├── meta.json            # 用户可读元信息 (视角 B)
 #     ├── run.log              # backend FileLogHandler

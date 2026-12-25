@@ -85,7 +85,9 @@ class LogPackService:
         if end_time is None:
             end_time = timezone.now()
 
-        log_dir = os.path.join(settings.BASE_DIR, 'logs')
+        # 日志根跟数据根走: 安装目录在只读位置 (Program Files) 时既写不进去,
+        # 覆盖安装也会被整个换掉 (开发态数据根就是 backend/, 与旧路径等价)。
+        log_dir = os.path.join(settings.DATA_DIR, 'logs')
         media_dir = settings.MEDIA_ROOT
 
         zip_filename = (

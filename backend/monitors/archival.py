@@ -236,7 +236,8 @@ def _write_archive_file(
 
     archive_dir = getattr(settings, "ARCHIVE_DIR", None)
     if not archive_dir:
-        archive_dir = os.path.join(settings.BASE_DIR, "..", "data", "archives")
+        # 落数据根, 不落安装目录: 归档是用户数据, 覆盖安装换掉 resources/ 就没了。
+        archive_dir = os.path.join(settings.DATA_DIR, "archives")
 
     os.makedirs(archive_dir, exist_ok=True)
 
