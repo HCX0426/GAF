@@ -74,8 +74,8 @@ MAX_SERVICE_LOG_BYTES = 5 * 1024 * 1024  # 单服务终端日志 5MB 轮转
 # N188: repo-local .venv (uv). f5b5110 (2026-12-22) moved the toolchain from
 # conda to `uv sync`, but this constant still pointed at
 # D:/code/environment/conda/envs/gaf/python.exe, which does not exist on this
-# machine -- every service the daemon spawned (daphne / agent / celery worker /
-# celery beat) died instantly on a missing interpreter. Derive it from GAF_ROOT
+# machine -- every service the daemon spawned (daphne / agent) died instantly
+# on a missing interpreter. Derive it from GAF_ROOT
 # like every other path here; `launch_detached` fails loudly instead of guessing.
 #
 # 安装包形态: 打包版没有 .venv, 解释器在 <安装目录>/runtime/python 下,
