@@ -1235,12 +1235,15 @@ def print_daemon_status(with_health: bool = False):
 
     # 检测各服务端口
     cfg = load_config()
-    redis_ok = _redis_ping(cfg["redis_port"])
+    redis_ok = _redis_ping(cfg["redis_port"]) if REDIS_CLI_EXE else None
     backend_ok = _port_listening(cfg["backend_port"])
     frontend_ok = _port_listening(cfg["frontend_port"])
 
     serve_mode, serve_reason = _decide_serve_mode()
-    logger.info("  [redis]    Port=%d %s", cfg["redis_port"], "✓" if redis_ok else "✗")
+    if redis_ok is None:
+        logger.info("  [redis]    optional: 未安装 redis-cli，backend 使用进程内 channel layer")
+    else:
+        logger.info("  [redis]    Port=%d %s", cfg["redis_port"], "✓" if redis_ok else "✗")
     logger.info(
         "  [backend]  Port=%d %s  (前端形态: %s)",
         cfg["backend_port"], "✓" if backend_ok else "✗", serve_mode,

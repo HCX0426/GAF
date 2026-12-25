@@ -12,7 +12,7 @@ Configuration sources:
   * backup:    ``LLM_BACKUP_API_KEY`` / ``LLM_BACKUP_PROVIDER`` /
     ``LLM_BACKUP_BASE_URL`` / ``LLM_BACKUP_MODEL`` Django settings
     (or env vars of the same name).
-  * local:     ``LLM_LOCAL_API_BASE`` (typically
+  * local:     ``LLM_LOCAL_BASE_URL`` (typically
     ``http://localhost:11434/v1`` for Ollama) + optional
     ``LLM_LOCAL_API_KEY`` / ``LLM_LOCAL_MODEL``. Local providers
     usually need no API key.

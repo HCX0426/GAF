@@ -2,7 +2,7 @@
  * 后端子进程管理
  *
  * 单机安装形态: 用户双击图标就要能用, 不装 Python、不装 Node、不装 Redis、
- * 不开公网。后端 (daphne + celery worker) 由 Electron 壳拉起, 退出时连整棵
+ * 不开公网。后端 (daphne) 由 Electron 壳拉起, 退出时连整棵
  * 进程树一起回收。
  *
  * 为什么不用 PyInstaller 冻结: 后端要 import cv2 / chromadb / onnxruntime,

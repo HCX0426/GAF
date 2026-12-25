@@ -120,7 +120,7 @@ def build_agent_llm() -> ChatOpenAI:
     local_base = _settings_get('LLM_LOCAL_BASE_URL')
     if local_base:
         local_base = normalize_llm_base_url(local_base)
-        _model = _settings_get('LLM_LOCAL_MODEL') or 'qwen2.5'
+        _model = _settings_get('LLM_LOCAL_MODEL') or 'llama3'
         clients.append(ChatOpenAI(
             model=_model,
             api_key=magpie_api_key(local_base, _settings_get('LLM_LOCAL_API_KEY')),

@@ -34,6 +34,8 @@ extraResources:
       - "!debug/[0-9]*/**"
       - "!staticfiles/**"
       - "!data/**"
+      - "!certs/**"
+      - "!plugins_data/**"
       - "!.cache/**"
       - "!**/.pytest_cache/**"
       - "!**/db.sqlite3"
