@@ -29,7 +29,7 @@ auto_updated: 2026-07-04
         # Auto-generated knowledge entry
 
         <!-- source: worker/src/engine/nodes/*.py -->
-        <!-- generated: 2026-12-24 -->
+        <!-- generated: 2026-12-25 -->
 
         ## Symptom
 
