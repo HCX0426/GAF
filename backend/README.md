@@ -74,5 +74,4 @@
 | `debug/` 混放运行时产物 | `backend/debug/` 下 16 个日期目录（`20260816`…`20261224`） | 产物移到 `build/` 或 `data/` |
 | `settings` 与 `config/settings` 同名 | 前者是 app（用户可配的设置项），后者是 Django 配置包 | 命名已定型，靠 README 区分 |
 | `gamestate` 依赖 `pipeline` 10 处 | `rg -c "from pipeline\|import pipeline" backend/gamestate` | 状态推进逻辑可回收到 `pipeline` |
-| `resource_lock.py` 未接线 | 文件 docstring 自认尚未接入 `dispatch_task` | 接线或删除 |
 | `monitor_service` 只挂 1 个周期任务 | 5 个任务函数只有 `sweep_timeouts` 在 `beat_schedule` | 确认其余是否该删 |

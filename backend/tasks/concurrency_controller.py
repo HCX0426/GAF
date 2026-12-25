@@ -193,9 +193,9 @@ class ConcurrencyController:
 
 
 # TTL (seconds) for Redis ZSET entries. Orphaned entries (worker crash
-# mid-task) auto-evict after this timeout. 30 minutes matches
-# ResourceLock's default TTL — long enough for legitimate tasks, short
-# enough to recover from crashes within a reasonable window.
+# mid-task) auto-evict after this timeout. 30 minutes is long enough for
+# legitimate tasks, short enough to recover from crashes within a
+# reasonable window.
 _REDIS_ENTRY_TTL_SECONDS = 1800
 
 

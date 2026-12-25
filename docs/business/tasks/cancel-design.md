@@ -13,7 +13,7 @@ last_updated: 2026-09-12
 
 ## 0. 现实状态（2026-07-05 审计，Phase 6.1-6.4 后更新）
 
-> ✅ **Phase 6.1-6.4 实现完成**：`SafePointChecker`、`CleanupManager`、`MonitorManager.force_stop_all()`、`force-terminate` REST 端点已全部实现。`ResourceLock.release_all_for_task` 仍待补（推后到 ResourceLock 接入 dispatch_task 后）。
+> ✅ **Phase 6.1-6.4 实现完成**：`SafePointChecker`、`CleanupManager`、`MonitorManager.force_stop_all()`、`force-terminate` REST 端点已全部实现。
 
 | 项 | 文档声称 | 现实代码 | 状态 |
 |----|----------|----------|------|
@@ -23,7 +23,6 @@ last_updated: 2026-09-12
 | `SafePointChecker` 类 | 链式管理器集成取消检查 | `worker/src/core/safe_point.py`（Phase 6.1）；`SafePointChecker` + `TaskCancelledError`；4 个方法：`check()` / `wait_for_safe_point()` / `raise_if_cancelled()` / `reset()` | ✅ Phase 6.1 完成 |
 | `CleanupManager` 类 | 资源清理管理器 | `worker/src/core/cleanup.py`（Phase 6.2）；优先级排序清理栈；4 个优先级常量；`register()` / `cleanup()` / `clear()` API | ✅ Phase 6.2 完成 |
 | `force_terminate` Celery 任务 | 调用 `MonitorManager.force_stop_all(agent_id)` | `backend/tasks/services/monitor_service.py` 的 `check_cancel_timeout` Celery 任务实现等价功能（10s 超时 → `force_terminated`）；未直接调用 agent 方法，而是依赖 WS 信号 | 🟡 实现等价但路径不同 |
-| `ResourceLock.release_all_for_task` | 强制释放设备锁 | **方法不存在**；`ResourceLock` 本身也未接入 `dispatch_task`（见 `resource_lock.py:1-9` docstring） | 🟡 推后（ResourceLock 接入 dispatch_task 后再补） |
 
 ### 0.1 实际取消机制（Phase 6.1-6.4 后）
 
@@ -341,9 +340,6 @@ class TaskOrchestrator:
         cleanup = CleanupManager()
 
         try:
-            device_lock = self._resource_lock.acquire(device_id, task_id)
-            cleanup.register(10, lambda: self._resource_lock.release(device_id, task_id))
-
             monitor_thread = self._monitor_manager.start_monitor(device_id, rules)
             cleanup.register(5, lambda: self._monitor_manager.stop_monitor(device_id))
 
@@ -401,7 +397,6 @@ def force_terminate(execution_id: str) -> None:
         execution.completed_at = timezone.now()
         execution.save()
 
-        ResourceLock.release_all_for_task(execution_id)
         MonitorManager.force_stop_all(execution.agent_id)
 
         channel_layer = get_channel_layer()

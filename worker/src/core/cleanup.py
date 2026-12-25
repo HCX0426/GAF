@@ -21,8 +21,7 @@ do not prevent subsequent cleanups from running — failures are
 recorded in the result list and the stack is cleared regardless.
 
 This module is the agent-side cleanup manager. Server-side cleanup
-(resource locks in Redis, Celery task state) is handled separately
-in ``backend/tasks/resource_lock.py`` and ``backend/tasks/services.py``.
+(Celery task state) is handled separately in ``backend/tasks/services.py``.
 """
 
 import logging
@@ -44,9 +43,9 @@ class CleanupManager:
 
         cleanup = CleanupManager()
         try:
-            device_lock = resource_lock.acquire(device_id, task_id)
+            self._devices.acquire(device_id)
             cleanup.register(PRIORITY_DEVICE_LOCK,
-                             lambda: resource_lock.release(device_id, task_id),
+                             lambda: self._devices.release(device_id),
                              name="release_device_lock")
 
             monitor_thread = monitor_manager.start(...)

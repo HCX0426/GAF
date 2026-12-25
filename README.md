@@ -87,8 +87,6 @@ python scripts/gaf_daemon.py daemon    # 前台模式（调试用，Ctrl+C 退�
 daemon 会依次拉起 Redis（可选，没有就跳过）、backend（daphne，定时任务在同一进程内按
 `config/celery.py` 的 `beat_schedule` 跑，不需要单独的 worker / beat 进程）、Worker、前端。
 
-Linux/macOS 用 `bash scripts/start_gaf_unix.sh`（不保证唯一实例）。
-
 ### AI 工作流入口 (gaf\_init)
 
 AI 开始工作前必跑的硬约束入口（v9.0），用于 L1 硬加载 failure-modes.md + session active + KB 同步。

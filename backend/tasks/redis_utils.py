@@ -1,7 +1,6 @@
 """Shared Redis client factory for tasks app.
 
 Provides a single ``get_redis_client()`` helper used by:
-- ``tasks.resource_lock`` (device-level distributed lock)
 - ``tasks.concurrency_controller.RedisConcurrencyController`` (per-agent
   + global concurrency caps across Celery workers)
 

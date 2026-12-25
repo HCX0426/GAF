@@ -115,9 +115,7 @@ cd frontend && npm install && cd ..
 
 | 平台 | 启动 | 停止 | 说明 |
 |------|------|------|------|
-| Windows | `python scripts/gaf_daemon.py start` | `python scripts/gaf_daemon.py stop` | 自动杀已有实例，保证唯一 |
-| 跨平台 | `python scripts/gaf_daemon.py start` | `python scripts/gaf_daemon.py stop` | daemon 权威实现（看门狗 + 重启 + 健康探针） |
-| Linux / macOS | `bash scripts/start_gaf_unix.sh` | 手动 pkill | 不保证唯一实例 |
+| Windows | `python scripts/gaf_daemon.py start` | `python scripts/gaf_daemon.py stop` | 自动杀已有实例，保证唯一；看门狗 + 重启 + 健康探针 |
 
 启动后拉起 4 个进程（Redis 只在找到 `redis-server` 时才算一个）：
 

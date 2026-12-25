@@ -19,7 +19,6 @@ last_updated: 2026-08-02
 |----|----------|----------|------|
 | `WorkerSelector` 类 | 任务分配时按能力+负载选 Agent | `backend/tasks/worker_selector.py` — 类已实现并接入 `dispatch_task`（Phase 5.2，commit `-`） | ✅ 已实现并接入 |
 | `ConcurrencyController` 类 | 控制每 Agent 最大任务数 | `backend/tasks/concurrency_controller.py` — 类已实现（Phase 5.3，commit `-`），**已接入 `dispatch_task`**（`tasks.py:109-110` 调用 `can_assign` 过滤，`tasks.py:156` 调用 `assign`）+ `AgentConsumer`（task.completed/task.failed 时 release）+ force-terminate 路径（`services/monitor_service.py` cancel/execution/heartbeat timeouts） | ✅ 已实现并接入 |
-| `ResourceLock` 类 | 设备资源锁 | `backend/tasks/resource_lock.py` — 类已实现（Phase 5.4，commit `-`），**未接入 dispatch 路径** | 🔧 helper 就绪，集成待办 |
 | `ScreenshotCache` / `RedisScreenshotCache` | 截图缓存 | `worker/src/devices/screenshot_cache.py` — 类已实现（Phase 3.3，commit `-`），**未接入 `ScreenshotManager.capture()` 热路径** | 🔧 helper 就绪，集成待办 |
 | `MessageCompressor` | WebSocket 消息压缩 | `backend/protocol/message_compressor.py` + `worker/src/utils/message_compressor.py` — 双端镜像已实现并接入 `AgentConsumer.send()` + `AgentConnection.send_message()` (spec-42, 2026-07-20, Hello/Hello.ack 协商 + msgpack+zlib 压缩 + 端到端测试 12/12 passed) | ✅ 已实现并接入 (spec-42) |
 | 数据库索引 | TaskExecution/TaskStep/MonitorEvent 索引 | 索引在 migration 中定义，与文档基本一致 | ✅ 一致 |
@@ -38,7 +37,7 @@ last_updated: 2026-08-02
 
 > **心跳协议安全余量** (TD-340, 2026-07-23): agent 端 `heartbeat_interval=10s` (原 30s), backend `HEARTBEAT_OFFLINE_SECONDS=30s`. WorkerSelector 依赖 `last_heartbeat` 判断 agent 健康, 30s/30s 临界会导致 status 在 ONLINE/OFFLINE 间抖动, 进而让 `select_by_load` 选到刚被标 offline 的 agent. 10s 间隔提供 3x 安全余量, 消除抖动.
 
-设备锁通过 `TaskExecution` 状态机隐式实现：running 状态的 execution 持有设备，新任务无法分配到同一设备。`ResourceLock` 类已实现但尚未接入，未来可作为强锁替换隐式状态机依赖。
+设备锁通过 `TaskExecution` 状态机隐式实现：running 状态的 execution 持有设备，新任务无法分配到同一设备。
 
 ### 0.2 集成路线图（Phase 5.5 标注）
 
@@ -46,7 +45,6 @@ last_updated: 2026-08-02
 |--------|--------|-----------|--------|
 | `WorkerSelector` | `dispatch_task` | ✅ 已接入 | — |
 | `ConcurrencyController` | `dispatch_task` (can_assign + assign) + `AgentConsumer` (release on task.completed/task.failed) + `services/monitor_service.py` (release on force-terminate) | ✅ 已接入 | — |
-| `ResourceLock` | `dispatch_task` + device 操作前 | 高（需确定 device_id 来源 + 跨 agent 协调） | P3 |
 | `ScreenshotCache` | `ScreenshotManager.capture()` | 中（需 frame hash + 缓存查询） | P3 |
 | `MessageCompressor` | `AgentConsumer.send()` + Agent 端解码 | ✅ 已接入 (spec-42, Hello/Hello.ack 协商 + msgpack+zlib 压缩) | — |
 
@@ -157,33 +155,6 @@ class ConcurrencyController:
         """获取 Agent 当前任务数"""
         with self._lock:
             return len(self._agent_tasks.get(agent_id, set()))
-```
-
-### 2.4 资源锁
-
-```python
-class ResourceLock:
-    """设备资源锁，防止同一设备被多个任务同时操作"""
-
-    def __init__(self):
-        self._locks: dict[str, threading.Lock] = {}
-        self._holders: dict[str, str] = {}
-
-    def acquire(self, device_id: str, task_id: str, timeout: float = 30.0) -> bool:
-        """获取设备锁"""
-        if device_id not in self._locks:
-            self._locks[device_id] = threading.Lock()
-        lock = self._locks[device_id]
-        acquired = lock.acquire(timeout=timeout)
-        if acquired:
-            self._holders[device_id] = task_id
-        return acquired
-
-    def release(self, device_id: str, task_id: str) -> None:
-        """释放设备锁"""
-        if device_id in self._holders and self._holders[device_id] == task_id:
-            del self._holders[device_id]
-            self._locks[device_id].release()
 ```
 
 ---
