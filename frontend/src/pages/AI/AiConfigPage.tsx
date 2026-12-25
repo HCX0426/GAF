@@ -4,6 +4,7 @@
  * Backend: GET/POST/PUT/DELETE /settings/llm-config/ + POST {id}/set-active/.
  */
 import { useEffect, useState } from 'react';
+import { customModelOption, mergeModelList } from './modelCatalog';
 import {
   Card,
   Form,
@@ -145,6 +146,16 @@ export function AiConfigPage() {
     label: m.id,
     hint: magpieHint(m),
   }));
+  // 目录是「网关现在报了什么」，不是「用户配了什么」。当前默认值若不在目录里
+  // （手填过、或临时换了上游），照样给一行，否则刷新目录后选不回去。
+  const defaultModelValue = Form.useWatch('default_model', form);
+  const customDefault = customModelOption(
+    magpieCatalog.map((m) => m.id),
+    defaultModelValue,
+  );
+  const mergedOptions = customDefault
+    ? [...magpieOptions, { ...customDefault, hint: t('ailab.hint_model_custom') }]
+    : magpieOptions;
   const plainModelOptions = (modelOptions || []).map((m: unknown) => ({
     value: String(m),
     label: String(m),
@@ -240,8 +251,10 @@ export function AiConfigPage() {
           setMagpieCatalog(catalog);
           if (catalog.length > 0) {
             const ids = catalog.map((m) => m.id);
-            form.setFieldValue('available_models', ids);
-            form.setFieldValue('default_model', ids[0]);
+            // 合并而非替换: 用户手填过的项不能被目录冲掉。
+            form.setFieldValue('available_models', mergeModelList(ids, form.getFieldValue('available_models')));
+            const current = form.getFieldValue('default_model');
+            if (!current) form.setFieldValue('default_model', ids[0]);
           }
         })
         .catch(() => setMagpieCatalog([]));
@@ -616,7 +629,7 @@ export function AiConfigPage() {
             <Select
               showSearch
               placeholder={t('ailab.placeholder_select_default_model')}
-              options={magpieCatalog.length > 0 ? magpieOptions : plainModelOptions}
+              options={magpieCatalog.length > 0 ? mergedOptions : plainModelOptions}
               optionRender={(opt) => {
                 const hint = (opt.data as { hint?: string }).hint;
                 return hint ? (
