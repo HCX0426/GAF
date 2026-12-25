@@ -962,6 +962,18 @@ class TestVisionCapabilityRouting(SimpleTestCase):
         self.assertTrue(is_vision_capable('claude-3-5-sonnet-20240620'))
         self.assertTrue(is_vision_capable('gpt-4o-mini-2024-07-18'))
 
+    def test_is_vision_capable_matches_gateway_prefixed_ids(self):
+        """网关报的是 ``provider/model``, 名单按最后一段匹配.
+
+        只比整串会让 ``openai/gpt-4o`` 判成纯文本, 用户看到的是「模型能看图,
+        agent 却说看不了」。
+        """
+        from gaf_ai.llm_router import is_vision_capable
+
+        self.assertTrue(is_vision_capable('openai/gpt-4o'))
+        self.assertTrue(is_vision_capable('anthropic/claude-3-5-sonnet'))
+        self.assertFalse(is_vision_capable('deepseek/deepseek-chat'))
+
     def test_get_tools_for_model_includes_screenshot_tool_for_vision_models(self):
         """视觉模型应拿到 6 个工具, 含 get_screenshot_base64."""
         from gaf_ai.llm_router import get_tools_for_model

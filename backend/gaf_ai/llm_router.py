@@ -425,6 +425,16 @@ def is_vision_capable(model: str | None) -> bool:
     if not model:
         return False
     model_lower = model.lower().strip()
+    # 网关报的是 ``provider/model``: 名单里的名字只对应**最后一段**。只比整串会让
+    # ``openai/gpt-4o`` 判成纯文本, 而它的视觉能力与 ``gpt-4o`` 是同一个。
+    if _matches_vision_name(model_lower):
+        return True
+    tail = model_lower.rsplit("/", 1)[-1]
+    return tail != model_lower and _matches_vision_name(tail)
+
+
+def _matches_vision_name(model_lower: str) -> bool:
+    """硬编码名单的前缀匹配 (整名, 或紧跟 ``-`` / ``_``)。"""
     for vision_model in VISION_CAPABLE_MODELS:
         # 前缀匹配: model_lower 以 vision_model 开头, 后面紧跟 '' 或 '-' 或 '_'
         # 防止 "gpt-4o" 误匹配 "gpt-4oxxx" (但允许 "gpt-4o-mini" 和 "gpt-4o-2024-08-06")
