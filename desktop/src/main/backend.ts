@@ -32,6 +32,11 @@ import net from 'net';
 import path from 'path';
 
 import { alreadyMigrated, recordMigrated } from './migrateStamp';
+import {
+  RESPAWN_MAX_ATTEMPTS,
+  RESPAWN_STABLE_MS,
+  respawnDelay,
+} from './respawnBackoff';
 
 /**
  * 后端 HTTP 端口首选值 (全绑回环)。
@@ -201,6 +206,10 @@ async function selectBackendPort(): Promise<{ port: number; reused: boolean }> {
 /** 子进程收集器: 记下所有 spawn 出来的进程, 退出时统一回收 */
 const children = new Set<ChildProcess>();
 let shuttingDown = false;
+let daphneChild: ChildProcess | null = null;
+let daphneStartedAt = 0;
+let respawnTimer: ReturnType<typeof setTimeout> | null = null;
+let respawnAttempts = 0;
 
 /**
  * 杀进程树。
@@ -229,6 +238,11 @@ function killTree(pid: number | undefined): void {
 export function stopBackend(): void {
   if (shuttingDown) return;
   shuttingDown = true;
+  if (respawnTimer) {
+    clearTimeout(respawnTimer);
+    respawnTimer = null;
+  }
+  daphneChild = null;
   for (const child of children) {
     killTree(child.pid);
   }
@@ -247,6 +261,7 @@ export function stopBackend(): void {
  */
 export function restartBackend(): void {
   shuttingDown = false;
+  respawnAttempts = 0;
   void startBackend().catch((err) => {
     console.error('[backend] 中止更新后拉回后端失败:', err instanceof Error ? err.message : err);
   });
@@ -278,6 +293,7 @@ function spawnChild(
     if (!shuttingDown) {
       console.error(`[${label}] 进程退出 code=${code} signal=${signal}`);
     }
+    if (label === 'daphne') onDaphneExit(child, code, signal);
   });
   child.on('error', (err) => {
     console.error(`[${label}] 启动失败:`, err.message);
@@ -316,6 +332,59 @@ function backendEnv(layout: RuntimeLayout): NodeJS.ProcessEnv {
     // 否则换了端口, 后端还认为自己在 8000, 同源页面直接被 CORS 拒掉。
     BACKEND_PORT: String(getBackendPort()),
   };
+}
+
+/**
+ * daphne 意外退出后的自愈。
+ *
+ * 身份守卫 (`daphneChild !== child`) 不可省: 更新中止 / 主动重启时 `stopBackend()`
+ * 杀旧进程与 `restartBackend()` 起新进程在时间上可能交错, 迟到的旧 `exit` 事件
+ * 不该把新子进程的引用抹掉, 更不该触发第三次拉起。
+ *
+ * 退出码 0 视作主动退出 (例如 daphne 接到外部停机信号), 不自动拉回; 非零或
+ * 信号终止才按退避重启。连续失败封顶后留一句可操作日志, 不无限空转。
+ */
+function onDaphneExit(
+  child: ChildProcess,
+  code: number | null,
+  signal: NodeJS.Signals | null,
+): void {
+  if (daphneChild !== child) return;
+  const ranMs = Date.now() - daphneStartedAt;
+  daphneChild = null;
+  if (shuttingDown || (code === 0 && signal === null)) return;
+  if (ranMs > RESPAWN_STABLE_MS) respawnAttempts = 0;
+  console.error(`[backend] 后端意外退出 code=${String(code)} signal=${String(signal)}`);
+  scheduleRespawn();
+}
+
+/** 拉回失败 / 后端再崩时排下一次退避; 与意外退出共用同一计数与上限。 */
+function scheduleRespawn(reason?: string): void {
+  if (shuttingDown || respawnTimer) return;
+  if (reason) console.error(`[backend] ${reason}`);
+  if (respawnAttempts >= RESPAWN_MAX_ATTEMPTS) {
+    console.error(
+      `[backend] 后端连续 ${RESPAWN_MAX_ATTEMPTS} 次拉回失败, 停止自动重启 —— ` +
+        '查看 logs/main.log 后从托盘重启应用',
+    );
+    return;
+  }
+  const delay = respawnDelay(respawnAttempts);
+  respawnAttempts += 1;
+  const attempt = respawnAttempts;
+  console.error(`[backend] ${delay}ms 后第 ${attempt} 次拉回`);
+  respawnTimer = setTimeout(() => {
+    respawnTimer = null;
+    void startBackend()
+      .then(() => {
+        respawnAttempts = 0;
+      })
+      .catch((err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        scheduleRespawn(`第 ${attempt} 次拉回失败: ${message}`);
+      });
+  }, delay);
+  respawnTimer.unref?.();
 }
 
 /**
@@ -415,12 +484,14 @@ export async function startBackend(): Promise<void> {
   const backendDir = path.join(layout.appRoot, 'backend');
 
   // daphne 是 ASGI server, 同源托管 API + 前端产物 (GAF_SERVE_MODE=static)
-  spawnChild(
+  daphneChild = spawnChild(
     'daphne',
     layout.pythonExe,
     ['-m', 'daphne', '-b', BACKEND_HOST, '-p', String(port), 'config.asgi:application'],
     { cwd: backendDir, env },
   );
+  daphneStartedAt = Date.now();
+  respawnAttempts = 0;
 
   await waitHealthy(env.DEBUG_DIR || path.join(layout.appRoot, 'debug'));
 }
