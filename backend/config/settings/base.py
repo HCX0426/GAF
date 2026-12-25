@@ -15,6 +15,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # 仍用仓库根, 与 DEBUG_DIR 同一套取舍。
 DATA_DIR = Path(os.getenv("GAF_DATA_DIR") or BASE_DIR)
 
+# SQLite 不会自己建父目录: 首装时 %APPDATA%\GAF 还不存在, 直接连库会报
+# "unable to open database file", migrate 第一步就死。开发态 DATA_DIR 就是
+# 仓库根, exist_ok 让这条在已有目录上是空操作。
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
 load_dotenv(BASE_DIR.parent / ".env")
 
 # 装到别人机器上时 .env 里大概率还是仓库里的占位密钥 —— 那是公开的, 等于
