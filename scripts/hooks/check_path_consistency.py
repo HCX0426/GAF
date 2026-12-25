@@ -262,6 +262,7 @@ SKIP_DIRS = frozenset(
         "__pycache__",
         "venv",
         ".venv",
+        "runtime",  # 便携 Python 运行时(scripts/build-runtime.ps1 现场铺): 第三方 site-packages, 不是本仓代码
         "migrations",
         "evidence",  # evidence files are docs, not code paths
         "_templates",
@@ -853,7 +854,14 @@ def main() -> int:
             if prior_manifest.get(rel) != current_manifest[rel]
         ]
         changed += [rel for rel in prior_manifest if rel not in current_manifest]
-        changed = sorted(set(changed))
+        # A cache written before a directory joined SKIP_DIRS still lists that
+        # directory's files; without this filter the "vanished from manifest"
+        # branch below would resurrect them (and re-write them into the cache)
+        # on every run, so the skip never takes effect.
+        changed = sorted(
+            rel for rel in set(changed)
+            if not SKIP_DIRS.intersection(Path(rel).parts)
+        )
         candidates = [(repo_root / rel, rel) for rel in changed]
         seen_cache = True
     else:
@@ -870,6 +878,8 @@ def main() -> int:
     if prior_pv is not None:
         changed_rel = {rel for _, rel in candidates}
         for rel, hits in prior_pv.items():
+            if SKIP_DIRS.intersection(Path(rel).parts):
+                continue
             if (repo_root / rel).is_file() and rel not in changed_rel:
                 hits_by_file[repo_root / rel] = [tuple(h) for h in hits]
 

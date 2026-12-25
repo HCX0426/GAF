@@ -72,6 +72,7 @@ SKIP_DIRS = frozenset(
         "__pycache__",
         "venv",
         ".venv",
+        "runtime",  # 便携 Python 运行时: 第三方 site-packages, 不是本仓代码
         "migrations",
         "_templates",
         "archive",
