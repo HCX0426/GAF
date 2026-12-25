@@ -25,7 +25,7 @@ Redis / Python / Node。装完双击图标就能用。
 
 ## 1. 安装
 
-1. 到 [Releases](https://github.com/HCX0426/gaf/releases) 下最新的
+1. 到 [Releases](https://github.com/HCX0426/GAF/releases) 下最新的
    `GAF-Setup-<版本>.exe`。
 2. 双击运行。首次会被 SmartScreen 拦一下（**安装包未做代码签名**）：
    点「更多信息」→「仍要运行」。
