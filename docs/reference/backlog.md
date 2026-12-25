@@ -18,19 +18,18 @@ last_updated: 2026-12-28
 | `scripts/hooks/check_spec_context.py:14` | 保留（已复核） | 曾被误判为 `check_big_change_hook.py` 的重复；实测是链式下游闸门：B2 过闸后才判 spec-context 承载体 + N173 用时字段，合并会丢顺序保证 | 不删；文件头已写「别重开」结论 |
 | `scripts/bootstrap/check_env.py` | 孤儿 | `scripts/README.md:74` 声称由 `gaf_init.sh --full` 调用，实测 `rg -c check_env scripts/gaf_init.sh` 与 `.ps1` 均 0 命中；只剩 README 与 `check_path_consistency.py:297` 登记 | 改 README 承认「手动跑」，或删脚本 |
 | `scripts/bootstrap/track_n_trigger.py`、`archive_low_trigger_lessons.py` | 孤儿 | 0 调用方；N## 触发计数是季度手工动作，未接任何 gate | 降级为「手动跑」并在 README 注明，或删 |
-| `scripts/bootstrap/sync_error_codes_i18n.py` | 孤儿 | 自带 `--check` 模式（前后端错误码契约漂移检测）却不在 `CHECKS` 也不在 gate，契约漂移实际无人拦 | 把 `--check` 接进 gate 的 fast 步（判据有真信号），或删脚本 |
 | `scripts/bootstrap/build_memory_index.py` | 过时 | 只被 `gaf_init.ps1:95` / `gaf_init.sh:100` 调用，建 ChromaDB 语义检索索引；与上条 `jsonl_query` 同属已休眠的记忆检索层 | 待确认：与 `jsonl_query` 一并退休（会牵动 `chromadb` 依赖） |
 | `scripts/hooks/check_section_numbers.py`、`check_git_status_after_hook.py` | 保留 | 前者实测 106ms、三份登记文档当前 rc=0，是防「新增章节重号」的真守卫；后者必须最后跑以捕获其他 hook 改动已暂存文件造成的 MM/MD/AM/AD，已独立于 batch 注册（`.pre-commit-config.yaml:29`） | 均保留：前者可并入「纯文档校验」统一入口，后者勿动顺序 |
 
 ### 优先级建议
 
 1. **顺手清残留**：`scripts/README.md` 里若干「调用方」说法与实测不符（`check_env` 即一例，见上表）。
-2. **要先确认**：`build_memory_index.py` + `chromadb` 是否整体退休；`gaf_init.sh` 是否还维护 Linux（`tech-stack.md:316` 与 `README.md:51` 自相矛盾）；`sync_error_codes_i18n --check` 接 gate 还是删。
+2. **要先确认**：`build_memory_index.py` + `chromadb` 是否整体退休；`gaf_init.sh` 是否还维护 Linux（`tech-stack.md:316` 与 `README.md:51` 自相矛盾）。
 3. **配置侧**：Python lint 的口径是**只接零噪声判据**（`pre-commit-stages.md` §4），已落的 `F821` 就是它，别再当作缺口重开。
 
 ### 本轮已处理（2026-12-27）
 
-- `.pre-commit-config.yaml` 的双份 `--skip` / `--select` 并成 `gaf_governance_batch.py` 的 `HEAVY` 分组，配置只传 `--stage commit|push`（`a32955a`）。
+- `.pre-commit-config.yaml` 的双份 `--skip` / `--select` 并成 `gaf_governance_batch.py` 的 `HEAVY` 分组，配置只传 `--stage commit|push`（`a32955a`）；`bootstrap.sync_error_codes_i18n --check` 已接进 `HEAVY`，commit 热路径不变。
 - 删 CI 的 `frontend` job、`ruff check backend/` 步、`dev` extra 的 `mypy`，以及无调用方的孤儿脚本 `sync_tech_debt_archive.py`、`jsonl_query.py`、`gaf-commit.sh`、`audit_scripts.py`、`split_active_tech_debts.py`、`lessons/` 三个孤儿与对应测试（`0a37cfd` 等）。
 - 删 CI 的 `frontend` job：与门禁 `frontend-lint` / `frontend-build` 同命令同 cwd，`--full` 已覆盖。
 - 删 CI 的 `ruff check backend/` 步：手动 workflow 里的全量 lint 不产出日常信号，改由门禁 `py-undefined-names`（`F821`）承担真 bug 那部分。

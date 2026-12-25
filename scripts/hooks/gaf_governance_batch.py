@@ -120,6 +120,7 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("hooks.check_big_change_hook", "main", [], "B2 evidence"),
     ("hooks.check_spec_context", "main", [], "spec-context carrier"),
     ("hooks.check_code_rules", "main", [], "code rules (M1)"),
+    ("bootstrap.sync_error_codes_i18n", "main", ["--check"], "error-code i18n"),
 ]
 
 # 纯 verify 的重型校验挪到 pre-push，commit 热路径不跑；与 CHECKS 同源，
@@ -133,6 +134,7 @@ HEAVY: frozenset[str] = frozenset(
         "hooks.check_yn_matrices_index",
         "hooks.check_doc_path_drift",
         "hooks.check_section_numbers",
+        "bootstrap.sync_error_codes_i18n",
     }
 )
 
