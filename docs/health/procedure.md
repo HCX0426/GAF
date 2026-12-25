@@ -104,7 +104,7 @@ last_updated: 2026-12-24
 | H | Git 卫生 ✅ H1 已迁自动 (spec-45) | 4 (月度跑 3) | 1 min |
 | I | 代码质量 ✅ I1 已迁自动 (spec-45) | 7 (月度跑 6) | 6 min |
 | J | 安全检查 | 6 | 4 min |
-| K | 部署就绪度 | 3 | 2 min |
+| K | 本机安装就绪度 | 3 | 2 min |
 | L | 跨平台一致性 | 3 | 3 min |
 | M | 架构一致性 | 7 | 6 min |
 | N | 项目卫生 (空目录/空文件) ✅ N1 已迁自动 (spec-45) | 1 (月度跑 0) | 1 min |
@@ -135,7 +135,7 @@ npx tsc --noEmit
 - ✅ 0 errors
 - ⚠️ 有 errors 但能 `vite build`（记录数量，标注"预存错误"）
 
-### A3. Frontend 生产构建
+### A3. Frontend 构建
 ```powershell
 cd D:\code\GAF\frontend
 npx vite build
@@ -607,12 +607,12 @@ git ls-files | Select-String -Pattern "\.env$|\.key$|\.pem$|credentials"
 
 ### J3. DEBUG 模式配置
 - 检查 `backend/settings.py`（或 settings 模块）的 `DEBUG` 值
-- ✅ 生产配置 DEBUG=False
-- ⚠️ 开发环境 DEBUG=True 可接受但需确认不会部署到生产
+- ✅ 本机安装默认 DEBUG=False，调试开关只在显式开启时生效
+- ⚠️ DEBUG=True 仅用于本机调试，不作为对外服务配置
 
 ### J4. JWT / CORS 配置
 - 检查 `SIMPLE_JWT` 配置的 token 过期时间（ACCESS_TOKEN_LIFETIME 建议 ≤ 1 小时）
-- 检查 `CORS_ALLOWED_ORIGINS` 是否过于宽松（生产不应含 `*`）
+- 检查 `CORS_ALLOWED_ORIGINS` 是否过于宽松（不应含 `*`）
 - ⚠️ 配置过于宽松需收紧
 
 ### J5. "记住账号"与 JWT 配置一致性
@@ -910,7 +910,7 @@ Get-ChildItem debug\archives -Recurse -File -ErrorAction SilentlyContinue |
 - ⚠️ 连续多天 0 个日志文件但系统有执行 = 落盘链路可能断开，查 `config/settings/base.py` 的 `LOGGING` 段
 - ❌ 有超期归档 = `cleanup-old-archives` 未执行。本机 2026-12-24 实测就有 494 个 8 月的
   `.tar.gz` 留着——开发机常不开 celery beat，所以这一条先当「本机环境提醒」，
-  只有部署环境（beat 常驻）出现才算 bug
+  只有 beat 常驻的本机安装出现才算 bug
 - ❌ `LogEntry` 行数仍在增长 = 有代码绕过 `FileLogHandler` 写回只读表（该表 2026-07-31 起真只读），
   用 `.venv\Scripts\python.exe backend\manage.py shell -v 0 -c "from gaf_core.models import LogEntry; print(LogEntry.objects.count())"` 对比上期数值
 
