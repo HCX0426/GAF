@@ -33,6 +33,7 @@ import {
   SafetyCertificateOutlined,
   DesktopOutlined,
   AppstoreOutlined,
+  CloudDownloadOutlined,
 } from '@ant-design/icons';
 import type { UploadFile } from 'antd';
 import LanguageSwitcher from '@/i18n/LanguageSwitcher';
@@ -52,6 +53,7 @@ import InfraHealthPanel from '@/components/Settings/InfraHealthPanel';
 import DangerConfirmSettings from '@/components/Settings/DangerConfirmSettings';
 import SecuritySettings from '@/components/Settings/SecuritySettings';
 import DeviceSessionPanel from '@/components/Settings/DeviceSessionPanel';
+import UpdateSettings from '@/components/Settings/UpdateSettings';
 import { classifyError } from '@/utils/errorHandler';
 import { useTranslation } from '@/i18n';
 import PageWrapper from '@/components/Common/PageWrapper';
@@ -75,6 +77,7 @@ const TAB_ITEMS: TabItemDef[] = [
   { key: 'danger', labelKey: 'settings.tab_danger', icon: <SettingOutlined /> },
   { key: 'security', labelKey: 'settings.tab_security', icon: <SafetyCertificateOutlined /> },
   { key: 'devices', labelKey: 'settings.tab_devices', icon: <DesktopOutlined /> },
+  { key: 'updates', labelKey: 'settings.tab_updates', icon: <CloudDownloadOutlined /> },
 ];
 
 /** Data Cleanup Tab */
@@ -772,6 +775,8 @@ export function SystemSettingsPage() {
                 return <SecuritySettings />;
               case 'devices':
                 return <DeviceSessionPanel />;
+              case 'updates':
+                return <UpdateSettings />;
               default:
                 return null;
             }
