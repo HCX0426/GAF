@@ -111,15 +111,11 @@ export function HeaderStatusIndicator() {
 
   /** current abort controller ref for cleanup */
   const statusControllerRef = useRef<AbortController | null>(null);
-  /** skip StrictMode test mount to avoid spurious ERR_ABORTED */
-  const isRealMountRef = useRef(false);
-
   useEffect(() => {
-    if (!isRealMountRef.current) {
-      isRealMountRef.current = true;
+    if (!isAuthenticated) {
+      fetchStatus();
       return;
     }
-    if (!isAuthenticated) return;
     statusControllerRef.current = new AbortController();
     fetchStatus(statusControllerRef.current.signal);
     const interval = setInterval(() => {

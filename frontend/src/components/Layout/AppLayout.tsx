@@ -194,13 +194,7 @@ export function AppLayout() {
    *  real-time increments. A 5-minute safety-net poll corrects drift
    *  (e.g. notifications marked read on another device/session). */
   const unreadControllerRef = useRef<AbortController | null>(null);
-  /** skip StrictMode test mount to avoid spurious ERR_ABORTED */
-  const unreadIsRealMountRef = useRef(false);
   useEffect(() => {
-    if (!unreadIsRealMountRef.current) {
-      unreadIsRealMountRef.current = true;
-      return;
-    }
     if (!isAuthenticated) return;
     const doFetch = () => {
       const controller = new AbortController();

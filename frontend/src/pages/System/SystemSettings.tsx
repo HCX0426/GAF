@@ -107,17 +107,11 @@ function DataCleanupTab() {
     }
   }, []);
 
-  /** skip StrictMode test mount to avoid spurious ERR_ABORTED */
-  const statsIsRealMountRef = useRef(false);
   useEffect(() => {
-    if (!statsIsRealMountRef.current) {
-      statsIsRealMountRef.current = true;
-      return;
-    }
     const controller = new AbortController();
     fetchStats(controller.signal);
     return () => {
-      // Do not abort on unmount to avoid ERR_ABORTED in DevTools
+      controller.abort();
     };
   }, [fetchStats]);
 

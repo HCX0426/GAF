@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { SystemSettingsPage } from '@/pages/System/SystemSettings';
+import { fetchTaskStats } from '@/api/settings';
 
 // Mock settings API
 vi.mock('@/api/settings', () => ({
@@ -32,6 +33,7 @@ describe('SystemSettingsPage', () => {
     // 页面标题 (settings.page_title)
     await waitFor(() => {
       expect(screen.getByText('系统设置')).toBeDefined();
+      expect(fetchTaskStats).toHaveBeenCalledTimes(1);
     });
   });
 });
