@@ -31,6 +31,8 @@ import fs from 'fs';
 import net from 'net';
 import path from 'path';
 
+import { alreadyMigrated, recordMigrated } from './migrateStamp';
+
 /**
  * 后端 HTTP 端口首选值 (全绑回环)。
  *
@@ -326,9 +328,21 @@ function backendEnv(layout: RuntimeLayout): NodeJS.ProcessEnv {
  *
  * cwd 必须是 backend/ (manage.py 在那里), 不是 appRoot: 与 daphne 用同一个
  * 目录, Django 才能按 BASE_DIR 找到 settings 与 db.sqlite3。
+ *
+ * **迁移集合没变就跳过** (见 `migrateStamp.ts`): 这一跑固定 2.5~3 秒, 而绝大多数
+ * 启动库里什么都没变。判据是指纹而不是「表存不存在」—— 后者会把升级包新增的迁移
+ * 静默跳过, 症状是启动正常、某张表缺字段, 报错要到很久以后才浮现。
  */
 async function migrateOnce(layout: RuntimeLayout): Promise<void> {
   const backendDir = path.join(layout.appRoot, 'backend');
+  // 开发态没有 GAF_DATA_DIR, 库就落在 backend/ 里, 指纹也跟着落那儿。
+  const dataDir = app.isPackaged ? app.getPath('userData') : layout.appRoot;
+
+  if (alreadyMigrated(dataDir, backendDir)) {
+    console.log('[backend] 迁移集合未变, 跳过 migrate');
+    return;
+  }
+
   await new Promise<void>((resolve, reject) => {
     const child = spawnChild(
       'migrate',
@@ -342,6 +356,9 @@ async function migrateOnce(layout: RuntimeLayout): Promise<void> {
     });
     child.on('error', (err) => reject(new Error(`数据库初始化失败: ${err.message}`)));
   });
+
+  // 跑完才记指纹: 半途失败不能留下「已迁移」的假信号。
+  recordMigrated(dataDir, backendDir);
 }
 
 /** 轮询后端健康端点, 直到可用或超时 */
