@@ -360,33 +360,42 @@ def magpie_models_view(request):
     }
     # ``trust_env=False``: 环回请求不能吃 ``HTTP_PROXY`` / ``HTTPS_PROXY`` —— Windows 上
     # 系统代理会劫持 ``127.0.0.1``，表现成「网关明明起了却说不可用」(TD-439)。
+    # 但它只能设在 ``Session`` 的**属性**上：``requests.get(..., trust_env=...)`` 是非法
+    # 关键字（``requests`` 2.34 的 ``get`` 签名里没有它），传了直接 ``TypeError``，
+    # 而下面那个 ``except`` 会把它吞成 "unavailable" —— 症状与代理劫持一模一样，
+    # 网关起着却读不到任何模型。所以这一发也走 ``Session``（同 ``magpie_gateway``）。
     # 两发都带 ``magpie-gaf``: 网关按 key 记账, 探活不带就跟真正跑模型那一路分两笔。
     headers = {"Authorization": f"Bearer {MAGPIE_APP_KEY}"}
-    try:
-        hello = requests.get(
-            f"{base}/api/hello", headers=headers,
-            timeout=_MAGPIE_TIMEOUT_S, trust_env=False,
-        )
-        hello.raise_for_status()
-        # 官方形状是 ``{"name":"magpie","version":"…"}``：两格都要有。只看 name 的话，
-        # 任何回了 ``{"name":"magpie"}`` 的占位服务都会被当成网关，然后在拉目录时才炸。
-        hello_body = hello.json() or {}
-        if hello_body.get("name") != "magpie" or not hello_body.get("version"):
-            result["reason"] = "not_magpie"
-            return Response(result)
-        # 目录行归一与视觉判定共用 ``magpie_gateway.magpie_model_catalog``；
-        # 只拉默认 chat 模型（不传 ``kind``），推理档位/内部字段刻意不透传。
-        catalog = _magpie_model_catalog(endpoint=base, timeout=_MAGPIE_TIMEOUT_S)
-        result.update(
-            {
-                "available": True,
-                "models": [row["id"] for row in catalog],
-                "catalog": catalog,
-            }
-        )
-    except Exception as exc:  # 网关没起是常态, 不是错误
-        logger.info("magpie 网关不可用, 前端退回手动填模型: %s", exc)
-        result["reason"] = "unreachable"
+    # ``with`` 收尾：下面有 ``not_magpie`` 的提前 return，手写 ``close()`` 会漏掉那条路径。
+    with requests.Session() as probe_session:
+        probe_session.trust_env = False
+        try:
+            hello = probe_session.get(
+                f"{base}/api/hello", headers=headers,
+                timeout=_MAGPIE_TIMEOUT_S,
+            )
+            hello.raise_for_status()
+            # 官方形状是 ``{"name":"magpie","version":"…"}``：两格都要有。只看 name 的话，
+            # 任何回了 ``{"name":"magpie"}`` 的占位服务都会被当成网关，然后在拉目录时才炸。
+            hello_body = hello.json() or {}
+            if hello_body.get("name") != "magpie" or not hello_body.get("version"):
+                result["reason"] = "not_magpie"
+                return Response(result)
+            # 目录行归一与视觉判定共用 ``magpie_gateway.magpie_model_catalog``；
+            # 只拉默认 chat 模型（不传 ``kind``），推理档位/内部字段刻意不透传。
+            catalog = _magpie_model_catalog(
+                endpoint=base, timeout=_MAGPIE_TIMEOUT_S, session=probe_session
+            )
+            result.update(
+                {
+                    "available": True,
+                    "models": [row["id"] for row in catalog],
+                    "catalog": catalog,
+                }
+            )
+        except Exception as exc:  # 网关没起是常态, 不是错误
+            logger.info("magpie 网关不可用, 前端退回手动填模型: %s", exc)
+            result["reason"] = "unreachable"
     return Response(result)
 
 

@@ -208,19 +208,38 @@ class TestMagpieModelsEndpoint(TestCase):
         r.raise_for_status.return_value = None
         return r
 
+    @staticmethod
+    def _patch_http(*results):
+        """patch ``requests.Session``: 调用点一律走 ``Session``（``trust_env`` 只能在属性上）。
+
+        ``results`` 逐个作为 ``session.get`` 的返回值；传异常实例则抛该异常。
+        """
+        session = mock.Mock()
+        if results and isinstance(results[0], BaseException):
+            session.get.side_effect = results[0]
+        else:
+            session.get.side_effect = list(results)
+        session.__enter__ = mock.Mock(return_value=session)
+        session.__exit__ = mock.Mock(return_value=False)
+        return mock.patch('requests.Session', return_value=session), session
+
     def test_returns_model_ids_when_magpie_alive(self):
         """hello 认出 magpie 后拉 /v1/models, id 原样回传 (含路由分组名)。"""
         hello = self._resp({'name': 'magpie', 'version': '0.1.7463'})
         models = self._resp({'data': [{'id': 'openai/gpt-4o'}, {'id': 'deepseek-chat'}, {'nope': 1}]})
-        with mock.patch('requests.get', side_effect=[hello, models]) as get:
+        patcher, session = self._patch_http(hello, models)
+        with patcher:
             body = _unwrap(self.client.get(self.url))
         self.assertTrue(body['available'])
         self.assertEqual(body['models'], ['openai/gpt-4o', 'deepseek-chat'])
-        self.assertEqual(get.call_args_list[1].kwargs['headers']['Authorization'], 'Bearer magpie-gaf')
+        self.assertEqual(
+            session.get.call_args_list[1].kwargs['headers']['Authorization'], 'Bearer magpie-gaf'
+        )
 
     def test_unreachable_returns_unavailable_not_error(self):
         """网关没起是常态: 200 + available=false, 前端据此退回手动输入。"""
-        with mock.patch('requests.get', side_effect=ConnectionError('refused')):
+        patcher, _ = self._patch_http(ConnectionError('refused'))
+        with patcher:
             res = self.client.get(self.url)
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         body = _unwrap(res)
@@ -230,7 +249,8 @@ class TestMagpieModelsEndpoint(TestCase):
 
     def test_port_taken_by_other_service_is_rejected(self):
         """端口被别的东西占着 (hello 不叫 magpie) 时不当作网关用。"""
-        with mock.patch('requests.get', return_value=self._resp({'name': 'something-else'})):
+        patcher, _ = self._patch_http(self._resp({'name': 'something-else'}))
+        with patcher:
             body = _unwrap(self.client.get(self.url))
         self.assertFalse(body['available'])
         self.assertEqual(body['reason'], 'not_magpie')
@@ -239,9 +259,10 @@ class TestMagpieModelsEndpoint(TestCase):
         """探活与拉目录都在设置页首屏同步跑, 超时不许超过 1s (TD-434)。"""
         hello = self._resp({'name': 'magpie', 'version': '0.1.7463'})
         models = self._resp({'data': [{'id': 'x'}]})
-        with mock.patch('requests.get', side_effect=[hello, models]) as get:
+        patcher, session = self._patch_http(hello, models)
+        with patcher:
             self.client.get(self.url)
-        for call in get.call_args_list:
+        for call in session.get.call_args_list:
             self.assertLessEqual(call.kwargs['timeout'], 1.0, call)
 
     def test_name_without_version_is_not_magpie(self):
@@ -250,7 +271,8 @@ class TestMagpieModelsEndpoint(TestCase):
         只认 name 的话, 任何回 ``{"name": "magpie"}`` 的占位服务都会被当网关, 然后在
         拉目录那一步才炸 —— 用户看到的是"网关起了但用不了"。
         """
-        with mock.patch('requests.get', return_value=self._resp({'name': 'magpie'})):
+        patcher, _ = self._patch_http(self._resp({'name': 'magpie'}))
+        with patcher:
             body = _unwrap(self.client.get(self.url))
         self.assertFalse(body['available'])
         self.assertEqual(body['reason'], 'not_magpie')
@@ -281,7 +303,8 @@ class TestMagpieModelsEndpoint(TestCase):
                 ]
             }
         )
-        with mock.patch('requests.get', side_effect=[hello, models]):
+        patcher, _ = self._patch_http(hello, models)
+        with patcher:
             body = _unwrap(self.client.get(self.url))
         self.assertEqual(body['models'], ['anthropic/claude-sonnet', 'group/cheap-first'])
         self.assertEqual(
@@ -305,10 +328,12 @@ class TestMagpieSettingsPath(TestCase):
     """settings.json 的路径口径 (TD-432 ①): XDG_CONFIG_HOME 优先, 否则 ~/.config。"""
 
     def test_probe_and_catalog_skip_system_proxy(self):
-        """两发都要 ``trust_env=False`` + ``Bearer magpie-gaf`` (TD-439)。
+        """两发都走 ``Session`` 且 ``trust_env=False`` + ``Bearer magpie-gaf`` (TD-439)。
 
         缺 ``trust_env`` 时 Windows 系统代理会劫持 ``127.0.0.1``, 表现成"网关起了
         却说不可用"; 缺 ``Authorization`` 时探活那一发在用量页里不归本应用。
+        它只能设在 ``Session`` 属性上 —— ``requests.get(..., trust_env=...)`` 是非法
+        关键字, 传了 ``TypeError`` 再被吞成 "unavailable", 症状与代理劫持一模一样。
         """
         hello = mock.Mock(status_code=200)
         hello.json.return_value = {'name': 'magpie', 'version': '0.1.7463'}
@@ -316,13 +341,20 @@ class TestMagpieSettingsPath(TestCase):
         models = mock.Mock(status_code=200)
         models.json.return_value = {'data': [{'id': 'x'}]}
         models.raise_for_status.return_value = None
+        session = mock.Mock()
+        session.get.side_effect = [hello, models]
+        session.__enter__ = mock.Mock(return_value=session)
+        session.__exit__ = mock.Mock(return_value=False)
         client = APIClient()
         client.force_authenticate(user=AdminUserFactory())
-        with mock.patch('requests.get', side_effect=[hello, models]) as get:
+        with mock.patch('requests.Session', return_value=session) as session_cls:
             client.get('/api/v2/settings/llm/magpie-models/')
-        self.assertEqual(len(get.call_args_list), 2)
-        for call in get.call_args_list:
-            self.assertIs(call.kwargs.get('trust_env'), False, call)
+        # 探活 + 拉目录共用一个 Session（两个 with 块）：只许建一次。
+        self.assertEqual(session_cls.call_count, 1)
+        self.assertIs(session.trust_env, False)
+        self.assertEqual(len(session.get.call_args_list), 2)
+        for call in session.get.call_args_list:
+            self.assertNotIn('trust_env', call.kwargs, call)
             self.assertEqual(call.kwargs['headers']['Authorization'], 'Bearer magpie-gaf', call)
 
     def test_xdg_config_home_wins(self):
