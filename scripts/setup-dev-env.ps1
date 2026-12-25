@@ -140,9 +140,12 @@ if (-not (Test-Path $GitExe)) {
 Write-Log "已配置 Git 用户信息"
 
 # ---------------------------- Redis for Windows ----------------------------
+# 可选件: 这一步失败不 abort 整个环境安装。backend 有 GAF_CHANNEL_LAYER=auto,
+# 探不到 6379 就降级为进程内 channel layer, 功能不缺失。
 $RedisServerExe = "$RedisInstallDir\redis-server.exe"
 if (-not (Test-Path $RedisServerExe)) {
     Write-Log "正在查询 Redis for Windows 最新版本..."
+    $redisOk = $true
     try {
         $redisRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/tporadowski/redis/releases/latest" -UseBasicParsing
         $redisAsset = $redisRelease.assets | Where-Object { $_.name -like "Redis-x64-*.zip" } | Select-Object -First 1
@@ -151,30 +154,42 @@ if (-not (Test-Path $RedisServerExe)) {
         $redisZipPath = "$DownloadDir\$redisZipName"
         Write-Log "Redis for Windows 安装包: $redisZipName"
     } catch {
-        Write-Log "查询 Redis for Windows 最新版本失败: $_" "ERROR"
-        exit 1
+        Write-Log "查询 Redis for Windows 最新版本失败 (可选, 跳过): $_" "WARN"
+        $redisOk = $false
     }
 
-    Write-Log "正在下载 Redis for Windows..."
-    try {
-        Invoke-WebRequest -Uri $redisUrl -OutFile $redisZipPath -UseBasicParsing
-        Write-Log "下载完成: $redisZipPath"
-    } catch {
-        Write-Log "下载 Redis for Windows 失败: $_" "ERROR"
-        exit 1
+    if ($redisOk) {
+        Write-Log "正在下载 Redis for Windows..."
+        try {
+            Invoke-WebRequest -Uri $redisUrl -OutFile $redisZipPath -UseBasicParsing
+            Write-Log "下载完成: $redisZipPath"
+        } catch {
+            Write-Log "下载 Redis for Windows 失败 (可选, 跳过): $_" "WARN"
+            $redisOk = $false
+        }
     }
 
-    Write-Log "正在解压 Redis for Windows 到 $RedisInstallDir ..."
-    Expand-Archive -Path $redisZipPath -DestinationPath "$RootDir\redis-temp" -Force
-    # 如果解压后有多层目录，把内容移到目标目录
-    $extractedItems = Get-ChildItem -Path "$RootDir\redis-temp" -Force
-    if ($extractedItems.Count -eq 1 -and $extractedItems[0].PSIsContainer) {
-        Get-ChildItem -Path $extractedItems[0].FullName | Move-Item -Destination $RedisInstallDir -Force
-    } else {
-        Get-ChildItem -Path "$RootDir\redis-temp" | Move-Item -Destination $RedisInstallDir -Force
+    if ($redisOk) {
+        Write-Log "正在解压 Redis for Windows 到 $RedisInstallDir ..."
+        try {
+            Expand-Archive -Path $redisZipPath -DestinationPath "$RootDir\redis-temp" -Force
+            # 如果解压后有多层目录，把内容移到目标目录
+            $extractedItems = Get-ChildItem -Path "$RootDir\redis-temp" -Force
+            if ($extractedItems.Count -eq 1 -and $extractedItems[0].PSIsContainer) {
+                Get-ChildItem -Path $extractedItems[0].FullName | Move-Item -Destination $RedisInstallDir -Force
+            } else {
+                Get-ChildItem -Path "$RootDir\redis-temp" | Move-Item -Destination $RedisInstallDir -Force
+            }
+            Write-Log "Redis for Windows 解压完成"
+        } catch {
+            Write-Log "解压 Redis for Windows 失败 (可选, 跳过): $_" "WARN"
+        }
+        Remove-Item -Path "$RootDir\redis-temp" -Recurse -Force -ErrorAction SilentlyContinue
     }
-    Remove-Item -Path "$RootDir\redis-temp" -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Log "Redis for Windows 解压完成"
+
+    if (-not (Test-Path $RedisServerExe)) {
+        Write-Log "Redis 不可用, 后续 backend 将使用进程内 channel layer" "WARN"
+    }
 } else {
     Write-Log "Redis for Windows 已存在，跳过安装"
 }
@@ -283,7 +298,8 @@ Add-ToPath -PathToAdd "$CondaInstallDir\Scripts"
 Add-ToPath -PathToAdd $NodeInstallDir
 Add-ToPath -PathToAdd "$NodeGlobalDir"
 Add-ToPath -PathToAdd "$GitInstallDir\cmd"
-Add-ToPath -PathToAdd $RedisInstallDir
+# 只把真的存在的目录加进 PATH: Redis 可选, 缺了就别往 PATH 里塞一个死路径
+if (Test-Path $RedisInstallDir) { Add-ToPath -PathToAdd $RedisInstallDir }
 
 # ---------------------------- conda env gaf + uv ----------------------------
 # conda 只提供基础 Python 3.12; 项目依赖由 uv 从 pyproject.toml + uv.lock
@@ -384,8 +400,14 @@ Write-Log "npm 版本: $npmVersion"
 $gitVersion = & $GitExe --version 2>&1
 Write-Log "git 版本: $gitVersion"
 
-$redisVersion = & "$RedisInstallDir\redis-server.exe" --version 2>&1
-Write-Log "redis 版本: $redisVersion"
+# Redis 是可选件: 下载失败 / 机器上不允许装也不影响 GAF 启动
+# (backend 会降级为进程内 channel layer), 所以这里只在存在时取版本。
+if (Test-Path "$RedisInstallDir\redis-server.exe") {
+    $redisVersion = & "$RedisInstallDir\redis-server.exe" --version 2>&1
+    Write-Log "redis 版本: $redisVersion"
+} else {
+    Write-Log "redis 未安装 (可选: backend 将使用进程内 channel layer)" "WARN"
+}
 
 $gafVersion = & $GafEnvPython --version 2>&1
 Write-Log "gaf env Python 版本: $gafVersion"
@@ -397,7 +419,7 @@ Write-Log "gaf .venv: $ProjectRoot\.venv"
 Write-Log "Node.js: $NodeInstallDir"
 Write-Log "npm cache: $NodeCacheDir"
 Write-Log "Git: $GitInstallDir"
-Write-Log "Redis: $RedisInstallDir"
+Write-Log "Redis (可选): $(if (Test-Path $RedisServerExe) { $RedisInstallDir } else { '未安装' })"
 Write-Log "pip cache: $PipCacheDir"
 Write-Log "日志文件: $LogFile"
 Write-Log ""
@@ -437,10 +459,9 @@ if (-not $gitName -or -not $gitEmail) {
     Write-Log "Git 用户信息: OK ($gitName / $gitEmail)"
 }
 
-# Redis
+# Redis (可选件: 缺了不算环境不完整, 只记 WARN)
 if (-not (Test-Path $RedisServerExe)) {
-    $allOk = $false
-    Write-Log "Redis 未安装" "ERROR"
+    Write-Log "Redis 未安装 (可选: backend 将使用进程内 channel layer)" "WARN"
 } else {
     Write-Log "Redis: OK"
 }

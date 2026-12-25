@@ -163,6 +163,16 @@ def _http_get(url: str, timeout: float = 3.0) -> int | None:
 
 def check_redis(ports: dict) -> Health:
     port = ports["redis"]
+    # 没装 redis-server 是正常形态: backend 用进程内 channel layer, 单机够用。
+    # 判 healthy 而不是 fail —— 否则 daemon 状态与健康快照里 Redis 永远是 ✗,
+    # 用户会以为装坏了, 看门狗也会试图去重启一个根本不存在的服务。
+    if not REDIS_CLI_EXE:
+        return Health(
+            service="redis",
+            healthy=True,
+            detail="未安装 Redis（backend 使用进程内 channel layer，单机可用）",
+            ts=time.time(),
+        )
     ok = _redis_ping(port)
     return Health(
         service="redis",

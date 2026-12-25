@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connections
 from drf_spectacular.utils import OpenApiTypes, extend_schema
@@ -18,7 +19,11 @@ logger = logging.getLogger(__name__)
 
 
 class SystemHealthView(APIView):
-    """基础设施健康检查：数据库/Redis/Celery/WebSocket/磁盘/内存。"""
+    """基础设施健康检查：数据库/通道层/Celery/WebSocket/磁盘/内存。
+
+    返回体的 ``redis`` 键沿用旧名(前端与契约已依赖), 但它报的是 **channel
+    layer 的实际后端**: Redis 在用给 pass, 降级成进程内给 warning。
+    """
 
     # C11 fix: AllowAny during first-run setup; post-setup requires auth.
     permission_classes = [InitOrAuthenticatedPermission]
@@ -27,7 +32,7 @@ class SystemHealthView(APIView):
     @extend_schema(
         request=None,
         responses={200: OpenApiTypes.OBJECT},
-        description="Return health status of DB / Redis / Celery / WebSocket / disk / memory.",
+        description="Return health status of DB / channel layer / Celery / WebSocket / disk / memory.",
     )
     def get(self, request):
         health = {}
@@ -43,19 +48,26 @@ class SystemHealthView(APIView):
             health["db"] = "fail"
             health["db_message"] = "数据库连接失败"
 
-        # Redis 检查
-        try:
-            cache.set("health_check", "ok", 10)
-            if cache.get("health_check") == "ok":
-                health["redis"] = "pass"
-                health["redis_message"] = "连接正常"
-            else:
+        # Channel layer 检查 —— 报告的是真实在用的后端, 不是"Redis 能不能连"。
+        # 降级成进程内 channel layer 时这里给 warning: 服务可用, 但没有跨进程
+        # 推送, 用户从设置页就能看见, 不用翻日志。
+        decision = getattr(settings, "CHANNEL_LAYER_DECISION", None)
+        if decision is not None and decision.degraded:
+            health["redis"] = "warning"
+            health["redis_message"] = f"进程内 channel layer（{decision.reason}）；单机可用，无跨进程推送"
+        else:
+            try:
+                cache.set("health_check", "ok", 10)
+                if cache.get("health_check") == "ok":
+                    health["redis"] = "pass"
+                    health["redis_message"] = "连接正常"
+                else:
+                    health["redis"] = "fail"
+                    health["redis_message"] = "缓存读写异常"
+            except Exception:
+                logger.warning("health check: cache probe failed", exc_info=True)
                 health["redis"] = "fail"
-                health["redis_message"] = "Redis 读写异常"
-        except Exception:
-            logger.warning("health check: Redis connection failed", exc_info=True)
-            health["redis"] = "fail"
-            health["redis_message"] = "Redis 连接失败"
+                health["redis_message"] = "缓存读写失败"
 
         # Celery 检查
         try:

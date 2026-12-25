@@ -44,7 +44,9 @@ class HealthzView(APIView):
 
     供 gaf_daemon 健康感知编排器轮询 (spec 2026-08-29 P1):
     - db:    SQLite/DB 只读连接检查
-    - redis: cache 写读往返
+    - redis: cache 写读往返(键名沿用, 报告的是"推送/缓存通路是否可用";
+             channel layer 降级成进程内时这里仍是 pass, 降级事实由
+             SystemHealthView 与启动日志披露)
     仅返回 pass/fail 状态码, 不暴露凭据/版本/路径等敏感信息.
     """
 
