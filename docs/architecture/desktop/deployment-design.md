@@ -67,42 +67,46 @@ GAF 管控**这台机器上**连着（或在本机跑着）的安卓设备与模
 以管理员身份打开 PowerShell，进入项目根目录：
 
 ```powershell
-cd d:\code\GAF
+cd <项目根>
 powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
 ```
 
 脚本会：
-- 把 Git、Redis、Miniconda、Node.js 装到 `D:\code\environment`，不污染 C 盘
+- 把 Git、Miniconda、Node.js 装到环境根（默认 `%LOCALAPPDATA%\GAF-env`，
+  `-RootDir` 或 `GAF_ENV_ROOT` 可改），装到用户目录下，不需要管理员写系统目录
 - 用 Miniconda 提供基础 Python 3.11（不创建 conda env）
 - `uv sync` 把依赖同步到仓库内 `.venv`（dev + worker extras）
+- 默认不装 Redis（单机形态不需要，见 §2.1.1）；需要时加 `-IncludeRedis`
 
 > **环境隔离口径**：运行环境只有仓库 `.venv` 一个。历史上的 `venv gaf-agent`
 > 双环境与 conda env `gaf` 都已废弃 —— opencv 差异实测不存在（worker 没用 GUI 函数），
 > 双环境只会带来启动入口不统一。
 
-### 1.3 手动装环境（Linux / macOS）
+### 1.3 手动装环境（Windows）
 
-暂无一键脚本，按顺序来：
+一键脚本跑不通（无网、策略限制）时按顺序手动来：
 
-```bash
+```powershell
 # 1. 克隆项目
-git clone https://github.com/xxx/GAF.git && cd GAF
+git clone https://github.com/xxx/GAF.git
+cd GAF
 
 # 2. Python 环境（uv 单一来源）
 uv sync --locked --extra dev --extra worker
 
 # 3. 初始化后端
 cd backend
-uv run --no-sync python manage.py migrate
-uv run --no-sync python manage.py create_default_user
+..\.venv\Scripts\python.exe manage.py migrate
+..\.venv\Scripts\python.exe manage.py create_default_user
 cd ..
 
 # 4. 初始化前端
-cd frontend && npm install && cd ..
-
-# 5. Redis（可选）：装 redis-server 并保证在 PATH，daemon 才会拉起它。
-#    不装也能跑 —— backend 自动降级为进程内 channel layer（见 §2.1.1）
+cd frontend; npm install; cd ..
 ```
+
+Redis 不在清单里 —— 单机形态用进程内 channel layer（见 §2.1.1）。
+Linux / macOS 不在支持范围内：设备控制层虽有 `backend/device_bridge/platforms/`
+下的实现，但安装与启动只支持 Windows（见 §0 定位）。
 
 ---
 
@@ -177,21 +181,21 @@ GAF_INPROC_SCHEDULER=1   # 启用进程内调度
 平时用 §2.1 就够了；只有要单独调某个进程时才逐个起：
 
 ```powershell
-# 1. Redis
-cd D:\code\environment\redis; .\redis-server.exe
-
-# 2. 后端（新终端）
-cd d:\code\GAF
+# 1. 后端（新终端）
+cd <项目根>
 .\.venv\Scripts\python.exe backend\manage.py migrate
 .\.venv\Scripts\python.exe backend\manage.py runserver
 
-# 3. Worker（新终端，需先拿 token）
-cd d:\code\GAF\worker
+# 2. Worker（新终端，需先拿 token）
+cd <项目根>\worker
 & ..\.venv\Scripts\python.exe -m src --agent-token <WORKER_TOKEN>
 
-# 4. 前端（新终端）
-cd d:\code\GAF\frontend; npm run dev
+# 3. 前端（新终端）
+cd <项目根>\frontend; npm run dev
 ```
+
+Redis 不在这份清单里 —— 单机形态默认用进程内 channel layer；真要单独起，
+按 §1.2 用 `-IncludeRedis` 装到环境根后从那里启动。
 
 ### 2.4 Worker 单例保护
 
@@ -224,7 +228,7 @@ daemon 会额外拉起 vite dev server，改前端代码热更新。
 
 ```powershell
 # 登录时触发，后台起 daemon
-schtasks /Create /TN "GAF" /TR "python D:\code\GAF\scripts\gaf_daemon.py start" /SC ONLOGON /RL HIGHEST
+schtasks /Create /TN "GAF" /TR "python <项目根>\scripts\gaf_daemon.py start" /SC ONLOGON /RL HIGHEST
 ```
 
 卸载：`schtasks /Delete /TN "GAF" /F`。

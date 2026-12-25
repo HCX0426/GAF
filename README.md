@@ -52,24 +52,25 @@ GAF 术语已归一化（OQ-10）：**执行节点/进程改称 Worker**，"Agen
 
 - PowerShell 5.1+
 
-- 至少 20GB 可用空间（D 盘）
-- **Redis 不是必需的**：`scripts/setup-dev-env.ps1` 会尝试装一份到 `D:\code\environment\redis`
-  给本机开发用，**装不上也只记 WARN、不会中止环境安装**。backend 探不到 6379 就自动降级成
-  进程内 channel layer，启动日志会写一行 WARN，设置页健康检查也会标出来。
-  单机单进程用不着跨进程推送。想强制走 Redis 就设 `GAF_CHANNEL_LAYER=redis`
-  （连不上会直接启动失败，免得悄悄降级）。
+- 至少 2GB 可用空间（推荐 10GB，留给前端依赖与数据目录，见
+  `docs/architecture/desktop/deployment-design.md` §1.1）
+- **Redis 不是必需的**：单机形态 backend 用进程内 channel layer，一个进程管一个本机，
+  用不着跨进程推送，所以 `scripts/setup-dev-env.ps1` **默认不装 Redis**；需要时加
+  `-IncludeRedis` 装到环境根下，装了但起不来也不会中止环境安装。想强制走 Redis 就设
+  `GAF_CHANNEL_LAYER=redis`（连不上会直接启动失败，免得悄悄降级）。
 
 ### 一键部署开发环境
 
 ```powershell
 # 以管理员身份打开 PowerShell，进入项目目录
-cd d:\code\GAF
+cd <项目根>
 
-# 运行部署脚本（自动安装 Git/Redis/Miniconda/Node.js，再用 uv sync 建仓库 .venv）
+# 运行部署脚本（自动安装 Git/Miniconda/Node.js，再用 uv sync 建仓库 .venv）
 powershell -ExecutionPolicy Bypass -File scripts\setup-dev-env.ps1
 ```
 
-部署完成后，所有软件都落在 `D:\code\environment`，不会污染 C 盘。
+部署完成后，所有软件都落在环境根（默认 `%LOCALAPPDATA%\GAF-env`，可用 `-RootDir` 或
+`GAF_ENV_ROOT` 改），都在用户目录下，不需要固定盘符。
 
 ### 一键启动 (唯一实例, GafDaemon)
 
@@ -114,17 +115,13 @@ GAF 的步骤命令只在 `gate-manifest.json`，跑法与分层口径见
 平时用上面的 daemon 一键启动即可；只有要单独调某个进程时才逐个起。
 
 ```powershell
-# 1. Redis（可选 —— 没有就跳过这一步，backend 会用进程内 channel layer）
-cd D:\code\environment\redis
-.\redis-server.exe
-
-# 2. 后端（新终端）
-cd d:\code\GAF
+# 1. 后端（新终端）
+cd <项目根>
 .\.venv\Scripts\python.exe backend\manage.py migrate
 .\.venv\Scripts\python.exe backend\manage.py runserver
 
-# 3. Worker（新终端）
-cd d:\code\GAF\worker
+# 2. Worker（新终端）
+cd <项目根>\worker
 & ..\.venv\Scripts\python.exe -m src --agent-token <AGENT_TOKEN>
 # TD-338: 本地开发需先生成 worker token (GAF_ALLOW_LOCALHOST_BYPASS 默认禁用)
 #   curl -X POST http://127.0.0.1:8000/api/v2/accounts/auth/login/ \
@@ -134,8 +131,8 @@ cd d:\code\GAF\worker
 #     -H "Authorization: Bearer <JWT>"                  # 拿 worker token（REST 路由保持 /agents/ 历史路径）
 # TD-339: worker 自带单例锁, 已有 worker 在跑会 exit(1), 调试用 --skip-singleton-check 绕过
 
-# 4. 前端（新终端）
-cd d:\code\GAF\frontend
+# 3. 前端（新终端）
+cd <项目根>\frontend
 npm run dev
 
 # 5. 桌面客户端（新终端）

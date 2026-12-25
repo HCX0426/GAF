@@ -32,10 +32,10 @@ last_manual_edit: 2026-07-20
 
 ## 0. 速查原则
 
-- **路径**: 默认假设 cwd = workspace 根目录（即 `d:\code\GAF`），与 gaf_init.sh 一致
-- **Python**: 所有 Python 命令用仓库内 `.venv\Scripts\python.exe ...`（N188；Linux/macOS 用 `.venv/bin/python`），不再用 conda
+- **路径**: 默认假设 cwd = 项目根目录（即 `<项目根>`），与 gaf_init.sh 一致
+- **Python**: 所有 Python 命令用仓库内 `.venv\Scripts\python.exe ...`（N188），不再用 conda
 - **Windows 兼容**: 见 §6
-- **跨平台**: Linux/macOS/Windows 11 通用
+- **平台**: 设备控制层跨平台（`backend/device_bridge/platforms/`），安装与启动只支持 Windows 11
 
 ## 1. GAF scripts (12 个) — 仓库根
 
@@ -235,7 +235,7 @@ sqlite3 /path/to/db.sqlite3 ".backup /backup/db_backup.sqlite3"
 
 ## 6. Windows 11 兼容 (PowerShell 7)
 
-**默认终端**: PowerShell 7.x（`pwsh.exe`，路径 `C:\Users\hcx\AppData\Local\Microsoft\WindowsApps\pwsh.exe`）
+**默认终端**: PowerShell 7.x（`pwsh.exe`，一般在 `%LOCALAPPDATA%\Microsoft\WindowsApps\` 下）
 
 **PowerShell 7 支持** `&&` / `||` 链式执行（PS 5.1 不支持）:
 

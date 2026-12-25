@@ -176,6 +176,12 @@ Windows 相关的 `pywin32` / `comtypes` 也在基础依赖里 —— backend �
 ## 4. Platform 栈 (跨平台抽象)
 
 > **v9.4 (2026-07-19, spec-39 Phase 8)** — 同步 TD-281 路径漂移修复: macOS/Linux 实际在 `backend/device_bridge/platforms/` (非 `worker/src/devices/`)
+>
+> **范围限定 (单机化收尾)** — 这里的「跨平台」只指**设备控制层**: 同一套接口能驱动
+> Windows / macOS / Linux 上的设备与模拟器。**安装与启动只支持 Windows**:
+> GAF 是单机 Windows 工具，`setup-dev-env.ps1`、`gaf_daemon.py` 与桌面客户端都只做
+> Windows 形态。`backend/device_bridge/platforms/{linux,macos}` 保留，是因为设备控制
+> 要跨平台，不是因为部署要跨平台。
 
 | 平台 | 截图 | 输入 | 实现位置 (实际代码) |
 |------|------|------|------|
@@ -217,10 +223,11 @@ uv run --no-sync pytest backend/ -n 4 -q
 uv run --no-sync pytest worker/tests/ -n 4 -q
 ```
 
-裸机一键脚本 `scripts/setup-dev-env.ps1` 用 conda 提供基础 Python 3.12，
-再调用 `uv sync` 建立仓库内 `.venv`。redis 不是必需项：装了就用，没装则
-后端自动降级为进程内 channel layer（单机安装形态推荐如此，见
-`docs/architecture/desktop/deployment-design.md` §2.1.1）。
+裸机一键脚本 `scripts/setup-dev-env.ps1` 用 Miniconda 只提供基础 Python 解释器
+（**不建 conda env**），再用 PATH 上的 `uv` 跑 `uv sync --locked` 建立仓库内 `.venv`
+—— 运行环境只有 `.venv` 一个。Redis 不是必需项，脚本默认**不装**（显式加
+`-IncludeRedis` 才装）：后端用进程内 channel layer，单机安装形态就是这样，见
+`docs/architecture/desktop/deployment-design.md` §2.1.1。
 
 ## 8. 维护期修复 (M1.A 待办)
 

@@ -246,7 +246,7 @@ def _check_cache_valid(repo_root: Path) -> tuple[bool, int, int, int]:
 #
 # `.ps1` / `.sh` 刻意**不**纳入：补扫实测新增 10 个 error，全部是
 # `gaf_init.ps1` / `setup-dev-env.ps1` 里的 conda / venv
-# **安装位置探测候选**（`D:\code\environment\conda\Miniconda3` 等）。这些绝对
+# **安装位置探测候选**（`<环境根>\conda\Miniconda3` 一类）。这些绝对
 # 路径是「逐个 Test-Path 试」的候选表，不是「指向本仓某文件的字面量」，正是
 # KNOWN_EXTERNAL_PATH_RE 记录的那类合法例外；为它们再放宽正则会把真正该报的
 # 本机绝对路径一起放掉。取舍已记录，勿凭「后缀不全」再加回来。
@@ -404,7 +404,7 @@ def load_gitignore(repo_root: Path) -> list[str]:
 
     TD-348 fix: use ``repo_root/.gitignore`` (not module-level GITIGNORE_PATH)
     so the patterns actually reflect the target repo. The module-level
-    constant was a pre-existing bug that always loaded D:\\code\\GAF\\.gitignore
+    constant was a pre-existing bug that always loaded <项目根>\\.gitignore
     regardless of --root.
     """
     gitignore = repo_root / ".gitignore"
