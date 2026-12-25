@@ -384,13 +384,10 @@ class LLMRouter:
 # 视觉模型集合: 支持 image input 的模型, 才能调用 get_screenshot_base64.
 # 用 frozenset + 前缀匹配, 兼容版本后缀 (gpt-4o-2024-08-06 等).
 #
-# 维护原则: 新增视觉模型时直接加到此集合. 当前覆盖:
-# - OpenAI: gpt-4o, gpt-4o-mini (gpt-4-vision-preview 已 deprecated)
-# - Anthropic: claude-3-5-sonnet, claude-3-opus, claude-3.7-sonnet
-# - Google: gemini-1.5-pro, gemini-1.5-flash (通过 OpenAI-compatible 接口)
-#
-# 纯文本模型 (deepseek-chat / qwen2.5 / llama3 等) 不在此集合,
-# 保守默认为纯文本, 避免视觉工具调用后 base64 解码失败.
+# 只是**网关不可达/未声明 modalities 时的兜底名单**. 权威来源是网关
+# ``/v1/models`` 的 ``modalities.input`` 是否含 ``image``（官方 integrating.md
+# 「Models」明确不要内置硬编码清单——用户会增删 provider）。
+# 网关声明了 modalities 且不含 image → 判纯文本，不会被这个名单翻案。
 VISION_CAPABLE_MODELS: frozenset[str] = frozenset({
     # OpenAI vision models
     "gpt-4o",
@@ -407,26 +404,52 @@ VISION_CAPABLE_MODELS: frozenset[str] = frozenset({
     "gemini-2.0-flash",
 })
 
+_MAGPIE_CATALOG_TIMEOUT_S = 1.0
+"""与 ``settings.views._MAGPIE_TIMEOUT_S`` 同口径: 设置页与 agent 构建都不该为目录等太久。"""
+
+
+def _gateway_declared_modalities() -> dict[str, bool]:
+    """从本机 magpie 网关 ``/v1/models`` 读各模型的视觉声明。
+
+    复用 ``magpie_gateway.magpie_model_catalog``（设置页目录的同一份归一逻辑）。
+    返回 ``{model_id: 是否支持 image}``；超时或网关不在返回空字典，由调用方回退到
+    ``VISION_CAPABLE_MODELS``。
+    """
+    from gaf_ai.magpie_gateway import (
+        declared_vision_modalities,
+        magpie_base_url,
+        magpie_model_catalog,
+    )
+
+    return declared_vision_modalities(
+        magpie_model_catalog(
+            endpoint=magpie_base_url(), timeout=_MAGPIE_CATALOG_TIMEOUT_S,
+        )
+    )
+
 
 def is_vision_capable(model: str | None) -> bool:
     """判断模型是否支持视觉输入 (image base64).
 
-    用前缀匹配, 兼容版本后缀:
-    - ``gpt-4o`` 匹配 ``gpt-4o-2024-08-06``
-    - ``claude-3-5-sonnet`` 匹配 ``claude-3-5-sonnet-20240620``
-
-    Args:
-        model: 模型名 (如 ``"gpt-4o"`` / ``"deepseek-chat"``). None / 空
-               字符串视为纯文本.
-
-    Returns:
-        True 若模型支持视觉输入, False 视为纯文本 (保守默认).
+    优先读 magpie 网关 ``/v1/models`` 的 ``modalities.input``（免费、不测试图）。
+    网关明确声明不含 ``image`` → 直接 False；缺失或网关不可达时才回退到
+    ``VISION_CAPABLE_MODELS`` 的前缀匹配（兼容版本后缀与 ``provider/model``）。
     """
     if not model:
         return False
     model_lower = model.lower().strip()
-    # 网关报的是 ``provider/model``: 名单里的名字只对应**最后一段**。只比整串会让
-    # ``openai/gpt-4o`` 判成纯文本, 而它的视觉能力与 ``gpt-4o`` 是同一个。
+
+    declared = _gateway_declared_modalities()
+    if declared:
+        if model_lower in declared:
+            return declared[model_lower]
+        tail = model_lower.rsplit("/", 1)[-1]
+        if tail != model_lower and tail in declared:
+            return declared[tail]
+        # 网关能连上且给了声明，但当前模型不在目录里（例如还没启用或组名不同）：
+        # 不再用名单猜，保持保守默认，避免视觉工具在无视觉模型上失效。
+        return False
+
     if _matches_vision_name(model_lower):
         return True
     tail = model_lower.rsplit("/", 1)[-1]

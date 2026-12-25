@@ -23,6 +23,7 @@ from drf_spectacular.utils import OpenApiTypes, extend_schema
 from gaf_ai.magpie_gateway import MAGPIE_APP_KEY
 from gaf_ai.magpie_gateway import MAGPIE_DEFAULT_PORT as MAGPIE_DEFAULT_PORT  # noqa: F401  re-export
 from gaf_ai.magpie_gateway import magpie_base_url as _magpie_base_url
+from gaf_ai.magpie_gateway import magpie_model_catalog as _magpie_model_catalog
 from gaf_ai.magpie_gateway import magpie_settings_path as magpie_settings_path  # noqa: F401  re-export
 from gaf_core.audit_constants import get_client_ip
 from gaf_core.mixins import (
@@ -323,46 +324,6 @@ _MAGPIE_TIMEOUT_S = 1.0
 """magpie 探活与目录拉取的超时 (秒)。设置页打开时会同步等它, 收紧到 1s。"""
 
 
-def _magpie_model_row(raw: object) -> dict | None:
-    """把网关 ``/v1/models`` 的一行整理成本项目要的形状；没有 ``id`` 的行丢弃。
-
-    官方文档给的字段里，这里只留**选模型时真用得上**的几件：``display_name``（界面
-    显示名）、``context_window`` / ``max_output_tokens``（用户判断能不能塞下长文）、
-    ``owned_by``（哪个供应商）、``reasoning``（能不能开推理档）。原样透传整个对象
-    会把网关的内部字段漏进本项目契约，也会随网关升级漂移。
-
-    **只拉 chat 是有意的**：网关的 ``/v1/models`` 默认只列 chat 模型，图像/嵌入/语音
-    要 ``?kind=image,…`` 才出现；本项目只发 chat 请求，所以不传 ``kind``。要扩类别时
-    改这里的请求参数与 ``catalog`` 的前端形状一起动，别只改一边。
-
-    **推理档位（``reasoning_levels`` / ``supported_reasoning_levels``）刻意不收**：
-    网关会列出 ``low`` / ``high`` / ``xhigh`` 这类档位，但本项目发请求时不带
-    ``reasoning_effort``（思考开关在 langchain 侧，不在这个表单里），收进来只能显示、
-    用不上，等于多一个会说谎的字段。要真开档位，得先让请求侧能发，再回来加这一格。
-    """
-    if not isinstance(raw, dict):
-        return None
-    model_id = raw.get("id")
-    if not model_id:
-        return None
-    row: dict = {"id": model_id}
-    for key in ("display_name", "owned_by", "context_window", "max_output_tokens"):
-        value = raw.get(key)
-        if value not in (None, "", []):
-            row[key] = value
-    if isinstance(raw.get("reasoning"), bool):
-        row["reasoning"] = raw["reasoning"]
-    # ``modalities`` 是网关告知「这个模型吃不吃图」的唯一免费来源（官方 integrating.md
-    # 「Models」）。收进来是为了**不花钱判断视觉**：有了它就不必真发一张测试图。
-    # 类型在这里判掉，不留给前端 —— 对端给成字符串会让下游 `in` 判断静默走错分支。
-    modalities = raw.get("modalities")
-    if isinstance(modalities, list):
-        kinds = [m for m in modalities if isinstance(m, str) and m]
-        if kinds:
-            row["modalities"] = kinds
-    return row
-
-
 @extend_schema(
     tags=['settings'],
     summary='List models exposed by the local magpie gateway',
@@ -413,19 +374,9 @@ def magpie_models_view(request):
         if hello_body.get("name") != "magpie" or not hello_body.get("version"):
             result["reason"] = "not_magpie"
             return Response(result)
-        resp = requests.get(
-            f"{base}/v1/models",
-            headers=headers,
-            timeout=_MAGPIE_TIMEOUT_S,
-            trust_env=False,
-        )
-        resp.raise_for_status()
-        data = resp.json() or {}
-        catalog = [
-            row
-            for row in (_magpie_model_row(m) for m in data.get("data") or [])
-            if row is not None
-        ]
+        # 目录行归一与视觉判定共用 ``magpie_gateway.magpie_model_catalog``；
+        # 只拉默认 chat 模型（不传 ``kind``），推理档位/内部字段刻意不透传。
+        catalog = _magpie_model_catalog(endpoint=base, timeout=_MAGPIE_TIMEOUT_S)
         result.update(
             {
                 "available": True,

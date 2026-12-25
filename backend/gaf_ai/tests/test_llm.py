@@ -931,54 +931,60 @@ class TestVisionCapabilityRouting(SimpleTestCase):
     """spec §7.2.2 — LLM 路由按模型能力暴露视觉工具.
 
     覆盖 ``is_vision_capable(model)`` + ``get_tools_for_model(model)``:
-    - 视觉模型 (gpt-4o / gpt-4o-mini / claude-3-5-sonnet) 应得到 6 个工具
+    - 网关 ``modalities.input`` 声明含 image 的模型应得到 6 个工具
       (含 get_screenshot_base64).
-    - 纯文本模型 (deepseek-chat / qwen2.5 / unknown) 应得到 5 个工具
+    - 声明仅 text / 未知模型应得到 5 个工具
       (不含 get_screenshot_base64), 避免调用视觉工具后 base64 解码失败.
+    - 网关不可达或没声明 modalities 时才回退到 ``VISION_CAPABLE_MODELS`` 名单.
     """
 
-    def test_is_vision_capable_returns_true_for_known_vision_models(self):
-        """gpt-4o / gpt-4o-mini / claude-3-5-sonnet 应识别为视觉模型."""
-        from gaf_ai.llm_router import is_vision_capable
+    def setUp(self):
+        self.catalog = patch(
+            'gaf_ai.llm_router._gateway_declared_modalities',
+            return_value={
+                'openai/gpt-4o': True,
+                'anthropic/claude-3-5-sonnet': True,
+                'deepseek/deepseek-chat': False,
+            },
+        )
+        self.catalog.start()
+        self.addCleanup(self.catalog.stop)
 
-        self.assertTrue(is_vision_capable('gpt-4o'))
-        self.assertTrue(is_vision_capable('gpt-4o-mini'))
-        self.assertTrue(is_vision_capable('claude-3-5-sonnet'))
-
-    def test_is_vision_capable_returns_false_for_text_only_models(self):
-        """deepseek-chat / qwen2.5 / unknown 应识别为纯文本模型."""
-        from gaf_ai.llm_router import is_vision_capable
-
-        self.assertFalse(is_vision_capable('deepseek-chat'))
-        self.assertFalse(is_vision_capable('qwen2.5'))
-        self.assertFalse(is_vision_capable('unknown-model'))
-        self.assertFalse(is_vision_capable(''))
-
-    def test_is_vision_capable_matches_model_name_prefix(self):
-        """模型名常带版本后缀 (gpt-4o-2024-08-06), 应前缀匹配."""
-        from gaf_ai.llm_router import is_vision_capable
-
-        self.assertTrue(is_vision_capable('gpt-4o-2024-08-06'))
-        self.assertTrue(is_vision_capable('claude-3-5-sonnet-20240620'))
-        self.assertTrue(is_vision_capable('gpt-4o-mini-2024-07-18'))
-
-    def test_is_vision_capable_matches_gateway_prefixed_ids(self):
-        """网关报的是 ``provider/model``, 名单按最后一段匹配.
-
-        只比整串会让 ``openai/gpt-4o`` 判成纯文本, 用户看到的是「模型能看图,
-        agent 却说看不了」。
-        """
+    def test_is_vision_capable_trusts_gateway_declaration(self):
+        """网关声明优先于硬编码名单; 声明仅有 text 时不能靠名字翻案."""
         from gaf_ai.llm_router import is_vision_capable
 
         self.assertTrue(is_vision_capable('openai/gpt-4o'))
         self.assertTrue(is_vision_capable('anthropic/claude-3-5-sonnet'))
         self.assertFalse(is_vision_capable('deepseek/deepseek-chat'))
+        self.assertFalse(is_vision_capable('gpt-4o'))
+
+    def test_is_vision_capable_falls_back_when_gateway_silent(self):
+        """网关不可达/没声明 modalities 时才用名单兜底."""
+        from gaf_ai.llm_router import is_vision_capable
+
+        self.catalog.stop()
+        with patch('gaf_ai.llm_router._gateway_declared_modalities', return_value={}):
+            self.assertTrue(is_vision_capable('gpt-4o'))
+            self.assertTrue(is_vision_capable('gpt-4o-2024-08-06'))
+            self.assertTrue(is_vision_capable('openai/gpt-4o'))
+            self.assertTrue(is_vision_capable('anthropic/claude-3-5-sonnet'))
+            self.assertFalse(is_vision_capable('deepseek-chat'))
+            self.assertFalse(is_vision_capable('unknown-model'))
+            self.assertFalse(is_vision_capable(''))
+
+    def test_is_vision_capable_returns_false_for_unlisted_models(self):
+        """网关在跑但目录里没这个模型时保守判纯文本."""
+        from gaf_ai.llm_router import is_vision_capable
+
+        self.assertFalse(is_vision_capable('qwen2.5'))
+        self.assertFalse(is_vision_capable('unknown-model'))
 
     def test_get_tools_for_model_includes_screenshot_tool_for_vision_models(self):
         """视觉模型应拿到 6 个工具, 含 get_screenshot_base64."""
         from gaf_ai.llm_router import get_tools_for_model
 
-        tools = get_tools_for_model('gpt-4o')
+        tools = get_tools_for_model('openai/gpt-4o')
         tool_names = [t.name for t in tools]
         self.assertIn('get_screenshot_base64', tool_names)
         self.assertIn('get_structured_log', tool_names)
@@ -988,7 +994,7 @@ class TestVisionCapabilityRouting(SimpleTestCase):
         """纯文本模型应拿到 5 个工具, 不含 get_screenshot_base64."""
         from gaf_ai.llm_router import get_tools_for_model
 
-        tools = get_tools_for_model('deepseek-chat')
+        tools = get_tools_for_model('deepseek/deepseek-chat')
         tool_names = [t.name for t in tools]
         self.assertNotIn('get_screenshot_base64', tool_names)
         self.assertIn('get_structured_log', tool_names)
@@ -998,7 +1004,7 @@ class TestVisionCapabilityRouting(SimpleTestCase):
         """未知模型保守默认为纯文本 (5 个工具), 避免视觉工具调用失败."""
         from gaf_ai.llm_router import get_tools_for_model
 
-        tools = get_tools_for_model('some-unknown-model')
+        tools = get_tools_for_model('group/cheap-first')
         tool_names = [t.name for t in tools]
         self.assertNotIn('get_screenshot_base64', tool_names)
         self.assertEqual(len(tools), 5)

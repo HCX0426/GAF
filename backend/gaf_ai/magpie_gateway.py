@@ -22,6 +22,8 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import requests
+
 logger = logging.getLogger(__name__)
 
 MAGPIE_DEFAULT_PORT = 3425
@@ -87,3 +89,67 @@ def magpie_api_key(
     if configured:
         return configured
     return MAGPIE_APP_KEY if is_magpie_endpoint(base_url) else fallback
+
+
+def magpie_model_catalog(
+    *, endpoint: str, timeout: float, session: requests.Session | None = None,
+) -> list[dict]:
+    """拉本机 magpie 网关 ``/v1/models`` 并归一（失败返回空列表，不抛错）。
+
+    设置页目录与 agent 视觉能力判定共用这一处，避免两处各实现一份字段归一。
+    ``trust_env=False`` 必须 stays：Windows 系统代理会劫持 ``127.0.0.1``。
+    """
+    own_session = session is None
+    client = session or requests.Session()
+    if own_session:
+        client.trust_env = False
+    get = client.get if session is not None else requests.get
+    try:
+        resp = get(
+            f"{endpoint}/v1/models",
+            headers={"Authorization": f"Bearer {MAGPIE_APP_KEY}"},
+            timeout=timeout,
+            **({} if session is not None else {"trust_env": False}),
+        )
+        resp.raise_for_status()
+        data = resp.json() or {}
+    except Exception as exc:
+        logger.debug("读取 magpie /v1/models 失败: %s", exc)
+        return []
+    finally:
+        if own_session:
+            client.close()
+
+    rows: list[dict] = []
+    for raw in data.get("data") or []:
+        if not isinstance(raw, dict) or not raw.get("id"):
+            continue
+        row: dict = {"id": raw["id"]}
+        for key in ("display_name", "owned_by", "context_window", "max_output_tokens"):
+            value = raw.get(key)
+            if value not in (None, "", []):
+                row[key] = value
+        if isinstance(raw.get("reasoning"), bool):
+            row["reasoning"] = raw["reasoning"]
+        # 网关实测形状是 ``{"input": ["text", "image"], "output": ["text"]}``；
+        # 兼容纯列表，缺这一格 = 网关不知道，不塞空值也不发测试图去猜。
+        modalities = raw.get("modalities")
+        if isinstance(modalities, dict):
+            inputs = [m for m in (modalities.get("input") or []) if isinstance(m, str) and m]
+        elif isinstance(modalities, list):
+            inputs = [m for m in modalities if isinstance(m, str) and m]
+        else:
+            inputs = []
+        if inputs:
+            row["modalities"] = {"input": inputs}
+        rows.append(row)
+    return rows
+
+
+def declared_vision_modalities(catalog: list[dict]) -> dict[str, bool]:
+    """从 ``magpie_model_catalog`` 的行里抽出 ``{id: 是否声明 image}``。"""
+    return {
+        str(row["id"]): "image" in (row.get("modalities") or {}).get("input", [])
+        for row in catalog
+        if isinstance(row, dict) and row.get("id")
+    }
