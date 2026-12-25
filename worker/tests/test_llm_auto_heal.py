@@ -82,7 +82,7 @@ class TestDiagnoseFailureParsing:
             "cost": 0.001,
             "timestamp": "2026-07-14T10:00:00Z",
         }
-        with patch("urllib.request.urlopen") as mock_urlopen:
+        with patch("ai.llm_client._open") as mock_urlopen:
             mock_urlopen.return_value = FakeResponse(
                 json.dumps(reply_body).encode("utf-8"),
             )
@@ -104,7 +104,7 @@ class TestDiagnoseFailureParsing:
             "reply": "The template appears corrupted. Replace it.",
             "model": "deepseek-chat",
         }
-        with patch("urllib.request.urlopen") as mock_urlopen:
+        with patch("ai.llm_client._open") as mock_urlopen:
             mock_urlopen.return_value = FakeResponse(
                 json.dumps(reply_body).encode("utf-8"),
             )
@@ -120,7 +120,7 @@ class TestDiagnoseFailureParsing:
         reply_body = {
             "reply": "DIAGNOSIS: ROI coordinates out of screen bounds.",
         }
-        with patch("urllib.request.urlopen") as mock_urlopen:
+        with patch("ai.llm_client._open") as mock_urlopen:
             mock_urlopen.return_value = FakeResponse(
                 json.dumps(reply_body).encode("utf-8"),
             )
@@ -138,7 +138,7 @@ class TestDiagnoseFailureParsing:
             captured_payload["body"] = json.loads(req.data.decode("utf-8"))
             return FakeResponse(json.dumps({"reply": "DIAGNOSIS: x"}).encode())
 
-        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        with patch("ai.llm_client._open", side_effect=fake_urlopen):
             client.diagnose_failure({
                 "node_type": "template_match",
                 "error_msg": "conf=0.3",
@@ -176,7 +176,7 @@ class TestDiagnoseFailureErrorFallbacks:
         from urllib import error as urllib_error
 
         client = make_client()
-        with patch("urllib.request.urlopen",
+        with patch("ai.llm_client._open",
                    side_effect=urllib_error.URLError("connection refused")):
             result = client.diagnose_failure({"error_msg": "x"})
 
@@ -193,7 +193,7 @@ class TestDiagnoseFailureErrorFallbacks:
             url="http://x", code=500, msg="Server Error",
             hdrs=None, fp=None,
         )
-        with patch("urllib.request.urlopen", side_effect=http_err):
+        with patch("ai.llm_client._open", side_effect=http_err):
             result = client.diagnose_failure({"error_msg": "x"})
 
         assert "error" in result
@@ -207,7 +207,7 @@ class TestDiagnoseFailureErrorFallbacks:
             "config_missing": True,
             "message": "LLMConfig not set",
         }
-        with patch("urllib.request.urlopen") as mock_urlopen:
+        with patch("ai.llm_client._open") as mock_urlopen:
             mock_urlopen.return_value = FakeResponse(
                 json.dumps(reply_body).encode("utf-8"),
             )
@@ -221,7 +221,7 @@ class TestDiagnoseFailureErrorFallbacks:
         """LLM returns empty reply — return error dict."""
         client = make_client()
         reply_body = {"reply": "", "model": "deepseek-chat"}
-        with patch("urllib.request.urlopen") as mock_urlopen:
+        with patch("ai.llm_client._open") as mock_urlopen:
             mock_urlopen.return_value = FakeResponse(
                 json.dumps(reply_body).encode("utf-8"),
             )

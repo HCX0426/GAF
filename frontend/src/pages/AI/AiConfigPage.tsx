@@ -86,11 +86,13 @@ const PROVIDER_PRESETS: Record<
     icon: '🟢',
   },
   // 本机 magpie 网关: 与其它供应商并列, 网关没起时照常走用户自己的供应商。
-  // apiBase 留空是刻意的: 端口由后端读 magpie 的 settings.json 得出 (缺省 3425),
-  // 前端不写第二遍 —— 否则用户改了网关端口, 这里会填进一个连不上的旧地址。
+  // apiBase 用文档缺省地址占位: 端口仍以 `GET /settings/llm/magpie-models/` 回的
+  // `base_url` 为准(后端读 magpie 的 settings.json, 用户改过端口就跟着变)。
+  // 不能留空 —— 这格是必填, 而拉目录是异步的、网关没起时也可能不回来,
+  // 留空会让用户对着空必填框无从下手; 缺省地址在网关起来后照样连得上。
   magpie: {
     labelKey: 'ailab.provider_magpie',
-    apiBase: '',
+    apiBase: 'http://127.0.0.1:3425/v1',
     defaultModel: '',
     color: '#c2410c',
     icon: '🧭',

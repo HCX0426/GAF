@@ -39,6 +39,18 @@ from urllib import error as urllib_error
 from urllib import parse as urllib_parse
 from urllib import request as urllib_request
 
+#: 带 ``Authorization`` 的请求不许经手系统代理（口径同后端 ``qa_llm_client`` 的
+#: ``trust_env=False``）。Windows 上 ``HTTP_PROXY`` 会把回环也送进代理，
+#: 表现成「后端明明起着却说连不上」。``urlopen`` 默认读环境变量，故显式换一个
+#: 空 ``ProxyHandler`` 的 opener —— 模块级建一次，两处请求共用。
+_NO_PROXY_OPENER = urllib_request.build_opener(urllib_request.ProxyHandler({}))
+
+
+def _open(req, timeout):
+    """发请求的唯一出口：不走系统代理，且给测试一个稳定靶点。"""
+    return _NO_PROXY_OPENER.open(req, timeout=timeout)
+
+
 logger = logging.getLogger(__name__)
 
 # Default backend HTTP endpoint for AI chat. The agent's WebSocket
@@ -174,7 +186,7 @@ class WorkerLlmClient:
             req.add_header("Authorization", f"Bearer {self._token}")
 
         try:
-            with urllib_request.urlopen(req, timeout=self._timeout) as resp:
+            with _open(req, timeout=self._timeout) as resp:
                 raw = resp.read().decode("utf-8")
                 return json.loads(raw)
         except urllib_error.HTTPError as exc:
@@ -233,7 +245,7 @@ class WorkerLlmClient:
             req.add_header("Content-Type", "application/json")
             if self._token:
                 req.add_header("Authorization", f"Bearer {self._token}")
-            urllib_request.urlopen(req, timeout=5)
+            _open(req, timeout=5)
             return True
         except urllib_error.HTTPError:
             # Got an HTTP response (e.g. 400) — backend is reachable
