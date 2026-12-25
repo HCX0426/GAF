@@ -77,8 +77,16 @@ MAX_SERVICE_LOG_BYTES = 5 * 1024 * 1024  # 单服务终端日志 5MB 轮转
 # machine -- every service the daemon spawned (daphne / agent / celery worker /
 # celery beat) died instantly on a missing interpreter. Derive it from GAF_ROOT
 # like every other path here; `launch_detached` fails loudly instead of guessing.
+#
+# 安装包形态: 打包版没有 .venv, 解释器在 <安装目录>/runtime/python 下,
+# 由 Electron 壳通过 GAF_PYTHON_EXE 指过来 (依赖装在 runtime/site-packages,
+# 靠 PYTHONPATH 注入, 见 desktop/src/main/backend.ts)。仍然是"外部给路径",
+# 这里不猜。
 def _venv_python() -> Path:
-    """仓库 .venv 解释器 (Windows: Scripts/python.exe, POSIX: bin/python)."""
+    """Python 解释器: GAF_PYTHON_EXE 优先, 否则仓库 .venv."""
+    override = os.environ.get("GAF_PYTHON_EXE", "").strip()
+    if override:
+        return Path(override)
     if sys.platform == "win32":
         return GAF_ROOT / ".venv" / "Scripts" / "python.exe"
     return GAF_ROOT / ".venv" / "bin" / "python"
@@ -103,12 +111,17 @@ def _resolve_tool(
     exe: str,
     repo_candidates: list[Path],
     install_hint: str,
+    optional: bool = False,
 ) -> str:
     """PATH 优先, 仓库相对位置兜底; 都没有返回空串, 提示留到启动时报.
 
     不在这里 logger.error: 本函数在模块 import 阶段执行, 那时 setup_logging()
     还没跑, 日志会落到 root handler 被吞掉。缺什么由 check_tools() 在启动入口
     统一报, 保证用户看得到。
+
+    optional=True 表示"没有也能跑": 缺了不记进 _TOOL_HINTS(不报错), 由调用方
+    决定是降级还是跳过。Redis 是唯一一个 optional 的 —— backend 会自动降级成
+    进程内 channel layer。
     """
     found = _which(exe)
     if found:
@@ -116,6 +129,8 @@ def _resolve_tool(
     for candidate in repo_candidates:
         if candidate.is_file():
             return str(candidate)
+    if optional:
+        return ""
     _TOOL_HINTS[exe] = (
         f"找不到 {exe}。已探测: PATH, "
         f"{', '.join(str(c) for c in repo_candidates)}\n修复: {install_hint}"
@@ -128,13 +143,22 @@ def missing_tools() -> list[str]:
     return list(_TOOL_HINTS.values())
 
 
-def report_tool_gaps() -> list[str]:
+def report_tool_gaps(needed: set[str] | None = None) -> list[str]:
     """把缺失的外部工具报出来 (同时写日志和 stderr).
 
     不抛异常: 缺 npm 不该连 redis/backend 一起停。调用方负责跳过受影响的服务,
     这样用户看到的是 "frontend 没起来 + 怎么装", 而不是一个空日志。
+
+    `needed` 是本次真正要起的服务所需的外部工具名。静态形态没有 frontend 服务,
+    npm 也就不在 `needed` 里 —— 否则打包版 (不带 Node) 每轮启动都会刷一条
+    "找不到 npm", 用户会以为安装包坏了。传 None 表示不过滤 (兼容旧调用)。
     """
     problems = missing_tools()
+    if needed is not None:
+        problems = [
+            msg for msg in problems
+            if any(msg.startswith(f"找不到 {tool}") for tool in needed)
+        ]
     for msg in problems:
         logger.error(msg)
         print(msg, file=sys.stderr)
@@ -145,7 +169,8 @@ def drop_unavailable(services: dict) -> list[str]:
     """剔除启动命令为空 (工具没找到) 的服务, 以及依赖它们的服务.
 
     只剔除受影响的那条依赖链: 缺 npm 时 redis/backend/worker 照常起, 只有
-    frontend 被跳过; 缺 redis-server 时整条链跳过 (backend 等确实起不来).
+    frontend 被跳过; 缺 redis-server 时只有 redis 被跳过, backend 照起
+    (它自己降级成进程内 channel layer, 见 config.settings.runtime_defaults).
     返回被剔除的服务名, 由调用方报给用户。
     """
     unavailable = {
@@ -168,15 +193,19 @@ def drop_unavailable(services: dict) -> list[str]:
 
 PYTHON_EXE = _venv_python()
 _REDIS_REPO_DIR = GAF_ROOT / "tools" / "redis"
+# redis 是可选的: 装到用户机器上多半没有, backend 能自己降级. 所以这里
+# optional=True, 缺了不报错 —— 报错会让用户以为服务起不来, 而实际能跑.
 REDIS_SERVER_EXE = _resolve_tool(
     "redis-server",
     [_REDIS_REPO_DIR / "redis-server.exe", _REDIS_REPO_DIR / "redis-server"],
-    "装 Redis 或把 redis-server 加进 PATH; Windows 也可放到 tools/redis/",
+    "可选: 装 Redis 或把 redis-server 加进 PATH; Windows 也可放到 tools/redis/",
+    optional=True,
 )
 REDIS_CLI_EXE = _resolve_tool(
     "redis-cli",
     [_REDIS_REPO_DIR / "redis-cli.exe", _REDIS_REPO_DIR / "redis-cli"],
-    "装 Redis 或把 redis-cli 加进 PATH (随 redis-server 一起安装)",
+    "可选: 装 Redis 或把 redis-cli 加进 PATH (随 redis-server 一起安装)",
+    optional=True,
 )
 # npm 在 Windows 上是 npm.cmd / npm.ps1 批处理包装, shutil.which 会按 PATHEXT
 # 解析出可被 CreateProcess 直接执行的 .CMD 版本; 兜底再试 frontend 本地装.
@@ -193,6 +222,9 @@ NPM_EXE = _resolve_tool(
 def _redis_server_dir() -> str:
     """redis 服务的 cwd: redis 二进制所在目录 (它会把 dump.rdb 写在 cwd)."""
     return str(Path(REDIS_SERVER_EXE).parent) if REDIS_SERVER_EXE else str(GAF_ROOT)
+
+# 前端产物是否就绪 —— 决定「静态形态」还是「vite dev 形态」。
+FRONTEND_DIST_INDEX = FRONTEND_DIR / "dist" / "index.html"
 
 # 默认端口
 DEFAULT_REDIS_PORT = 6379
@@ -439,11 +471,55 @@ def load_config() -> dict:
 # 服务定义
 # =============================================================================
 
+def _decide_serve_mode() -> tuple[str, str]:
+    """决定前端形态: `static` (backend 同源托管) 还是 `dev` (vite dev server).
+
+    优先级: 显式 `GAF_SERVE_MODE` > 产物是否存在。
+
+    * `GAF_SERVE_MODE=static` —— 强制静态。产物缺失也照样静态, 由 backend
+      回 503 并在日志里说清楚怎么 build (打包版绝不该偷偷去拉 npm)。
+    * `GAF_SERVE_MODE=dev`    —— 强制 dev, 前端改代码即时生效 (调试用)。
+    * 未设 / 其他值           —— 有 `frontend/dist/index.html` 就静态, 否则 dev。
+
+    返回 (mode, 人读理由), 理由直接进日志和 `status`, 免得"为什么没起 vite"
+    只能靠猜。
+    """
+    explicit = (os.environ.get("GAF_SERVE_MODE") or "").strip().lower()
+    has_dist = FRONTEND_DIST_INDEX.is_file()
+
+    if explicit == "static":
+        return "static", (
+            f"dist 就绪 {FRONTEND_DIST_INDEX}" if has_dist
+            else f"GAF_SERVE_MODE=static 但 dist 缺失 ({FRONTEND_DIST_INDEX})"
+        )
+    if explicit == "dev":
+        return "dev", "GAF_SERVE_MODE=dev 显式要求"
+    if has_dist:
+        return "static", f"dist 就绪 {FRONTEND_DIST_INDEX}"
+    return "dev", f"dist 缺失 ({FRONTEND_DIST_INDEX}), 退回 vite"
+
+
 def build_services(cfg: dict) -> dict:
-    """构建服务定义字典。"""
+    """构建服务定义字典。
+
+    没有 redis-server 时不定义 redis 服务, backend 也不再 depends_on 它 ——
+    backend 会自动降级成进程内 channel layer(GAF_CHANNEL_LAYER=auto 默认)。
+    装 Redis 是可选的优化(多进程推送), 不是运行前提。
+    """
     redis_port = cfg["redis_port"]
     backend_port = cfg["backend_port"]
     frontend_port = cfg["frontend_port"]
+
+    # ── 形态判定: 静态 (无 vite) 还是 dev ─────────────────────────────
+    # 用户诉求是"单机安装即用、钩子不要太多": 打包版不装 Node, 前端由
+    # backend 同源静态托管 (见 backend/config/spa_static.py)。只有显式
+    # 要 dev (GAF_SERVE_MODE=dev) 或产物缺失时才起 vite dev server。
+    serve_mode, frontend_reason = _decide_serve_mode()
+    logger.info(
+        "形态: %s (前端 %s)",
+        "静态同源托管" if serve_mode == "static" else "vite dev server",
+        frontend_reason,
+    )
 
     services = {
         "redis": {
@@ -475,6 +551,8 @@ def build_services(cfg: dict) -> dict:
                 # 管理命令 / 测试 / autoreload 父进程都不开。
                 "GAF_SERVE_PROCESS": "1",
                 "GAF_INPROC_SCHEDULER": "1",
+                # 静态形态下 daphne 同源服务 frontend/dist (一个端口出 SPA)。
+                "GAF_SERVE_MODE": serve_mode,
             },
         },
         "worker": {
@@ -486,7 +564,12 @@ def build_services(cfg: dict) -> dict:
             "delay": 5.0,
             "env": {},
         },
-        "frontend": {
+    }
+
+    # 静态形态没有第 4 个进程: 前端由 backend 同源出。少一个服务 = 少一个
+    # 能挂的进程、少一个要排障的端口、少一条 npm 依赖。
+    if serve_mode != "static":
+        services["frontend"] = {
             "cmd": [NPM_EXE, "run", "dev"],
             "cwd": str(FRONTEND_DIR),
             "port": frontend_port,
@@ -494,13 +577,23 @@ def build_services(cfg: dict) -> dict:
             "depends_on": ["backend"],
             "delay": 3.0,
             "env": {},
-        },
-    }
+        }
 
     # N188: every entry point (__daemon__ / daemon / monitor / old_start) funnels
     # through here, so the external-tool self-check lives here and not in the
     # spawn site. Missing tools are reported and only the affected dependency
     # chain is dropped -- a missing npm must not stop redis/backend/worker.
+    #
+    # Redis 例外: 没有 redis-server 时先摘掉 redis 服务与 backend 对它的依赖,
+    # 再走 drop_unavailable —— 否则 backend 会被"依赖缺失"连带剔除, 而它其实
+    # 能靠内存 channel layer 独立跑起来。
+    if not REDIS_SERVER_EXE:
+        services.pop("redis", None)
+        services["backend"]["depends_on"] = [
+            d for d in services["backend"]["depends_on"] if d != "redis"
+        ]
+        logger.info("未找到 redis-server, 跳过 Redis; backend 将使用进程内 channel layer")
+
     report_tool_gaps()
     dropped = drop_unavailable(services)
     if dropped:
@@ -1146,9 +1239,24 @@ def print_daemon_status(with_health: bool = False):
     backend_ok = _port_listening(cfg["backend_port"])
     frontend_ok = _port_listening(cfg["frontend_port"])
 
+    serve_mode, serve_reason = _decide_serve_mode()
     logger.info("  [redis]    Port=%d %s", cfg["redis_port"], "✓" if redis_ok else "✗")
-    logger.info("  [backend]  Port=%d %s", cfg["backend_port"], "✓" if backend_ok else "✗")
-    logger.info("  [frontend] Port=%d %s", cfg["frontend_port"], "✓" if frontend_ok else "✗")
+    logger.info(
+        "  [backend]  Port=%d %s  (前端形态: %s)",
+        cfg["backend_port"], "✓" if backend_ok else "✗", serve_mode,
+    )
+    if serve_mode == "static":
+        # 静态形态下前端就在 backend 端口上, 不单列一行端口 —— 但产物缺失
+        # 要让用户一眼看见, 否则打开页面 503 会以为是后端挂了。
+        if FRONTEND_DIST_INDEX.is_file():
+            logger.info("  [frontend] 同源托管 %s", FRONTEND_DIST_INDEX.parent)
+        else:
+            logger.error("  [frontend] 产物缺失: %s (%s)", FRONTEND_DIST_INDEX, serve_reason)
+    else:
+        logger.info(
+            "  [frontend] Port=%d %s  (vite dev: %s)",
+            cfg["frontend_port"], "✓" if frontend_ok else "✗", serve_reason,
+        )
 
     # spec 2026-08-29 P2: 应用级健康探针（可选 --health）
     health_detail = None
