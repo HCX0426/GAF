@@ -346,3 +346,59 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、redis（自动降级内存层，代价是
    进程重启丢 WS 广播与缓存）、worker（eager 模式下不需要）、GafDaemon（装 Electron 后由壳代管）。
 4. **不可裁的骨架**：backend —— 其余都能由它代管或自动降级，与设备数量无关。
+
+## 7. 更新与发版
+
+两条路等价，**同一个安装包**：没装的机器从 Releases 下 `GAF-Setup-<版本>.exe` 装一次；
+已装的机器点「检查更新」走 electron-updater，读的是同一次上传的 `latest.yml`。
+不存在「只发后端」或「运行时热替换某个文件」的第二条路 —— 换的永远是整个安装包。
+
+### 7.1 发版（唯一触发是打标签）
+
+推 `v*` 标签即发布（`.github/workflows/release.yml`），也可 `workflow_dispatch` 指定已存在的
+标签重跑。**标签必须等于 `backend/config/app_info.py` 的 `APP_VERSION`**，不一致直接停 ——
+包内版本号与发布说明对不上，自动更新会跟着乱。
+
+同一次构建产出三样资产：
+
+| 资产 | 用途 |
+|---|---|
+| `GAF-Setup-<版本>.exe` | 用户下载的那个安装包 |
+| `latest.yml` | electron-updater 的更新源，靠它比版本 |
+| `SHA256SUMS` | 回答「下下来的文件就是那次构建的那个字节」 |
+
+不签名：证书要年费 + 企业主体，收益只是消掉首次运行的 SmartScreen 提示。安装说明里
+写了怎么点「仍要运行」。校验和补上了不签名缺的那一半 —— 用户手里拿着哪个文件就能验哪个。
+
+### 7.2 应用内更新
+
+设置 → 系统 → 更新（`frontend/src/components/Settings/UpdateSettings.tsx`）改偏好，
+托盘「检查更新」手动触发，两边读写**同一份**配置（`config.updates`）。
+
+| 偏好 | 默认 | 说明 |
+|---|---|---|
+| 启动时检查 | 开 | 只在启动那一刻查一次 |
+| 自动下载 | 关 | 开了也是 **24 小时最多一次**，时间戳落 `update-fetched.json` |
+| 退出时安装 | 开 | 用户本来就在关应用，不额外打扰 |
+| 定时检查间隔 | 360 分钟 | 白名单 `30 / 60 / 360 / 1440`，不开放任意值 |
+
+「下完立刻装」不做：那会在用户正用着的时候把进程连根拔掉。
+
+三条硬约束写在 `desktop/src/main/updater.ts` 头部，改之前必读：
+
+1. **装之前先停后端并等端口空出来**（`stopBackend()` + `waitForPortFree`，10 秒）。
+   后端还占着 8000 就是文件占用，安装器装到一半失败。
+2. **`app.relaunch()` 排在 `quitAndInstall` 之前**。它把重启登记给下一次进程，进程真退了
+   才执行得到；顺序反了要么被打断、要么根本到不了。
+3. **`autoUpdater.autoDownload` 与 `autoInstallOnQuit` 恒关**。自动装走 `onQuitAttempt`
+   那条路，绕过上面两条约束就会被静默破坏。
+
+打包态没有控制台，更新过程全落 `%APPDATA%\GAF\logs\main.log`（超 1 MB 滚动）。用户报
+「更新没反应」时先看这份日志，不要凭猜测改代码。
+
+### 7.3 默认值不能假设别人机器有
+
+安装包要在没装过任何东西的机器上装完即用，所以默认值里不许出现：写死的绝对路径、
+假定已装的 Python / Node / Redis、假定端口空闲、本机用户名或主机名。数据根由壳注入
+`GAF_DATA_DIR`（= `%APPDATA%\GAF`），首装时后端自己建；落安装目录的话，覆盖安装整目录
+替换 `resources/`、卸载时 NSIS 删安装目录，历史记录会跟着一起没。
