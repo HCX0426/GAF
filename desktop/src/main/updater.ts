@@ -39,7 +39,7 @@ import path from 'path';
 import { logLine } from './log';
 import {
   feedForChannel,
-  mirrorHost,
+  mirrorFeed,
   normalizeCheckInterval,
   shouldAutoDownload,
   shouldRelaunchAfterInstall,
@@ -149,37 +149,6 @@ async function waitForPortFree(port: number, timeoutMs: number): Promise<boolean
   }
 }
 
-/**
- * 读安装包里的 `app-update.yml`（electron-builder 写进 `resources/` 的 publish 配置）。
- *
- * 为什么要读它：镜像只改下载域名，`owner` / `repo` 还得照旧。这两个值唯一的事实源是
- * 打包时生成的 yml —— 在代码里写死等于给通用层留硬编码。
- *
- * 为什么用正则不用 YAML 解析器：`js-yaml` 是 electron-updater 的传递依赖，不是本壳的
- * 直接依赖，import 它等于蹭别人的 node_modules。这个文件是 electron-builder 的
- * `serializeToYaml` 生成的**扁平**结构，取两个标量用正则够了。
- *
- * 读不到（dev 态、yml 坏了）返回 null：调用方据此**不调** `setFeedURL`，保留
- * electron-updater 自己的 `configOnDisk` 加载路径。
- */
-function readAppUpdateConfig(): Record<string, unknown> | null {
-  try {
-    // `autoUpdater.app` 是 electron-updater 的 ElectronAppAdapter，`appUpdateConfigPath`
-    // 是它算出来的：打包态 = `resources/app-update.yml`，dev 态 = 项目根 dev-app-update.yml。
-    const file = (autoUpdater as unknown as { app?: { appUpdateConfigPath?: string } }).app
-      ?.appUpdateConfigPath;
-    if (!file) return null;
-    const text = readFileSync(file, 'utf8');
-    const pick = (key: string): string | undefined =>
-      new RegExp(`^${key}\\s*:\\s*["']?([^"'\r\n]+?)["']?\\s*$`, 'm').exec(text)?.[1];
-    const owner = pick('owner');
-    const repo = pick('repo');
-    return owner && repo ? { owner, repo } : null;
-  } catch {
-    return null;
-  }
-}
-
 export function createUpdater(options: UpdaterOptions): Updater {
   let current: UpdateState = { kind: 'idle' };
   /** 装正在跑：挡住"退出触发的第二次装"（quitAndInstall 自己会走 quit 链）。 */
@@ -210,20 +179,15 @@ export function createUpdater(options: UpdaterOptions): Updater {
    * 设 `autoUpdater.channel` 会顺带把 `allowDowngrade` 置 true（`AppUpdater.js` 的
    * channel setter），所以从 `beta` 切回 `stable` 能降回正式版 —— 想要的。
    *
-   * **镜像**（`mirror`）：GitHub provider 的下载域名来自 `githubUrl(options)` =
-   * `${protocol}://${host}`（`builder-util-runtime/out/publishOptions.js`），`host`
-   * 支持自定义（`publishOptions.d.ts` 的 `host` / `protocol`）。所以镜像 = 换下载域名，
-   * **自动更新也走镜像**，不是只影响手动下载。
+   * **镜像**（`mirror`）：非空时换 **GenericProvider** —— 清单读 `<prefix>/<channel>.yml`、
+   * 安装包读 `<prefix>/` + 清单里的 `path`，只要求镜像把 Release 资产原样铺在一个目录下。
+   * 为什么不换 GitHubProvider 的 `host`：那会走 `computeGithubBasePath()` 的 `/api/v3`
+   * 前缀并去读 `releases.atom`（企业版服务端形状），静态镜像过不了这一关。形状推导与
+   * 代价（没有 Release Notes）写在 `updateRules.normalizeMirror()`，这里不重复。
    *
-   * 代价必须写清楚：非 github.com 的 host 会让 `computeGithubBasePath()` 加 `/api/v3`
-   * 前缀，并去读 `{mirror}/{owner}/{repo}/releases.atom`（`GitHubProvider.js` 的
-   * `getLatestVersion`）。所以镜像必须是 **GitHub Enterprise 兼容代理**：要提供
-   * `/api/v3/repos/.../releases/latest`、`releases.atom`、`releases/download/...` 三条。
-   * 只镜像静态文件的 CDN 用不了。
-   *
-   * 空镜像**不调** `setFeedURL`：那会绕开 `app-update.yml`，而 owner/repo 只在 yml 里。
-   * 所以「从镜像切回直连」要重启一次才生效（`setFeedURL` 一旦调过，clientPromise
-   * 就钉住了，`configOnDisk` 不会再被读）。
+   * **直连那档不调 `setFeedURL`**：保留安装包里 `app-update.yml` 的默认值（owner/repo
+   * 只在那里，写死等于给通用层留硬编码）。代价是「从镜像切回直连」要重启一次才生效 ——
+   * `setFeedURL` 一旦调过，`clientPromise` 就钉住了，`configOnDisk` 不会再被读。
    */
   const applyPrefs = (): void => {
     const prefs = options.prefs();
@@ -231,27 +195,11 @@ export function createUpdater(options: UpdaterOptions): Updater {
     autoUpdater.channel = feed.channel;
     autoUpdater.allowPrerelease = feed.allowPrerelease;
 
-    const mirror = mirrorHost(prefs.mirror);
-    if (mirror === null) return;
-    const config = readAppUpdateConfig();
-    if (config === null) {
-      logLine('updater', '读不到 app-update.yml：镜像这次没接上（自动更新仍直连 GitHub）');
-      return;
+    const mirror = mirrorFeed(prefs.mirror);
+    if (mirror.provider === 'generic') {
+      autoUpdater.setFeedURL({ provider: 'generic', url: mirror.url });
+      logLine('updater', `更新下载走镜像 ${mirror.url}`);
     }
-    const owner = typeof config.owner === 'string' ? config.owner : '';
-    const repo = typeof config.repo === 'string' ? config.repo : '';
-    if (!owner || !repo) {
-      logLine('updater', 'app-update.yml 里没有 owner/repo：镜像这次没接上');
-      return;
-    }
-    autoUpdater.setFeedURL({
-      provider: 'github',
-      owner,
-      repo,
-      host: mirror.host,
-      protocol: mirror.protocol,
-    });
-    logLine('updater', `更新下载走镜像 ${mirror.protocol}://${mirror.host}`);
   };
 
   applyPrefs();

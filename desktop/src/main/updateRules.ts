@@ -77,44 +77,60 @@ export function feedForChannel(channel: UpdateChannel): {
 }
 
 /**
- * 下载镜像前缀 → GitHub provider 能吃的 `host` / `protocol`。
+ * 收窄下载镜像前缀。空串 = 直连 GitHub（默认）。
  *
- * **只接受纯 origin**（`https://mirror.example.com`），带路径的返回 null。理由：镜像
- * 是拼进 `githubUrl()` 的 `${protocol}://${host}`（`builder-util-runtime/publishOptions.js`），
- * 之后的 `/owner/repo/releases/...` 由 provider 自己拼。带路径的前缀会被 `new URL()`
- * 丢掉路径段，静默拼出错误的下载地址 —— 宁可判无效。
+ * 为什么走 GenericProvider 而不是给 GitHubProvider 换个 `host`：`setFeedURL({ provider:
+ * 'github', host, protocol })` 看着能覆盖，但 `GitHubProvider.js` 的 `computeGithubBasePath()`
+ * 对任何非 github.com 的 host 都会拼出 `/api/v3/repos/<owner>/<repo>/releases/latest`
+ * （那是 GitHub 企业版的服务端形状），`getLatestVersion` 还去读 `releases.atom`。于是镜像
+ * 必须同时假冒企业版的 API 与 Atom feed —— 一个只铺静态文件的国内镜像根本过不了这一关。
  *
- * 不接受 `file:`：那是让本地文件冒充更新源。接受 `http:` 是因为局域网镜像可能没 TLS，
- * 但校验仍由 `latest.yml` 的 sha512 兜底。
- */
-export function mirrorHost(mirror: string): { host: string; protocol: 'http' | 'https' } | null {
-  const trimmed = mirror.trim();
-  if (!trimmed) return null;
-  let url: URL;
-  try {
-    url = new URL(trimmed);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-  if (!url.hostname) return null;
-  // pathname 至少要有一个 `/`，除此之外非空就是带了路径 → 拼不进 provider，判无效。
-  if (url.pathname !== '/' || url.search || url.hash) return null;
-  return { host: url.host, protocol: url.protocol === 'http:' ? 'http' : 'https' };
-}
-
-/**
- * 收窄镜像前缀。空串 = 直连 GitHub（默认）。
+ * GenericProvider 的形状是纯静态的（`GenericProvider.js` 逐行核过）：
+ *   - 清单 = `<prefix>/<channel>.yml`，Windows 无平台后缀（`Provider.js` 原话
+ *     "for windows we use channel name without platform specifier"），`channel` 仍由
+ *     `applyPrefs` 映射成 latest/beta —— 与直连那档是同一批文件名；
+ *   - 安装包 = `<prefix>/` + 清单里的 `path`（electron-builder 写进去的就是 `artifactName`，
+ *     仓根 `electron-builder.yml` 保证它与 Release 资产同名）；
+ *   - sha512 仍按清单校验（`Provider.js` 的 `resolveFiles` 先拒无校验和的条目）。
+ * 所以镜像只要做到「把 Release 的资产原样铺在一个目录下」就行，不需要会讲 GitHub API。
+ * 前缀因此**允许带路径**（`https://cdn.example.com/gaf`）：GenericProvider 是字符串拼接，
+ * 不像 host 覆盖会被 `new URL()` 丢掉路径段。
  *
- * 只认 `http(s)://` 且无路径的 origin；其余（`file:`、`ftp:`、带路径、乱码）一律回
- * 空串。空串时接线层**不调** `setFeedURL`，保留安装包里 `app-update.yml` 的默认值。
+ * 代价如实写：没有 Atom feed 也就没有 Release Notes（GenericProvider 不填 `releaseName` /
+ * `releaseNotes`）。一台装不上更新的机器要 release notes 没有意义，这条换掉 API 兼容。
+ *
+ * 从镜像切回直连要**重启一次**才生效：直连那档不调 `setFeedURL`（保留安装包里
+ * `app-update.yml` 的默认值），而 `setFeedURL` 一旦调过，`clientPromise` 就钉住了，
+ * `configOnDisk` 不会再被读 —— 同一次进程里回不到默认 feed。
+ *
+ * 坏值一律回空串（= 直连）：坏偏好不该让更新彻底不可用，与间隔/通道同一条纪律。
  */
 export function normalizeMirror(value: unknown): string {
   if (typeof value !== 'string') return '';
   const trimmed = value.trim();
   if (!trimmed) return '';
-  const parsed = mirrorHost(trimmed);
-  return parsed === null ? '' : trimmed;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return '';
+  }
+  // 只收 http(s)：`file:` 会把更新源变成任意本地路径（等于让偏好文件决定装什么）。
+  // 收 `http:` 是因为局域网镜像可能没 TLS，校验仍由清单里的 sha512 兜底。
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+  // 去掉尾部斜杠，免得拼出 `//latest.yml`。
+  return trimmed.replace(/\/+$/, '');
+}
+
+/** 镜像下更新器要知道的形状（拼 feed URL 与日志用）。 */
+export type MirrorFeed = { provider: 'generic'; url: string } | { provider: 'github' };
+
+/**
+ * 偏好 → `setFeedURL` 的参数。空镜像返回 github（= 用打包时写进 `app-update.yml` 的
+ * owner/repo，与发布链同一个事实面），非空返回 generic。
+ */
+export function mirrorFeed(mirror: string): MirrorFeed {
+  return mirror === '' ? { provider: 'github' } : { provider: 'generic', url: mirror };
 }
 
 /**
@@ -138,7 +154,7 @@ export interface UpdatePrefs {
   checkIntervalMinutes: number;
   /** 读哪个 feed，见 {@link UpdateChannel}。 */
   channel: UpdateChannel;
-  /** 下载镜像前缀（纯 origin），空串 = 直连 GitHub。 */
+  /** 下载镜像前缀（可带路径），空串 = 直连 GitHub。 */
   mirror: string;
 }
 

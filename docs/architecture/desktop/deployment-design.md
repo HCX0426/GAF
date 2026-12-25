@@ -383,7 +383,7 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 | 退出时安装 | 开 | 用户本来就在关应用，不额外打扰 |
 | 定时检查间隔 | 360 分钟 | 白名单 `30 / 60 / 360 / 1440`，不开放任意值 |
 | 更新通道 | `stable` | `stable` / `daily` / `every`，只决定读 `latest.yml` / `daily.yml` / `every.yml`，**不是发版频率**；后两档置 `allowPrerelease`，没有对应 yml 时由 electron-updater 自己回退 `latest.yml` |
-| 下载镜像 | 空 | 只收不带路径的 `http/https` origin，其余回空串。非空时换 GitHub provider 的 `host`，**自动更新也走镜像**，所以镜像必须是 GitHub 兼容代理（要提供 `releases.atom`、`api/v3` 与 `releases/download` 三条）。空值不调 `setFeedURL`，切回直连需重启一次 |
+| 下载镜像 | 空 | 只收 `http/https` 前缀（可以带路径，尾斜杠归一），其余回空串。非空时换 **GenericProvider**：清单读 `<前缀>/<channel>.yml`、安装包读 `<前缀>/` + 清单里的 `path`，所以镜像只要把 Release 资产原样铺在那个目录下即可，**自动更新也走镜像**。代价是没有 Release Notes（GenericProvider 不填 `releaseName` / `releaseNotes`）。空值不调 `setFeedURL`（保留 `app-update.yml` 的默认 feed），切回直连需重启一次 |
 
 「下完立刻装」不做：那会在用户正用着的时候把进程连根拔掉。
 

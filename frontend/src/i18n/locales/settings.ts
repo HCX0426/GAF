@@ -139,9 +139,10 @@ export const settings: LocaleMessages = {
     'settings.update_installing': '正在重启安装',
     'settings.update_mirror': '下载镜像',
     'settings.update_mirror_desc':
-      '留空 = 直连 GitHub。填一个地址前缀（如 https://mirror.example.com）后，自动更新会改从这个域名下载。必须是 GitHub 兼容代理（要提供 releases 与 api 两类接口），只放静态文件的 CDN 用不了。只接受不带路径的 http/https 地址；从镜像切回直连需重启一次。',
+      '留空 = 直连 GitHub。填一个 http/https 地址前缀（如 https://mirror.example.com/gaf，可带路径）后，自动更新会改从这个目录取更新。镜像只要把 Release 的资产原样铺在那个目录下即可（<前缀>/latest.yml 与它里面 path 指向的安装包），不需要会讲 GitHub API。代价是没有 Release Notes。从镜像切回直连需重启一次。',
     'settings.update_mirror_placeholder': 'https://mirror.example.com',
-    'settings.update_mirror_rejected': '镜像地址无效，已改回直连：只接受不带路径的 http/https 前缀。',
+    'settings.update_mirror_rejected':
+      '镜像地址无效，已改回直连：只接受 http/https 地址前缀（可以带路径）。',
     'settings.update_interval': '定时检查间隔',
     'settings.update_interval_1440': '每天',
     'settings.update_interval_30': '每 30 分钟',
@@ -341,10 +342,10 @@ export const settings: LocaleMessages = {
     'settings.update_installing': 'Restarting to install',
     'settings.update_mirror': 'Download mirror',
     'settings.update_mirror_desc':
-      'Empty = direct from GitHub. With a prefix (e.g. https://mirror.example.com) automatic updates download from that domain instead. It must be a GitHub-compatible proxy serving both release files and the API; a static-only CDN will not work. Only a bare http/https origin is accepted; switching back to direct needs a restart.',
+      'Empty = direct from GitHub. With an http/https prefix (e.g. https://mirror.example.com/gaf, a path is allowed) automatic updates fetch from that directory instead. The mirror only has to host the release assets as-is (<prefix>/latest.yml plus the installer named by its path); it does not need to speak the GitHub API. The trade-off is no release notes. Switching back to direct needs a restart.',
     'settings.update_mirror_placeholder': 'https://mirror.example.com',
     'settings.update_mirror_rejected':
-      'Mirror address rejected, back to direct: only a bare http/https origin without a path is accepted.',
+      'Mirror address rejected, back to direct: only an http/https prefix (a path is allowed) is accepted.',
     'settings.update_interval': 'Check interval',
     'settings.update_interval_1440': 'Daily',
     'settings.update_interval_30': 'Every 30 minutes',
@@ -545,10 +546,10 @@ export const settings: LocaleMessages = {
     'settings.update_installing': '再起動してインストール中',
     'settings.update_mirror': 'ダウンロードミラー',
     'settings.update_mirror_desc':
-      '空欄なら GitHub に直接接続します。前置き（例 https://mirror.example.com）を入れると自動更新はそのドメインから取得します。リリースファイルと API の両方を提供する GitHub 互換プロキシが必要で、静的ファイルのみの CDN では動きません。パスの無い http/https のみ受け付け、直接接続に戻すには再起動が必要です。',
+      '空欄なら GitHub に直接接続します。http/https の前置き（例 https://mirror.example.com/gaf、パス付きも可）を入れると、自動更新はそのディレクトリから取得します。ミラーはリリース資産をそのディレクトリにそのまま置くだけでよく（<前置き>/latest.yml と、その path が指すインストーラー）、GitHub API を実装する必要はありません。代わりにリリースノートはありません。直接接続に戻すには再起動が必要です。',
     'settings.update_mirror_placeholder': 'https://mirror.example.com',
     'settings.update_mirror_rejected':
-      'ミラーが無効なため直接接続に戻しました。パスの無い http/https の前置きのみ受け付けます。',
+      'ミラーが無効なため直接接続に戻しました。http/https の前置き（パス付きも可）のみ受け付けます。',
     'settings.update_interval': '定時チェックの間隔',
     'settings.update_interval_1440': '毎日',
     'settings.update_interval_30': '30 分ごと',
@@ -747,10 +748,10 @@ export const settings: LocaleMessages = {
     'settings.update_installing': '재시작하여 설치 중',
     'settings.update_mirror': '다운로드 미러',
     'settings.update_mirror_desc':
-      '비워 두면 GitHub에 직접 연결합니다. 접두사(예 https://mirror.example.com)를 넣으면 자동 업데이트가 그 도메인에서 내려받습니다. 릴리스 파일과 API를 모두 제공하는 GitHub 호환 프록시여야 하며 정적 파일만 있는 CDN은 쓸 수 없습니다. 경로가 없는 http/https만 허용되고, 직접 연결로 되돌리려면 재시작이 필요합니다.',
+      '비워 두면 GitHub에 직접 연결합니다. http/https 접두사(예 https://mirror.example.com/gaf, 경로 포함 가능)를 넣으면 자동 업데이트가 그 디렉터리에서 내려받습니다. 미러는 릴리스 자산을 그 디렉터리에 그대로 두기만 하면 되고(<접두사>/latest.yml 과 그 path 가 가리키는 설치 프로그램), GitHub API를 구현할 필요가 없습니다. 대신 릴리스 노트는 없습니다. 직접 연결로 되돌리려면 재시작이 필요합니다.',
     'settings.update_mirror_placeholder': 'https://mirror.example.com',
     'settings.update_mirror_rejected':
-      '미러 주소가 유효하지 않아 직접 연결로 되돌렸습니다. 경로가 없는 http/https 접두사만 허용됩니다.',
+      '미러 주소가 유효하지 않아 직접 연결로 되돌렸습니다. http/https 접두사(경로 포함 가능)만 허용됩니다.',
     'settings.update_interval': '정기 확인 간격',
     'settings.update_interval_1440': '매일',
     'settings.update_interval_30': '30분마다',

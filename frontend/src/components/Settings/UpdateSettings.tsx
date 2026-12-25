@@ -138,7 +138,7 @@ export default function UpdateSettings() {
           const landed = { ...PREF_DEFAULTS, ...(saved as Partial<UpdatePrefs>) };
           setPrefs(landed);
           savedMirrorRef.current = landed.mirror;
-          // 用户敲了镜像但落盘是空串 = 主进程判无效（带路径 / 非 http）。明说，
+          // 用户敲了镜像但落盘是空串 = 主进程判无效（非 http / 乱码）。明说，
           // 否则输入框自己变空会像丢了设置。
           if (next.mirror !== '' && landed.mirror === '') {
             message.warning(t('settings.update_mirror_rejected'));
