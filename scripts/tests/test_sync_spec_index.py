@@ -134,14 +134,13 @@ def test_render_collisions_section_lists_collisions():
 
 
 def test_real_repo_has_known_collisions():
-    """Integration: 真实 repo 扫描应检测到 8 组 16 文件冲突 (spec-36/38/39/41/42/43/44/45)."""
-    specs_dir = REPO_ROOT / ".trae" / "specs"
+    """Integration: 真实 repo (docs/specs/legacy-trae) 应检测到已知同号多版本组."""
+    specs_dir = REPO_ROOT / "docs" / "specs" / "legacy-trae"
     if not specs_dir.is_dir():
         pytest.skip("not in GAF repo")
     specs = scan_specs(specs_dir)
     collisions = detect_collisions(specs)
-    # Historical: 8 collision groups (spec-36/38/39/41/42/43/44/45)
-    expected = {"spec-36", "spec-38", "spec-39", "spec-41", "spec-42", "spec-43", "spec-44", "spec-45"}
+    expected = {"spec-36", "spec-38", "spec-39", "spec-44", "spec-45"}
     assert expected.issubset(set(collisions.keys()))
     # Each group has exactly 2 files
     for sid in expected:

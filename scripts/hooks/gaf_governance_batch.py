@@ -29,16 +29,11 @@ What it runs
 Authoritative ordered list is the ``CHECKS`` tuple below — this docstring
 does not repeat it (it used to, and drifted to 20 entries while CHECKS had 24).
 
-Tier split (TD-377 option B, 2026-08-23): COMMIT hot-path runs every CHECKS
-entry except the heavy pure-verify modules passed via ``--skip``; PRE-PUSH
-cold-path re-runs those via ``--select``. Counts and the id list are derived
-from ``CHECKS`` and the hook ``args`` — see pre-commit-stages.md §3.
-Tree-modifying regen (sync_ai_memory, auto_archive_specs) stays on COMMIT.
-
-No advisory tier (2026-12-24): every check on the commit hot-path is hard —
-a failure blocks the commit. The ``--warn`` downgrade tier and its argparse
-option were removed (3 checks promoted to hard, 3 pure-doc checks moved to
-pre-push).
+Tier split: COMMIT hot-path runs every CHECKS entry except the modules passed
+via ``--skip``; PRE-PUSH cold-path re-runs those via ``--select``. The two
+sets must be complementary; the authoritative lists are ``CHECKS`` and
+``.pre-commit-config.yaml`` ``args`` (see pre-commit-stages.md §3).
+Every check on both paths is hard; there is no advisory downgrade tier.
 
 What it does NOT run (must stay separate)
 ------------------------------------------
@@ -66,7 +61,6 @@ Usage
 
     # Manual run for debugging:
     python scripts/hooks/gaf_governance_batch.py
-    python scripts/hooks/gaf_governance_batch.py --no-fail   # warn only
     python scripts/hooks/gaf_governance_batch.py --root <p> # different repo
 """
 from __future__ import annotations
@@ -240,7 +234,6 @@ def _record_last_run(
 def main() -> int:
     parser = argparse.ArgumentParser(description="GAF governance batch checker (all CHECKS in one hook)")
     parser.add_argument("--root", default=".", help="repo root (default: cwd)")
-    parser.add_argument("--no-fail", action="store_true", help="warn only, always exit 0")
     parser.add_argument(
         "--skip",
         nargs="*",
@@ -309,7 +302,7 @@ def main() -> int:
 
     if failures:
         print(f"[governance-batch] FAILED: {', '.join(failures)}", file=sys.stderr)
-        return 0 if args.no_fail else 1
+        return 1
 
     print("[governance-batch] All checks passed")
     return 0

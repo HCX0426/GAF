@@ -5,60 +5,37 @@ fail_fast: false
 repos:
   - repo: local
     hooks:
-      # Hook inventory / 摘除理由 / 性能基线 / 接回方式：
-      # 单处定义在 docs/architecture/cross-cutting/pre-commit-stages.md §1/§3/§4；
-      # 本文件只以实际的 - id / stages 为准。
-
-      # 2026-12-24 摘除 eslint：stages: [manual] 永不自动触发，等于死钩子；
-      # 前端 lint 已由 CI 的 frontend job（npm run lint）覆盖。
-
-      # 覆盖率（后端 fail_under + coverage-checks.json 地板、前端 vitest 行线）
-      # 只在 full 档门禁里跑，pre-commit 不跑——全量带 --cov 约 +15 秒，热路径留快。
-
-      # 用 language: python 让 pre-commit 建托管虚拟环境（language: system 会撞 Windows Store 占位符）。
-      # CHECKS 清单与冷热分流见 pre-commit-stages.md §3。
+      # 事实源：本文件的 - id / stages / args 与 gaf_governance_batch.py 的 CHECKS；
+      # 摘除理由与性能基线见 docs/architecture/cross-cutting/pre-commit-stages.md。
 
       - id: gaf-governance-batch
-        name: GAF governance batch (commit hot-path — TD-377 split)
+        name: GAF governance batch (commit hot-path)
         entry: python scripts/hooks/gaf_governance_batch.py
         language: python
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
-        # TD-377 (option B, 2026-08-23) hot-path/pre-push split: rationale and
-        # the tree-modifying regen constraint are in pre-commit-stages.md §3.
         args:
           - --skip
           - hooks.check_deps_sync
           - bootstrap.sync_docs_index
           - bootstrap.scan_scripts_vs_readme
           - lessons.promote_lessons
-          # 纯文档校验挪到 pre-push (commit 热路径只留会拦真实回归的检查)
           - hooks.check_yn_matrices_index
           - hooks.check_doc_path_drift
           - hooks.check_section_numbers
 
-      # === dev-skills pre-commit 骨架：2026-12-24 摘除 ===
-      # 原 dev-skills-precommit-gate 恒放行（清单 checks 为空、无 build 块），
-      # 每 commit 白花时间且制造「有门禁」的错觉。摘除原因与接回方式见
-      # docs/architecture/cross-cutting/pre-commit-stages.md §4。
-      # 🆕 v8.4 N105: hook-induced rollback guard.
-      # Must run LAST so all other hooks have had a chance to
-      # (mis)modify the working tree. Catches MM/MD/AM/AD state
-      # caused by hooks touching files that the user had already
-      # staged, and blocks the commit with a clear remediation hint.
+      # 必须最后跑：捕获其他 hook 改动已暂存文件造成的 MM/MD/AM/AD 状态。
       - id: gaf-git-status-check
-        name: GAF git status post-hook check (N105 — MM state guard)
+        name: GAF git status post-hook check
         entry: python scripts/hooks/check_git_status_after_hook.py
         language: python
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
 
-      # === TD-377 (option B, 2026-08-23): heavy pure-verify checks split off the
-      # commit hot-path; rationale in pre-commit-stages.md §3.
       - id: gaf-governance-batch-push
-        name: GAF governance batch (pre-push heavy verify — TD-377 split)
+        name: GAF governance batch (pre-push verify)
         entry: python scripts/hooks/gaf_governance_batch.py
         language: python
         pass_filenames: false

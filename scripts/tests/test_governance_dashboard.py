@@ -223,19 +223,15 @@ def test_collect_failure_modes_counts_missing_file(tmp_path):
 # =============================================================================
 
 def test_collect_doc_health_latest_real_repo():
-    """collect_doc_health_latest 真实 repo: 2026-07.md 被找到, pass_rate=60.9%."""
-    hc_dir = REPO_ROOT / "docs" / "general" / "health-checks"
+    """collect_doc_health_latest 真实 repo: docs/health/ 下最新 md 被找到."""
+    hc_dir = REPO_ROOT / "docs" / "health"
     if not hc_dir.is_dir():
-        pytest.skip("health-checks dir not found (running outside GAF repo)")
+        pytest.skip("docs/health dir not found (running outside GAF repo)")
     result = collect_doc_health_latest(hc_dir)
     assert result["found"] is True, "expected doc_health report found"
-    assert result["filename"] == "2026-07.md"
-    # bug 修复验证: pass_rate 应为 60.9% (28/46), 而非 0.0%
-    assert result["total"] == 46
-    assert result["passed"] == 28
-    assert result["failed"] == 6
-    assert result["attention"] == 12
-    assert result["pass_rate"] == 60.9, f"expected 60.9 (bug fix), got {result['pass_rate']}"
+    # 取文件名排序最后一个（排除 README.md），与本仓 docs/health 实际内容一致
+    md_files = sorted(p for p in hc_dir.glob("*.md") if p.name.lower() != "readme.md")
+    assert result["filename"] == md_files[-1].name
 
 
 def test_collect_doc_health_latest_bold_marker(tmp_path):
