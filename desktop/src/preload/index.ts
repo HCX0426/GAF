@@ -22,5 +22,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   checkForUpdates: () => ipcRenderer.invoke('check-update'),
   downloadUpdate: () => ipcRenderer.invoke('download-update'),
   installUpdate: () => ipcRenderer.invoke('install-update'),
+  getUpdateSnapshots: () => ipcRenderer.invoke('get-update-snapshots'),
+  restoreUpdateSnapshot: (name: string) => ipcRenderer.invoke('restore-update-snapshot', name),
   openLogFile: () => ipcRenderer.invoke('open-log-file'),
 });

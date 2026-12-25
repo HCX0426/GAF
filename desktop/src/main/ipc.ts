@@ -66,6 +66,12 @@ export function registerIpcHandlers(mainWindow: BrowserWindow, updater: Updater 
     await updater.install();
     return true;
   });
+  // 升级快照：列出与还原。dev 态 updater 为 null，回空表/false，界面照常画但按钮禁用。
+  ipcMain.handle('get-update-snapshots', () => (updater ? updater.snapshots() : []));
+  ipcMain.handle('restore-update-snapshot', async (_event, name: string) => {
+    if (!updater) return { ok: false, message: '当前是开发模式，没有升级快照可用。' };
+    return updater.restoreSnapshot(String(name));
+  });
   ipcMain.handle('open-log-file', () => {
     const file = logFilePath();
     if (file) shell.showItemInFolder(file);

@@ -352,3 +352,39 @@ export function snapshotDirName(now: Date): string {
   const stamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
   return `snapshot-${stamp}`;
 }
+
+/** 界面上一份可还原的快照。`at` 是目录名反解出来的时刻，给用户看"哪一次升级前"。 */
+export interface UpdateSnapshotInfo {
+  /** 目录名，还原时原样回传（主进程只认这个，不接任意路径）。 */
+  name: string;
+  /** ISO 时刻；目录名不合规时为 null，界面显示"时间不明"而不是崩。 */
+  at: string | null;
+  /** 库文件字节数；读不到为 0。 */
+  size: number;
+}
+
+/**
+ * 从目录名反解时刻。
+ *
+ * `snapshotDirName` 写的是 `2026-12-23T04-15-30`（去掉了 `:` 与 `.`）。`Date.parse`
+ * 认不出这种带横线的时刻，所以按位重建再补回 `Z`——文件名里存的是 UTC，不补 `Z`
+ * 会被当本地时间，界面显示差几个时区。
+ */
+export function snapshotTimeFromName(name: string): string | null {
+  const m = /^snapshot-(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})$/.exec(name);
+  if (!m) return null;
+  const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z`;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : iso;
+}
+
+/**
+ * 还原请求要不要放行。
+ *
+ * 只接受**本次列出来的那些名字**：IPC 那一层收到的是渲染进程给的字符串，直接
+ * `path.join(root, name)` 就是目录穿越（`../../..`）。名字不在清单里一律 false。
+ * 拼路径留给调用方 —— 这里不 import `path`，保持纯判据。
+ */
+export function isRestorableSnapshot(available: readonly string[], wanted: string): boolean {
+  return available.includes(wanted);
+}

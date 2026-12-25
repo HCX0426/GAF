@@ -29,6 +29,8 @@ const {
   shouldRelaunchAfterInstall,
   SNAPSHOT_KEEP,
   snapshotDirName,
+  snapshotTimeFromName,
+  isRestorableSnapshot,
   snapshotsToEvict,
 } = require('../dist/main/updateRules.js');
 
@@ -219,4 +221,29 @@ test('快照目录名：Windows 文件名合法、秒级、可排序', () => {
   assert.equal(/[:.]/.test(name), false);
   // 字典序 = 时间序：后一天的名字更大
   assert.ok(snapshotDirName(new Date('2026-03-05T00:00:00Z')) > name);
+});
+
+test('快照还原：目录名反解回 UTC 时刻', () => {
+  // 写进去时是 UTC，读出来也必须按 UTC —— 少了 Z 会被当本地时间，界面差几个时区。
+  assert.equal(
+    snapshotTimeFromName('snapshot-2026-03-04T05-06-07'),
+    '2026-03-04T05:06:07Z',
+  );
+  // 时间戳按 UTC 落盘，所以和刚构造的时刻是同一个瞬间（不因机器时区而偏）。
+  const now = new Date('2026-03-04T05:06:07.890Z');
+  assert.equal(Date.parse(snapshotTimeFromName(snapshotDirName(now))), now.setMilliseconds(0));
+  // 不合规的名字返回 null，界面显示「时间不明」而不是崩。
+  for (const bad of ['snapshot-x', '', 'snapshot-2026-03-04', 'other-2026-03-04T05-06-07']) {
+    assert.equal(snapshotTimeFromName(bad), null);
+  }
+});
+
+test('快照还原：只认清单里的名字（挡住目录穿越）', () => {
+  const available = ['snapshot-2026-03-04T05-06-07', 'snapshot-2026-03-03T05-06-07'];
+  assert.equal(isRestorableSnapshot(available, available[0]), true);
+  // 渲染进程传什么都可能：拼出去的路径一律不放行。
+  for (const evil of ['../../../config.json', 'snapshot-2026-01-01T00-00-00', '', '.']) {
+    assert.equal(isRestorableSnapshot(available, evil), false);
+  }
+  assert.equal(isRestorableSnapshot([], 'snapshot-2026-03-04T05-06-07'), false);
 });

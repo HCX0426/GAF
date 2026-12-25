@@ -36,6 +36,14 @@ export interface UpdateSnapshot {
   state: UpdateState | null;
 }
 
+/** 升级前留下的库快照。`at` 为 null = 目录名不合规，界面显示「时间不明」。 */
+export interface UpdateSnapshotFile {
+  name: string;
+  at: string | null;
+  /** 库字节数；0 = 只有目录没有库，不可还原。 */
+  size: number;
+}
+
 export interface ElectronApi {
   getAppConfig: () => Promise<Record<string, unknown>>;
   saveAppConfig: (config: Record<string, unknown>) => Promise<boolean>;
@@ -43,6 +51,9 @@ export interface ElectronApi {
   checkForUpdates: () => Promise<boolean>;
   downloadUpdate: () => Promise<boolean>;
   installUpdate: () => Promise<boolean>;
+  getUpdateSnapshots: () => Promise<UpdateSnapshotFile[]>;
+  /** 名字必须来自 `getUpdateSnapshots()` 的返回值，主进程只认清单内的。 */
+  restoreUpdateSnapshot: (name: string) => Promise<{ ok: boolean; message?: string }>;
   openLogFile: () => Promise<boolean>;
 }
 

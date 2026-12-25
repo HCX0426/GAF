@@ -27,24 +27,43 @@
  *     几天不重启是常态，只有开机检查的机器永远收不到中间发的那版。
  *   - **改间隔当场重排**。否则把 24 小时改成 30 分钟之后还得等一整天。
  *
+ * 两条与"数据回滚"有关的口径：
+ *   - **还原快照要停后端**。和安装同一条红线：库被 daphne 握着的时候覆盖文件，
+ *     写进去的可能是半截页，还原比不还原更糟。
+ *   - **还原前先给当前库留一份**。还原是"退回升级前"，但用户点它的时候，库里可能
+ *     已经有升级后新增的数据 —— 不给这份留副本，还原就成了不可撤销的删数据。
+ *     留副本失败就中止还原，别赌。
+ *
  * dev 态（未打包）整条不装配：没有 `app-update.yml`，electron-updater 只会抛错，
  * 而"看得见但永远无效"的托盘条目比没有更糟。
  */
 import { app, dialog } from 'electron';
 import { autoUpdater, type ProgressInfo, type UpdateInfo } from 'electron-updater';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
 import net from 'net';
 import path from 'path';
 
 import { logLine } from './log';
 import {
   feedForChannel,
+  isRestorableSnapshot,
   mirrorFeed,
   normalizeCheckInterval,
   shouldAutoDownload,
   shouldRelaunchAfterInstall,
   snapshotDirName,
+  snapshotTimeFromName,
   snapshotsToEvict,
+  type UpdateSnapshotInfo,
   type UpdatePrefs,
 } from './updateRules';
 
@@ -96,6 +115,16 @@ export interface Updater {
    * `quitAndInstall`，绕过"后端干净退出"与"等端口空出来"这两条。
    */
   onQuitAttempt: () => boolean;
+  /** 盘上现存的升级快照，新的在前。没升级过就是空表。 */
+  snapshots: () => UpdateSnapshotInfo[];
+  /**
+   * 把库退回某一份升级快照。
+   *
+   * 走的是与安装同一条红线：停后端 → 等端口真空 → **给当前库留副本** → 覆盖 →
+   * 重启后端。返回 `{ ok: true }` 表示库已经换好、后端在回来的路上；失败带上原因，
+   * 由界面原样显示（不静默 —— 还原失败还当成功，用户会以为数据回来了）。
+   */
+  restoreSnapshot: (name: string) => Promise<{ ok: boolean; message?: string }>;
 }
 
 /**
@@ -192,6 +221,28 @@ function snapshotDatabase(): string | null {
   }
   logLine('updater', `升级快照已写：${dest}（升级后打不开旧数据就从这里还原 db.sqlite3）`);
   return dest;
+}
+
+/** 盘上现有的快照，新的在前。读不到目录（从没升级过）就是空表，不是错误。 */
+function listSnapshots(): UpdateSnapshotInfo[] {
+  const root = snapshotRoot();
+  let names: string[];
+  try {
+    names = readdirSync(root).filter((entry) => entry.startsWith('snapshot-'));
+  } catch {
+    return [];
+  }
+  return names
+    .map((name): UpdateSnapshotInfo => {
+      let size = 0;
+      try {
+        size = statSync(path.join(root, name, 'db.sqlite3')).size;
+      } catch {
+        /* 只有目录没有库（复制中途断电）：size 留 0，界面标成不可还原 */
+      }
+      return { name, at: snapshotTimeFromName(name), size };
+    })
+    .sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
 }
 
 /** 端口还能连上 = 后端还没死透。连不上（ECONNREFUSED / 超时）才算空。 */
@@ -393,6 +444,63 @@ export function createUpdater(options: UpdaterOptions): Updater {
     autoUpdater.quitAndInstall(true, true);
   };
 
+  /**
+   * 还原到某份升级快照。
+   *
+   * 四步的顺序都是承重的：
+   *   1. 停后端、等端口空 —— 与安装同一条红线，库被握着时覆盖只会写出半截页；
+   *   2. **给当前库留一份** —— 还原前库里可能已有升级后新增的数据，不留副本这次
+   *      还原就不可撤销。留副本失败就中止，宁可不动；
+   *   3. 覆盖 `userData/db.sqlite3`；
+   *   4. 把后端拉回来（`restartBackend`）—— 用户在设置页点按钮，期待的是"点完能用"，
+   *      不是"点完自己去重开应用"。
+   *
+   * 名字只认清单里的：渲染进程传什么都可能，`../../..` 拼进来就是任意文件覆盖。
+   */
+  const restoreSnapshot = async (name: string): Promise<{ ok: boolean; message?: string }> => {
+    const available = listSnapshots().filter((s) => s.size > 0).map((s) => s.name);
+    if (!isRestorableSnapshot(available, name)) {
+      return { ok: false, message: `找不到这份快照（${name}），可能已被新升级挤掉。` };
+    }
+    if (installing) {
+      return { ok: false, message: '正在安装更新，等它装完再还原。' };
+    }
+    const src = path.join(snapshotRoot(), name, 'db.sqlite3');
+
+    options.stopBackend();
+    const port = options.backendPort();
+    if (!(await waitForPortFree(port, 10_000))) {
+      options.restartBackend();
+      return { ok: false, message: `端口 ${port} 上仍有应答：后端没退干净，已中止还原。` };
+    }
+
+    let savedCurrent: string | null;
+    try {
+      savedCurrent = snapshotDatabase();
+    } catch (error) {
+      options.restartBackend();
+      return {
+        ok: false,
+        message: `还原前没能给当前数据留副本，已中止（当前库没动）：${String(error).slice(0, 160)}`,
+      };
+    }
+
+    try {
+      copyFileSync(src, path.join(app.getPath('userData'), 'db.sqlite3'));
+    } catch (error) {
+      options.restartBackend();
+      const backup = savedCurrent ? `当前数据已留在 ${savedCurrent}。` : '';
+      return { ok: false, message: `还原失败，库没换：${String(error).slice(0, 160)}${backup}` };
+    }
+
+    logLine(
+      'updater',
+      `已还原到 ${name}${savedCurrent ? `（还原前的数据留在 ${savedCurrent}）` : ''}`,
+    );
+    options.restartBackend();
+    return { ok: true };
+  };
+
   return {
     state: () => current,
     onStateChange: (listener) => listeners.push(listener),
@@ -410,6 +518,8 @@ export function createUpdater(options: UpdaterOptions): Updater {
       });
     },
     install: doInstall,
+    snapshots: () => listSnapshots(),
+    restoreSnapshot,
     startPeriodicCheck: () => {
       if (periodicTimer !== null) return; // 幂等
       scheduleNextCheck();

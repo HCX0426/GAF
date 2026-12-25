@@ -23,9 +23,10 @@ import {
   Descriptions,
   Tag,
   App,
+  Modal,
 } from 'antd';
 import { useTranslation } from '@/i18n';
-import type { UpdatePrefs, UpdateSnapshot, UpdateState } from '@/types/electron';
+import type { UpdatePrefs, UpdateSnapshot, UpdateSnapshotFile, UpdateState } from '@/types/electron';
 
 const { Text, Paragraph } = Typography;
 
@@ -58,6 +59,9 @@ export default function UpdateSettings() {
   const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
   const [prefs, setPrefs] = useState<UpdatePrefs>(PREF_DEFAULTS);
   const [snapshot, setSnapshot] = useState<UpdateSnapshot | null>(null);
+  /** 快照清单：只在用户展开还原区时才读盘，首屏不多一次 IPC。 */
+  const [backups, setBackups] = useState<UpdateSnapshotFile[] | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const [saving, setSaving] = useState(false);
   const [acting, setActing] = useState(false);
   /** 存一份最新状态供轮询回调判间隔，避免把 snapshot 塞进 effect 依赖导致定时器重建。 */
@@ -172,6 +176,44 @@ export default function UpdateSettings() {
     [message, refresh, t],
   );
 
+  /**
+   * 读快照清单。失败当空表：主进程没应答不该让整张卡片炸掉，
+   * 但按钮会因此禁用 —— 不假装"有东西可还原"。
+   */
+  const loadBackups = useCallback(async () => {
+    if (!api) return;
+    try {
+      setBackups(await api.getUpdateSnapshots());
+    } catch {
+      setBackups([]);
+    }
+  }, [api]);
+
+  /**
+   * 还原。结果由主进程给（成功/失败都带原因），这里不自己判断成功 ——
+   * 还原是改数据的操作，"看起来点了没报错"不等于换成功。
+   */
+  const restore = useCallback(
+    async (name: string) => {
+      if (!api) return;
+      setRestoring(true);
+      try {
+        const result = await api.restoreUpdateSnapshot(name);
+        if (result.ok) {
+          message.success(t('settings.update_restore_done'));
+        } else {
+          message.error(result.message ?? t('settings.update_restore_failed'));
+        }
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : t('settings.update_restore_failed'));
+      } finally {
+        setRestoring(false);
+        await loadBackups();
+      }
+    },
+    [api, loadBackups, message, t],
+  );
+
   if (!api) {
     return (
       <div style={{ maxWidth: 720 }}>
@@ -248,6 +290,72 @@ export default function UpdateSettings() {
           {t('settings.update_install_hint')}
         </Paragraph>
       </Card>
+
+      {/*
+        升级快照还原。只在安装版显示：dev 态根本没有快照目录，画出来也点不动。
+        默认折叠、展开才读盘 —— 绝大多数会话不需要它，不该为此多一次 IPC。
+      */}
+      {available && (
+        <Card
+          title={t('settings.update_restore_title')}
+          style={{ marginTop: 16 }}
+          extra={
+            <Button
+              size="small"
+              loading={backups === null}
+              onClick={() => void (backups === null ? loadBackups() : setBackups(null))}
+            >
+              {backups === null
+                ? t('settings.update_restore_show')
+                : t('settings.update_restore_hide')}
+            </Button>
+          }
+        >
+          <Paragraph type="secondary" style={{ marginTop: 0 }}>
+            {t('settings.update_restore_desc')}
+          </Paragraph>
+          {backups !== null &&
+            (backups.length === 0 ? (
+              <Text type="secondary">{t('settings.update_restore_empty')}</Text>
+            ) : (
+              <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                {backups.map((b) => (
+                  <div key={b.name} className="gaf-flex-between">
+                    <div>
+                      <Text strong>
+                        {b.at
+                          ? new Date(b.at).toLocaleString()
+                          : t('settings.update_restore_unknown_time')}
+                      </Text>
+                      <div>
+                        <Text type="secondary">
+                          {(b.size / 1024 / 1024).toFixed(1)} MB · {b.name}
+                        </Text>
+                      </div>
+                    </div>
+                    <Button
+                      danger
+                      size="small"
+                      // size 为 0 = 只有目录没有库（复制中途断电），这种还原了也是空文件。
+                      disabled={b.size === 0 || restoring || busy}
+                      loading={restoring}
+                      onClick={() => {
+                        Modal.confirm({
+                          title: t('settings.update_restore_confirm_title'),
+                          content: t('settings.update_restore_confirm_body'),
+                          okButtonProps: { danger: true },
+                          onOk: () => restore(b.name),
+                        });
+                      }}
+                    >
+                      {t('settings.update_restore_action')}
+                    </Button>
+                  </div>
+                ))}
+              </Space>
+            ))}
+        </Card>
+      )}
 
       <Card title={t('settings.update_prefs_title')} style={{ marginTop: 16 }} loading={saving}>
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
