@@ -165,7 +165,9 @@ export async function findFreePort(start = PREFERRED_BACKEND_PORT): Promise<numb
  * 就是把 GAF 的窗口指到别人的服务上, 界面空白而日志里一句错都没有。
  * `/system/healthz/` 是本应用的探针 (返回 `{status, checks:{db,redis}}`),
  * 响应形状对得上才认。健康检查降级成 503 也算"是我们的" —— 状态码不代表
- * 身份, 形状才代表。
+ * 身份, 形状才代表。checks.redis 在后端口径里指缓存写读往返(进程内
+ * LocMemCache 也是 pass), 不表示 Redis 是否安装; 通道层降级成进程内的
+ * 事实由 `SystemHealthView` 报 warning, 这里不据此判身份或可用性。
  */
 async function isOurBackend(port: number): Promise<boolean> {
   try {
@@ -215,7 +217,7 @@ let respawnAttempts = 0;
  * 杀进程树。
  *
  * Windows 上 `child.kill()` 只杀直接子进程, daphne 里再 fork 出来的
- * (celery worker 的 prefork 子进程、跑脚本的 python) 会变成孤儿继续占端口。
+ * (跑脚本的 python 等子进程) 会变成孤儿继续占端口。
  * `taskkill /T /F` 按 PID 递归, 是 Windows 上唯一可靠的做法。
  */
 function killTree(pid: number | undefined): void {
@@ -438,7 +440,10 @@ async function waitHealthy(debugDir: string): Promise<void> {
   while (Date.now() < deadline) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
-      if (res.ok) return;
+      if (res.ok) {
+        const body = (await res.json()) as { status?: unknown; checks?: { db?: unknown } };
+        if (body?.status === 'pass' && body?.checks?.db === 'pass') return;
+      }
     } catch {
       // 还没起来, 继续等
     }
