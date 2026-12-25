@@ -8,6 +8,7 @@ import { app } from 'electron';
 
 import { UPDATE_PREF_DEFAULTS, normalizeUpdatePrefs, type UpdatePrefs } from './updateRules';
 import { getBackendPort, isBackendPortProbed } from './backend';
+import { readJsonWithBackup, writeJsonAtomic } from './atomicWrite';
 
 interface AppConfig {
   serverUrl: string;
@@ -83,22 +84,16 @@ function getConfigPath(): string {
 /** 加载应用配置 */
 export function loadConfig(): AppConfig {
   const defaults = defaultConfig();
-  try {
-    const configPath = getConfigPath();
-    if (fs.existsSync(configPath)) {
-      const content = fs.readFileSync(configPath, 'utf-8');
-      const parsed = JSON.parse(content) as Partial<AppConfig>;
-      return {
-        ...defaults,
-        ...parsed,
-        serverUrl: resolveServerUrl(parsed.serverUrl, defaults.serverUrl),
-        updates: normalizeUpdatePrefs(parsed.updates),
-      };
-    }
-  } catch {
-    // 配置读取失败，使用默认值
-  }
-  return defaults;
+  const configPath = getConfigPath();
+  const raw = readJsonWithBackup(configPath);
+  if (!raw || typeof raw !== 'object') return defaults;
+  const parsed = raw as Partial<AppConfig>;
+  return {
+    ...defaults,
+    ...parsed,
+    serverUrl: resolveServerUrl(parsed.serverUrl, defaults.serverUrl),
+    updates: normalizeUpdatePrefs(parsed.updates),
+  };
 }
 
 /** 保存应用配置 */
@@ -109,7 +104,7 @@ export function saveConfig(config: Partial<AppConfig>): void {
     // 更新偏好单独收窄：界面可能只送一个键过来，其余必须沿用旧值而不是被抹成 undefined。
     newConfig.updates = normalizeUpdatePrefs({ ...currentConfig.updates, ...(config.updates ?? {}) });
     const configPath = getConfigPath();
-    fs.writeFileSync(configPath, JSON.stringify(newConfig, null, 2), 'utf-8');
+    writeJsonAtomic(configPath, newConfig);
   } catch (err) {
     console.error('保存配置失败:', err);
   }

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "npm run build && electron .",
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/update-rules.test.mjs test/migrate-stamp.test.mjs",
+    "test": "npm run build && node --test \"test/*.test.mjs\"",
     "build:win": "npm run build && electron-builder --win",
     "release:win": "npm run build && electron-builder --win --publish always",
     "start": "electron ."
