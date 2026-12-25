@@ -5,7 +5,7 @@ key_decisions:
   - 上下文收集策略
   - 降级策略
   - Phase 4.3-4.7 实现完成：6 个 builtin Skill YAML + dual-schema loader + LLMRouter 4 级降级链 + ContextCollector + TokenUsageTracker + Agent LLM 客户端
-last_updated: 2026-09-12
+last_updated: 2026-12-25
 ---
 
 # GAF LLM 集成设计
@@ -799,6 +799,21 @@ PRICE_PER_1K_OUTPUT = {
 首选模型 → 备用模型 → 本地模型 → 离线模式
 ```
 
+四档按「配没配」装配，不是固定四条腿：首选看 DB 里有没有 `is_active` 的 `LLMConfig` 行
+（**不看 key 空不空** —— 网关接受任意 key，清空预填的 `magpie-gaf` 是正常操作）；备用档
+以 `LLM_BACKUP_API_KEY` 非空为信号；本地档以 `LLM_LOCAL_BASE_URL` 非空为信号。装配出的
+客户端多于一个时，用 `.with_fallbacks()` 串成链；一个都没配直接抛错，不静默走离线。
+
+**本机 magpie 网关是「首选档的一种端点」，不是第五档**：在设置页把 base 填成
+`http://127.0.0.1:3425`、模型选网关目录里的 `group/cheap-first` 即可，降级链结构不变。
+网关端口/配置路径/应用名只在 `backend/gaf_ai/magpie_gateway.py` 定义，别处不要重拼：
+端口读网关自己的 `settings.json`（`$XDG_CONFIG_HOME/magpie/` 或 `~/.config/magpie/`，
+Windows 上也在用户目录，不用 `%APPDATA%`；该文件**只读**）；key 缺省预填
+`magpie-gaf`，用量页据此按本应用记账；探活走 `GET /api/hello` 先认人再 `GET /v1/models`
+拉目录，超时 ≤1 秒，失败静默降级到静态目录（本机没装网关是正常状态，不是故障）。
+免费路由 `group/cheap-first` 与 `*-free` 单项当普通模型名用，不做前缀校验、不按名字推
+计价；`max_tokens` 别抬（子模型上限不一致，过大可能 400）。
+
 ### 8.2 降级规则
 
 | 触发条件 | 降级行为 |
@@ -811,16 +826,14 @@ PRICE_PER_1K_OUTPUT = {
 
 ### 8.3 降级配置
 
-```python
-FALLBACK_CHAIN = {
-    "error_diagnosis": ["deepseek-chat", "gpt-4o-mini", "qwen-plus", "local-llama3"],
-    "task_optimization": ["deepseek-chat", "gpt-4o-mini", "local-llama3"],
-    "log_analysis": ["deepseek-chat", "qwen-plus", "local-llama3"],
-    "script_generation": ["deepseek-chat", "gpt-4o-mini", "local-llama3"],
-    "qa_assistant": ["deepseek-chat", "gpt-4o-mini", "qwen-plus"],
-    "resource_analysis": ["deepseek-chat", "gpt-4o-mini"],
-}
-```
+| 档 | 装配信号 | 配置位置 |
+|---|---|---|
+| 首选 | DB 里有 `is_active` 的 `LLMConfig` 行 | 设置页（含本机网关那一项） |
+| 备用 | `LLM_BACKUP_API_KEY` 非空 | `LLM_BACKUP_PROVIDER/BASE_URL/MODEL`（env 或 settings） |
+| 本地 | `LLM_LOCAL_BASE_URL` 非空 | `LLM_LOCAL_API_KEY/PROVIDER/MODEL`（缺省 `custom` / `llama3`） |
+| 离线 | 前三档都没装配或全失败 | `OfflineClient`（`backend/gaf_ai/llm_router.py`） |
+
+每档的 `max_tokens` 都是 1024，别按模型单独抬。
 
 ### 8.4 离线模式
 
