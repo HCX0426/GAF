@@ -259,8 +259,9 @@ class TestMagpieModelsEndpoint(TestCase):
         """目录字段透传 (TD-432 ②): 选模型时看得见显示名与上下文长度。
 
         官方 integrating.md 给的 ``display_name`` / ``context_window`` /
-        ``max_output_tokens`` / ``owned_by`` / ``reasoning`` 都要留下；缺的字段
-        不塞空值（前端据此判断"网关没说"），没有 id 的行整行丢弃。
+        ``max_output_tokens`` / ``owned_by`` / ``reasoning`` / ``modalities`` 都要留下；
+        缺的字段不塞空值（前端据此判断"网关没说"），没有 id 的行整行丢弃。
+        ``modalities`` 是白送的视觉能力判断：有它就不必真发测试图。
         """
         hello = self._resp({'name': 'magpie', 'version': '0.1.7463'})
         models = self._resp(
@@ -293,6 +294,7 @@ class TestMagpieModelsEndpoint(TestCase):
                     'context_window': 200000,
                     'max_output_tokens': 8192,
                     'reasoning': True,
+                    'modalities': ['text'],
                 },
                 {'id': 'group/cheap-first'},
             ],

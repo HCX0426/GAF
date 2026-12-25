@@ -352,6 +352,14 @@ def _magpie_model_row(raw: object) -> dict | None:
             row[key] = value
     if isinstance(raw.get("reasoning"), bool):
         row["reasoning"] = raw["reasoning"]
+    # ``modalities`` 是网关告知「这个模型吃不吃图」的唯一免费来源（官方 integrating.md
+    # 「Models」）。收进来是为了**不花钱判断视觉**：有了它就不必真发一张测试图。
+    # 类型在这里判掉，不留给前端 —— 对端给成字符串会让下游 `in` 判断静默走错分支。
+    modalities = raw.get("modalities")
+    if isinstance(modalities, list):
+        kinds = [m for m in modalities if isinstance(m, str) and m]
+        if kinds:
+            row["modalities"] = kinds
     return row
 
 
