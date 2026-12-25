@@ -11,9 +11,41 @@ files:
   - resources/**/*
   - "!node_modules"
 
+# 安装包内容 = Electron 壳 + 后端工程 + 前端产物 + 便携 Python 运行时。
+#
+# 为什么后端工程和运行时放在 extraResources 而不是 asar 里: daphne 是
+# 独立进程, 要从磁盘上 import Django 工程、读 .py 源文件和 site-packages,
+# asar 是归档文件, 子进程读不了。asar 里只留 Electron 自己的 JS。
+#
+# runtime/ 由 `.github/workflows/release.yml` 在构建前铺好 (便携 Python +
+# 依赖), 本地 `npm run build:win` 前需先跑 scripts/build-runtime.ps1。
 extraResources:
+  - from: "../backend"
+    to: "app/backend"
+    filter:
+      - "**/*"
+      - "!**/__pycache__/**"
+      - "!**/*.pyc"
+      - "!**/tests/**"
+      - "!**/media/**"
+      - "!**/debug/**"
+      - "!**/staticfiles/**"
+      - "!**/.pytest_cache/**"
+      - "!**/db.sqlite3"
+  - from: "../scripts"
+    to: "app/scripts"
+    filter:
+      - "**/*"
+      - "!**/__pycache__/**"
+      - "!**/*.pyc"
+  - from: "../pyproject.toml"
+    to: "app/pyproject.toml"
   - from: "../frontend/dist"
-    to: "frontend/dist"
+    to: "app/frontend/dist"
+    filter:
+      - "**/*"
+  - from: "../runtime"
+    to: "runtime"
     filter:
       - "**/*"
 
@@ -26,6 +58,9 @@ win:
 
 nsis:
   oneClick: false
+  # 按用户安装 (%LOCALAPPDATA%\Programs\GAF), 不要管理员权限, 也不要装进
+  # Program Files —— 数据库、截图、日志都落在安装目录里, 那里必须可写。
+  perMachine: false
   allowToChangeInstallationDirectory: true
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico
@@ -35,7 +70,9 @@ nsis:
   shortcutName: GAF
   artifactName: GAF-Setup-${version}.${ext}
 
+# 单机自用, 不做代码签名: 证书是年费且要企业主体, 收益只是消掉首次运行的
+# SmartScreen 警告。用户明确接受这个警告 (安装说明里写了怎么点"仍要运行")。
 publish:
   provider: github
-  owner: gaf-project
+  owner: HCX0426
   repo: gaf
