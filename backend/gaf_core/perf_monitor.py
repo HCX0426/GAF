@@ -19,7 +19,6 @@ Usage::
 from __future__ import annotations
 
 import math
-import os
 import threading
 import time
 from typing import Any
@@ -28,23 +27,16 @@ from typing import Any
 class PerfMonitor:
     """Per-process singleton for recording and aggregating performance metrics.
 
-    **Modes** (auto-detected from ``GAF_CELERY_MODE``):
-
-    - **development** (``GAF_CELERY_MODE=eager``, default): every measurement
-      is recorded to memory.
-    - **production** (``GAF_CELERY_MODE=celery``): only in-memory aggregation.
+    Every measurement is recorded to memory. 单机安装只有这一种运行形态，
+    不存在「开发 / 生产」两档响应（``GAF_CELERY_MODE=celery`` 本产品不提供）。
 
     Thread-safe: all public methods use a per-instance lock.
     """
-
-    MODE_PRODUCTION = "production"
-    MODE_DEVELOPMENT = "development"
 
     _instance: PerfMonitor | None = None
     _instance_lock = threading.Lock()
 
     def __init__(self) -> None:
-        self._mode = self._detect_mode()
         self._records: dict[str, list[float]] = {}
         self._lock = threading.Lock()
         self._start_time = time.monotonic()
@@ -67,27 +59,6 @@ class PerfMonitor:
         """Replace the singleton with a fresh instance (for testing)."""
         with cls._instance_lock:
             cls._instance = cls()
-
-    # ------------------------------------------------------------------
-    # Mode detection
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _detect_mode() -> str:
-        mode = os.environ.get("GAF_CELERY_MODE", "eager")
-        return (
-            PerfMonitor.MODE_PRODUCTION
-            if mode == "celery"
-            else PerfMonitor.MODE_DEVELOPMENT
-        )
-
-    @property
-    def mode(self) -> str:
-        return self._mode
-
-    @property
-    def is_development(self) -> bool:
-        return self._mode == self.MODE_DEVELOPMENT
 
     # ------------------------------------------------------------------
     # Recording

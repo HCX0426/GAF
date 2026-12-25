@@ -79,7 +79,7 @@ last_manual_edit: 2026-08-24
 
 | extra | 额外依赖 | 用途 |
 |------|---------|------|
-| `dev` | `ruff` `mypy` `pre-commit` `pytest` `pytest-django` `pytest-asyncio` `pytest-xdist` `pytest-cov` `factory-boy` `playwright` | 开发与测试 |
+| `dev` | `ruff` `pre-commit` `pytest` `pytest-django` `pytest-asyncio` `pytest-xdist` `pytest-cov` `factory-boy` `playwright` | 开发与测试 |
 
 > GAF 是单机工具，只有一套环境：`uv sync --locked --extra dev --extra worker`。
 > 没有 `prod` 配置、没有容器镜像、没有反向代理层。运行即 `daphne`（daemon 拉起）。
@@ -302,7 +302,8 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
   `check_3step_evidence` 2026-12-25 移出热路径（其「每日证据目录」判据已无规则来源），
   2026-12-26 连同其余判据（可执行命令 / 历史目录占位符 / 模板齐全）全部并入
   `check_evidence_completeness` 后删除，证据链只剩这一个闸门。
-- **后端 ruff/mypy 不走 pre-commit**：钩子已摘，原因、手动跑的命令与接回方式见
+- **后端 ruff 不走 pre-commit**：钩子已摘，门禁只接零噪声的 `F821`（`py-undefined-names` 步），
+  其余规则手动跑；原因与手动命令见
   `docs/architecture/cross-cutting/pre-commit-stages.md` §4。
 - **本仓没有 `precommit-manifest.json`**：2026-12-24 删除了这份空壳（`checks: []`、无 `build`）
   与消费它的空转 hook；需要静态检查门禁时按 §4 重建。注意 `gate.py` **不校验**

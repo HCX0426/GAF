@@ -186,20 +186,19 @@ class LifecycleMixin(AsyncWebsocketConsumer):
 
         msg_type = frame["type"]
 
-        # 性能计量: 计算 WebSocket 消息端到端延迟 (仅开发模式).
+        # 性能计量: 计算 WebSocket 消息端到端延迟.
         sent_at = frame.get("sent_at")
         if sent_at is not None:
             try:
                 from gaf_core.perf_monitor import PerfMonitor
 
                 _mon = PerfMonitor.get_instance()
-                if _mon.is_development:
-                    _latency_ms = (time.time() - sent_at) * 1000.0
-                    _mon.record(
-                        "ws.message.e2e_latency",
-                        _latency_ms,
-                        {"msg_type": msg_type},
-                    )
+                _latency_ms = (time.time() - sent_at) * 1000.0
+                _mon.record(
+                    "ws.message.e2e_latency",
+                    _latency_ms,
+                    {"msg_type": msg_type},
+                )
             except Exception:
                 logger.debug("perf monitor 记录失败 (非关键)", exc_info=True)
 

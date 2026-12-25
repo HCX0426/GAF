@@ -431,7 +431,7 @@ class InterfaceRecoveryResult:
 **字段语义约定**:
 - `path_taken=None` + `actions_executed=None` → 未尝试回退 (ALREADY_THERE 或 识别未命中)
 - `path_taken=["A","B","C"]` + `actions_executed=[...]` → 尝试了回退但可能未到达 (RECOVERY_FAILED)
-- `screenshots` 只在 debug_mode=true 时填充,生产环境保持 None 避免磁盘占用
+- `screenshots` 只在 debug_mode=true 时填充;非调试档 (`GAF_DEBUG=0`, 单机安装的缺省值) 保持 None 避免磁盘占用
 
 ---
 

@@ -156,9 +156,9 @@ TaskChain execute → TaskChainExecution(PENDING) → dispatch_chain_node
 
 ## 3. 启动顺序与依赖
 
-### 3.1 启动顺序 (开发模式)
+### 3.1 启动顺序（单机安装的唯一形态）
 
-> 单机形态使用 `GAF_CELERY_MODE=eager`：不需要 Celery Worker，也不需要 Celery Beat，定时任务由 `gaf_core.inproc_scheduler` 在 Backend 进程内驱动。详见 `scripts/gaf_daemon.py`。
+> `GAF_CELERY_MODE=eager`：不需要 Celery Worker，也不需要 Celery Beat，定时任务由 `gaf_core.inproc_scheduler` 在 Backend 进程内驱动。详见 `scripts/gaf_daemon.py`。
 
 ```
 ① Redis ────────────────┐
@@ -180,9 +180,9 @@ TaskChain execute → TaskChainExecution(PENDING) → dispatch_chain_node
 | ③ Agent 后启动 | 需要 Daphne WS 端口已监听 | Agent 连接失败，WebSocket 重试循环 |
 | ④ Frontend 后启动 | 需要 Backend API 已响应 | 前端白屏/API 请求失败 |
 
-### 3.3 启动脚本 (开发模式)
+### 3.3 启动脚本
 
-> 开发环境使用 `scripts/gaf_daemon.py` 管理服务生命周期（启动/停止/状态检查/日志 tail），是唯一入口（原 `gaf_services.ps1` 兼容层已删除）。
+> `scripts/gaf_daemon.py` 管理服务生命周期（启动/停止/状态检查/日志 tail），是唯一入口（原 `gaf_services.ps1` 兼容层已删除）。
 
 `gaf_daemon.py` 实现顺序启动，每个步骤包含：
 
@@ -198,23 +198,11 @@ python scripts/gaf_daemon.py daemon
 python scripts/gaf_daemon.py status
 ```
 
-### 3.4 启动顺序 (生产模式)
+### 3.4 没有第二种启动形态
 
-> 生产模式使用 Celery Worker + Beat，需要额外的进程。
-
-```
-① Redis ────────────────┐
-                         │
-② Backend (Daphne) ─────┤
-                         │
-③ Celery Worker ────────┤
-                         │
-④ Celery Beat ──────────┤
-                         │
-⑤ Agent ────────────────┤
-                         │
-⑥ Frontend (Vite) ──────┘
-```
+本产品不提供 Celery Worker + Beat 那一套（`base.py:352` 已注明），因此不存在
+「生产模式启动顺序」。每台机器就一份 `gaf_daemon.py` 拉起上面 §3.1 的四个进程，
+定时任务在 Backend 进程内跑。
 
 ## 4. 异常恢复机制
 
@@ -393,17 +381,13 @@ Agent 启动时使用 `--skip-singleton-check` 跳过内置锁文件检查，依
 ```
 □ 1. python scripts/gaf_daemon.py status → 所有服务是否都在运行？
    （检查 redis / backend / agent / frontend）
-□ 2. Celery Worker 是否注册到 Redis？（生产模式）
-   → redis-cli SMEMBERS "celery.worker-online" 应返回 worker1@...
-□ 3. Celery Beat 是否存活？（生产模式）
-   → 检查进程是否存在，检查 beat_schedule 任务是否触发
-□ 4. Redis 是否响应？
+□ 2. Redis 是否响应？
    → redis-cli ping → PONG
-□ 5. Daphne 端口是否监听？
+□ 3. Daphne 端口是否监听？
    → netstat -ano 2>/dev/null | grep ":8000 " | grep LISTENING
-□ 6. Agent 是否通过 WebSocket 连接？
+□ 4. Agent 是否通过 WebSocket 连接？
    → grep "已连接到 Server" agent/logs/agent.log
-□ 7. 任务是否卡在 PENDING？
+□ 5. 任务是否卡在 PENDING？
    → 检查 TaskExecution 表，是否有 PENDING 超过 5 分钟的执行
 ```
 
@@ -617,7 +601,7 @@ with self._lock:
 GAF 提供全链路性能计量能力，覆盖 Agent 端和 Backend 端的关键环节。核心组件：
 
 - **Timer**: 上下文管理器，自动测量代码块执行时间并记录到 PerformanceMonitor
-- **PerformanceMonitor**: 按进程隔离的全局单例，支持开发模式（JSONL 输出 + 内存聚合）和生产模式（仅内存聚合）
+- **PerformanceMonitor**: 按进程隔离的全局单例，始终内存聚合；挂上 `StructuredLogger` 时另写 JSONL `perf.timer` 事件
 
 ### 8.2 架构图
 
@@ -631,8 +615,8 @@ GAF 提供全链路性能计量能力，覆盖 Agent 端和 Backend 端的关键
 │    └─ perf_summary 事件 (Pipeline 结束时)              │
 │                                                        │
 │  PerformanceMonitor (单例)                             │
-│    ├─ 开发模式: 写入 JSONL + 内存聚合                   │
-│    └─ 生产模式: 仅内存聚合                              │
+│    ├─ 内存聚合 (始终)                                  │
+│    └─ 挂上 StructuredLogger 时另写 JSONL perf.timer 事件 │
 └────────────────────────────────────────────────────────┘
 
 ┌─ Backend 进程 ────────────────────────────────────────┐
@@ -668,14 +652,16 @@ GAF 提供全链路性能计量能力，覆盖 Agent 端和 Backend 端的关键
 | `celery.task.execute` | Backend | `signals.py:install_celery_task_timing` | task_prerun / task_postrun 信号 |
 | `startup.*` | 启动脚本 | `scripts/gaf_daemon.py` | 服务启动计时 |
 
-### 8.4 模式区分
+### 8.4 运行形态
 
-| 维度 | 开发模式 (GAF_CELERY_MODE=eager) | 生产模式 (默认) |
-|------|----------------------------------|----------------|
-| 粒度 | 全量，每个环节计时 | 仅内存聚合统计 |
-| JSONL 输出 | 是 (Agent 端 perf.timer 事件) | 否 |
-| API 端点 | 可用 `GET /api/v2/system/perf/` | 可用 (返回 `{mode: "production"}`) |
-| 文件写入 | 是 (JSONL 结构化日志) | 否 |
+单机安装只有一种运行形态，没有「开发 / 生产」两档：
+
+| 维度 | 行为 |
+|------|------|
+| 粒度 | 全量，每个环节计时 |
+| JSONL 输出 | 有，但取决于是否给 Agent 的 `PerfMonitor` 挂上 pipeline 的 `StructuredLogger` |
+| API 端点 | 始终可用 `GET /api/v2/system/perf/`（纯内存聚合） |
+| 文件写入 | 同上，跟着 `StructuredLogger` 走，不由环境变量切换 |
 
 ### 8.5 文件结构
 
@@ -696,7 +682,6 @@ GET /api/v2/system/perf/
 
 响应示例:
 {
-  "mode": "development",
   "uptime_seconds": 3600,
   "aggregates": {
     "pipeline.node.screenshot": {"count": 10, "avg_ms": 123.4, "p50_ms": 100, "p95_ms": 200, "max_ms": 300},
@@ -710,5 +695,5 @@ GET /api/v2/system/perf/
 
 - Agent 端和 Backend 端的 PerformanceMonitor 各自独立，无法跨进程合并
 - `ws.message.e2e_latency` 受 `time.time()` 时钟调整影响 (非 monotonic)，但 Agent 和 Backend 在同一台机器上，偏差可忽略
-- 生产模式仅内存聚合，重启后丢失
+- 内存聚合重启后丢失（JSONL 那条 `perf.timer` 事件会留在结构化日志里）
 - 数据库查询计时不覆盖 SQLite 的 WAL 合并耗时

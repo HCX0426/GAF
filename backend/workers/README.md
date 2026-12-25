@@ -6,8 +6,8 @@
 
 `urls.py` → 在 `/api/v2/` 根挂载（不加子前缀）。资源路径直接是 `agents/`、`devices/`、`device-groups/`。
 WebSocket：`routing.py` → `ws/devices/<device_id>/adb-logs/`（`AdbLogStreamConsumer`）。
-`apps.py::ready()` 是唯一带副作用的 AppConfig：注册 `Device` 信号，并在 runserver/Daphne/gunicorn 下
-起设备心跳线程（gunicorn 只起心跳、不启 agent）。
+`apps.py::ready()` 是唯一带副作用的 AppConfig：注册 `Device` 信号，并在 runserver/Daphne 下
+起设备心跳线程。单机形态下没有别的入口（gunicorn/systemd 部署目标已不存在）。
 
 ## 职责
 

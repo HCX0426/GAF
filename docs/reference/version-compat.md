@@ -169,7 +169,8 @@ last_manual_edit: 2026-07-19
 | `BigAutoField` 加列 | 中 (大表慢) |
 | Drop column 大表 | **高** — 分批迁移 |
 
-**N86**: 所有 migration 必在 staging 跑通再 prod
+**N86**: 所有 migration 先在**数据副本**上跑通再落到正式库（单机形态：拷一份 SQLite 文件，
+不在副本上跑就不许在正式库上跑）
 
 ## 5. AI 用错版本 5 种情况 (N86 / N91 / N58 family)
 

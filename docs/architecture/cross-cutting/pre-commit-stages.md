@@ -49,19 +49,30 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 **无 WARN 分级**（2026-12-24）：commit 热路径上的检查全部硬拦。原 `--warn` 降级段与
 参数机制已一并删除——失败即真问题的三项升为 hard，纯文档校验三项挪到 pre-push。
 
-## 4. 静态检查为什么不在门禁里
+## 4. 静态检查：只接零噪声判据
 
-**现状**：`ruff` / `mypy` / `prettier` 都不在 commit 热路径，也没有 pre-commit hook。
-兜底靠本地 `gate.py --full` 的 `frontend-lint` 步（`npm run lint`，内含 eslint）与
-`frontend-build` 步（`npm run build`，即 `tsc -b && vite build`）；`ruff check backend/`
-仍只在 CI 的 `cold-install` job 里跑，而那份 CI 已改成手动触发（2026-12-26），
-**日常不产出信号**——`ruff` 的结论请按下方命令手动跑。
+**现状（2026-12-26 起）**：Python 侧进本地门禁的只有一条**零噪声**规则，其余仍手动。
 
-**为什么 CI 不再兜底**（2026-12-26）：本仓此前每次 push 都红，而且红在第一个 job——
+| 判据 | 在哪 | 为什么是这个口径 |
+|------|------|-----------------|
+| `ruff --select F821`（未定义名） | `gate-manifest.json` 的 `py-undefined-names` 步（fast 档） | 全量 `backend/ worker/ scripts/` 实测 **0 error、0.19s**，只抓真 bug（拼错名字、漏 import），不产生风格争议 |
+| 其余 ruff 规则（1031 errors） | 手动 | 大量是 `UP006`/`E402` 既存风格，接进门禁等于每次 commit 都失败 |
+| `prettier --check`（393 文件） | 手动 | 同上，未格式化是既存状态 |
+| `mypy` | **依赖已删**（2026-12-26） | 单文件也 `INTERNAL ERROR`（`django-stubs` 插件构造失败，实测 mypy 1.20.2），装着也用不了 |
+| eslint + `tsc` | `gate.py --full` 的 `frontend-lint` / `frontend-build` 步 | 前端这两步本身 rc=0，属真判据，保留 |
+
+为什么不做「只查改动文件的增量 ruff」：本仓 `gate-manifest.json` 没有顶层 `affected`
+段，而按改动文件跑 ruff 的前提是被查文件本身干净——近 8 次提交涉及 39 个 `.py`，实测
+14 条既存告警（`SIM105`/`E402`/`I001`/`F401`），于是「碰过的文件就查」会红在别人留下的
+风格问题上，仍是在教人 `--no-verify`。真要做增量 lint，前置动作是先把这 39 个文件降到
+0 error，见 `docs/reference/backlog.md`。
+
+**CI 不再兜底 lint**（2026-12-26）：本仓此前每次 push 都红，而且红在第一个 job——
 `submodules: true` 要克隆私有子模块 `dev-skills`，它引用的 `secrets.DEV_SKILLS_TOKEN`
 从未配置，checkout 直接 fatal，后端四步全部 skipped。一个从没跑完过的 job 不构成保险。
-现在 CI 只剩 `workflow_dispatch`，职责收窄为「干净 Windows 从零装依赖 + 导入冒烟」，
-那是本机 `.venv` 复现不出的失败面；其余判据全部回到本地门禁。
+现在 CI 只剩 `workflow_dispatch` + 一个 `cold-install` job，职责收窄为「干净 Windows 从
+零装依赖 + 导入冒烟」，那是本机 `.venv` 复现不出的失败面。原 `frontend` job（`npm ci` /
+lint / build）与门禁 `frontend-lint`、`frontend-build` 同命令同 cwd，已删。
 
 **原因**（2026-12-22 实测，不是推测）：`ruff format --check` 拦下 393 个文件、`ruff check`
 全量 1031 errors、`mypy` 全量 backend 崩溃（INTERNAL ERROR）。此时接进门禁等于每次 commit
@@ -71,7 +82,6 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 
 ```bash
 uv run --no-sync ruff check backend scripts
-uv run --no-sync mypy backend
 npx --prefix frontend prettier --check "frontend/src/**/*.{ts,tsx,css}"
 ```
 
@@ -86,7 +96,7 @@ npx --prefix frontend prettier --check "frontend/src/**/*.{ts,tsx,css}"
 | 症状 | 原因 | 修复 |
 |------|------|------|
 | `InvalidConfigError: ... line 9, column 7` | `stages` 写在 repo 顶层而非 hook 内 | 删除顶层 `stages:`, 移到每个 hook 的 `stages:` 字段 |
-| `Executable mypy not found` | mypy 未装 (钩子已摘, 只在本地手动跑时出现) | `uv sync` 装齐 dev 依赖后重跑 |
+| `Executable mypy not found` | `dev` extra 已不含 mypy（2026-12-26 删） | 不再需要；类型检查走 IDE / 运行时测试 |
 | ruff 报历史错误 | 老 backend 代码 | 跑 `ruff check --fix` 自动修, 剩余 `# noqa` 注释 |
 | `pre-commit run` 跳过某些 hook | 该 hook 挂在别的 stage（现在只有 `pre-push` 的两条） | 加 `--hook-stage pre-push`，见 `.pre-commit-config.yaml` 的 `stages` |
 | pre-commit commit 超时 | N111 反模式 | 加 `wait_ms_before_async=30000` (N119 规则) |

@@ -36,21 +36,18 @@ def _is_drf_response(response: Any) -> bool:
 
 
 class PerfMiddleware:
-    """Measure API request response times (development mode only).
+    """Measure API request response times.
 
     Records a ``Timer`` measurement named
     ``"api.request.{method}:{path}"`` for every HTTP request that passes
-    through the middleware stack. Only active in development mode
-    (``GAF_CELERY_MODE=eager``).
+    through the middleware stack. 单机安装始终在同一个进程内处理请求，
+    没有「开发 / 生产」两档，因此始终计时。
     """
 
     def __init__(self, get_response: Any) -> None:
         self.get_response = get_response
 
     def __call__(self, request: Any) -> HttpResponse:
-        if not self._is_active():
-            return self.get_response(request)
-
         # Build a concise path: strip query params, limit length.
         path = request.path
         if len(path) > 120:
@@ -60,12 +57,6 @@ class PerfMiddleware:
         with Timer(name, tags={"method": request.method, "path": request.path}):
             response = self.get_response(request)
         return response
-
-    @staticmethod
-    def _is_active() -> bool:
-        """PerfMiddleware only active in development mode."""
-        mode = settings.GAF_CELERY_MODE if hasattr(settings, "GAF_CELERY_MODE") else "eager"
-        return mode == "eager"
 
 
 class UnifiedResponseMiddleware:

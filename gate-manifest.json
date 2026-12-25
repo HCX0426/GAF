@@ -7,6 +7,12 @@
       "timeout": 120
     },
     {
+      "name": "py-undefined-names",
+      "command": "uv run --no-sync ruff check --select F821 backend/ worker/ scripts/ -q --output-format concise",
+      "mode": "fast",
+      "timeout": 180
+    },
+    {
       "name": "backend-pytest",
       "command": "uv run --no-sync pytest backend/ -n 4 --maxfail=20 -q --cov=backend --cov-report=json:build/coverage.json && python dev-skills/scripts/coverage_checks.py floor --root .",
       "mode": "full",

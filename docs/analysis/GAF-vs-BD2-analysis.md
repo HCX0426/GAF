@@ -25,7 +25,7 @@ last_updated: 2026-08-17 (s30 确认仍有效)
 | 架构模式 | 单进程单体 | Agent-Server-Client 三层架构 |
 | 进程模型 | 单 Python 进程 | 多进程（Django + Celery + Agent） |
 | 通信方式 | 直接方法调用 | HTTP REST + WebSocket |
-| 部署方式 | 本地单机 | 本地单机 / Docker / 远程多机 |
+| 部署方式 | 本地单机 | 本地单机（一机一套；不提供容器 / 远程多机，见 `docs/architecture/desktop/deployment-design.md` §0） |
 | 扩展性 | 不可水平扩展 | Agent 可水平扩展 |
 | 设备支持 | 单设备（Windows窗口+ADB模拟器） | 多设备多 Agent |
 
@@ -350,7 +350,7 @@ last_updated: 2026-08-17 (s30 确认仍有效)
 | OCR 引擎注册表 | 多引擎注册+竞速基准测试 | registry.py | ✅ 超出规划 |
 | 数据库持久化 | SQLite + WAL | Django ORM | ✅ |
 | 数据备份 | 自动备份策略 | BackupService | ✅ |
-| Docker 部署 | 容器化部署 | Docker Compose | ❌ 待实现 |
+| Docker 部署 | 容器化部署 | 不提供（单机安装即用） | — 已定不做 |
 | 技术问答 | LLM 驱动的问答系统 | QA Module | ✅ |
 | 截图缓存 | TTL 缓存 + SSIM 检测 | FramePool + ScreenshotCache | ✅ |
 
@@ -388,7 +388,7 @@ last_updated: 2026-08-17 (s30 确认仍有效)
 | **资源包** | 文件目录 | 数据库 + 版本控制 + 导入导出 | ✅ |
 | **任务定义** | Python 代码 | Pipeline JSON + MaaFramework协议兼容 + 可视化编辑(待实现) | ✅ |
 | **权限控制** | 无 | JWT + 角色权限 | ✅ |
-| **部署** | 手动 | 一键启动 + Docker(待实现) + 远程 | ✅ |
+| **部署** | 手动 | 一键启动（`scripts/start*.ps1`），每台机器独立安装 | ✅ |
 
 ---
 

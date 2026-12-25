@@ -754,4 +754,4 @@ DATABASES = {
 
 **维护者**：AI（不人工维护）
 **变更触发**：修改任何后端代码 → 检查本规范是否需要更新 → 同步 `last_updated`
-**验证**：`ruff check` + `mypy` + `pytest`
+**验证**：`ruff check`（`F821` 已进门禁，其余手动）+ `pytest`

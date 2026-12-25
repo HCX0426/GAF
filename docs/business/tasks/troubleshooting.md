@@ -538,7 +538,7 @@ redis-cli -n 0 LLEN celery
 # 耗时: ~2.5min（全量）, 0.02s（单测）
 ```
 
-**根因**: `pyproject.toml` 配置了 `DJANGO_SETTINGS_MODULE = "config.settings.dev"`，pytest-django 插件检测到后强制 `django.setup()`（含 channels Redis 连接超时）。
+**根因**: `pyproject.toml` 配置了 `DJANGO_SETTINGS_MODULE = "config.settings.test"`，pytest-django 插件检测到后强制 `django.setup()`（含 channels Redis 连接超时）。
 
 #### 11.2 正确命令
 

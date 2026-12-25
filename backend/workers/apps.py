@@ -21,24 +21,26 @@ class WorkersConfig(AppConfig):
     def ready(self):
         # Register Device post_save signal for unified device.updated broadcasting.
         # Must be imported before the early return below so the signal is active
-        # in all environments (runserver, Daphne, gunicorn, celery worker, tests).
+        # in all entry points (runserver, Daphne, celery worker, tests).
         from . import signals  # noqa: F401
 
         # Identify the entry process. The original check only handled
         # ``runserver`` and silently skipped every other entry point
-        # (Daphne / gunicorn / pytest / celery / management commands),
+        # (Daphne / pytest / celery / management commands),
         # which meant the device heartbeat thread and the agent auto-start
         # monitor never spun up under Daphne. That left operators
         # hand-starting the agent subprocess and chasing token drift.
         # See N195-class root cause: Daphne → ``ready()`` early-returns,
         # backend never auto-starts agent, agent never appears ONLINE.
+        #
+        # 单机安装只有一个入口形态：``gaf_daemon.py`` 拉起 Daphne + Celery。
+        # 不认 gunicorn / systemd / supervisor —— 那些部署目标已经不存在。
         entry = os.path.basename(sys.argv[0] if sys.argv else '').lower()
         argv_blob = ' '.join(sys.argv).lower()
 
         is_pytest = entry.startswith('pytest') or 'pytest' in argv_blob
         is_celery = entry.startswith('celery') or 'celery' in argv_blob
         is_management = entry == 'manage.py' and 'runserver' not in argv_blob
-        is_gunicorn = entry.startswith('gunicorn')
 
         # 1) Pytest: never start background threads (test isolation).
         if is_pytest:
@@ -50,17 +52,9 @@ class WorkersConfig(AppConfig):
         #    no background work, just register signals above.
         if is_management:
             return
-        # 4) Gunicorn: run device heartbeat (every worker has the DB),
-        #    but DO NOT auto-start the agent — production should manage
-        #    agent lifecycle via systemd / supervisor, not from a random
-        #    gunicorn worker.
-        if is_gunicorn:
-            from . import worker_runtime
-            worker_runtime.start_heartbeat_loop()
-            return
 
-        # 5) runserver (Django's WSGI dev server) and Daphne (ASGI prod/
-        #    dev): both are single-process request handlers (runserver
+        # 4) runserver (manual debugging) and Daphne (the daemon's real
+        #    entry): both are single-process request handlers (runserver
         #    uses RUN_MAIN env to gate the autoreload child, Daphne is
         #    always the actual server). Run the full ready() suite.
         is_runserver = 'runserver' in argv_blob

@@ -458,7 +458,7 @@ verify_at_main → click_guild_icon ──success──→ verify_guild_shop →
 
 ## 8. 已知限制
 
-1. **`monitor` 节点需要 MonitorManager**：Phase 1 起 monitor 节点接入 `PopupHandler.check_and_handle()`（commit `-` + `-`）。`context.monitor_manager` 缺失或 handler 抛异常时返回 `fail_result`（不静默 Mock 回退），因此生产环境必须确保 agent `__main__.py` 调用 `monitor_manager.start()`，否则含 monitor 节点的 Pipeline 会执行失败。详见 [monitor-design.md](../ops/monitor-design.md) §0。
+1. **`monitor` 节点需要 MonitorManager**：Phase 1 起 monitor 节点接入 `PopupHandler.check_and_handle()`（commit `-` + `-`）。`context.monitor_manager` 缺失或 handler 抛异常时返回 `fail_result`（不静默 Mock 回退），因此**任何运行形态**都必须确保 agent `__main__.py` 调用 `monitor_manager.start()`，否则含 monitor 节点的 Pipeline 会执行失败。详见 [monitor-design.md](../ops/monitor-design.md) §0。
 2. **前端编辑器已支持全部 48 类节点**（2026-08-26 更新后解除；早期仅 Maa 协议/多指操作受限的历史限制）。
 3. **`recording_converter.py` 仅产出 3 类节点**：录制转 Pipeline 只生成 `click` / `wait` / `key_press`，复杂逻辑需手写。
 4. **`params` 作为 `config` 别名**：parser 已归一化（`params` → `config`），但作者应统一用 `config`。`task-execution-reality.md` 的示例用 `params`（BD2 风格），也能正常工作。

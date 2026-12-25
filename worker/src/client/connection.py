@@ -5,7 +5,6 @@ import dataclasses
 import inspect
 import json
 import logging
-import os
 import socket
 import ssl
 import threading
@@ -320,9 +319,8 @@ class WorkerConnection:
             "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "payload": serializable_payload,
         }
-        # 性能计量: 开发模式时附加 sent_at 时间戳, 供 Backend 计算端到端 WebSocket 延迟.
-        if os.environ.get("GAF_CELERY_MODE", "eager") != "celery":
-            frame_dict["sent_at"] = time.time()
+        # 性能计量: 附加 sent_at 时间戳, 供 Backend 计算端到端 WebSocket 延迟.
+        frame_dict["sent_at"] = time.time()
         try:
             message = json.dumps(frame_dict, ensure_ascii=False)
         except TypeError as exc:

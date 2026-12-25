@@ -94,9 +94,8 @@ class HealthzView(APIView):
 class PerfAPIView(APIView):
     """GET /api/v2/system/perf — 返回 PerfMonitor 的内存聚合.
 
-    Only available in development mode (``GAF_CELERY_MODE=eager``).
-    In production mode, returns an empty response with
-    ``{"mode": "production", "message": "perf monitoring disabled"}``.
+    单机安装只有这一份运行配置：本机单进程直接执行任务，逐次采样并只保留内存聚合，
+    不存在「开发 / 生产」两种响应。
     """
 
     authentication_classes: list = []
@@ -113,7 +112,6 @@ class PerfAPIView(APIView):
         mon = PerfMonitor.get_instance()
         aggregates = mon.get_aggregates()
         return Response({
-            "mode": mon.mode,
             "uptime_seconds": round(mon.get_uptime_seconds(), 2),
             "aggregates": aggregates,
         })

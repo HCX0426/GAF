@@ -52,8 +52,8 @@ def get_redis_client() -> Any | None:
         # ``test_task_result_returns_ack``) exceed the 1s
         # ``WebsocketCommunicator.receive_from()`` timeout and raise
         # ``TimeoutError`` even though the InMemoryChannelLayer is in use.
-        # 0.2s is plenty for a healthy local Redis; production deployments
-        # with a remote Redis can override via ``REDIS_URL``.
+        # 0.2s is plenty for a healthy local Redis; ``REDIS_URL`` can point
+        # at a different host when the local one is not on 6379.
         url = os.environ.get("REDIS_URL")
         if url:  # noqa: SIM108
             _REDIS_CLIENT = redis.Redis.from_url(

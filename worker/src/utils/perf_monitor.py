@@ -19,7 +19,6 @@ Usage::
 from __future__ import annotations
 
 import math
-import os
 import threading
 import time
 from typing import Any
@@ -28,25 +27,18 @@ from typing import Any
 class PerfMonitor:
     """Per-process singleton for recording and aggregating performance metrics.
 
-    **Modes** (auto-detected from ``GAF_CELERY_MODE``):
-
-    - **development** (``GAF_CELERY_MODE=eager``, default): every measurement
-      is recorded to memory **and** written as a ``perf.timer`` event to the
-      structured JSONL log (via ``StructuredLogger.log_orchestrator_event``).
-    - **production** (``GAF_CELERY_MODE=celery``): only in-memory aggregation;
-      no JSONL perf events are written.
+    Every measurement is recorded to memory **and**, when a ``StructuredLogger``
+    has been attached to the running pipeline, also written as a ``perf.timer``
+    event to the structured JSONL log. 单机安装只有这一种运行形态，不存在
+    「开发 / 生产」两档行为。
 
     Thread-safe: all public methods use a per-instance lock.
     """
-
-    MODE_PRODUCTION = "production"
-    MODE_DEVELOPMENT = "development"
 
     _instance: PerfMonitor | None = None
     _instance_lock = threading.Lock()
 
     def __init__(self) -> None:
-        self._mode = self._detect_mode()
         self._records: dict[str, list[float]] = {}
         self._lock = threading.Lock()
         # StructuredLogger reference (set per-pipeline-execution).
@@ -71,27 +63,6 @@ class PerfMonitor:
         """Replace the singleton with a fresh instance (for testing)."""
         with cls._instance_lock:
             cls._instance = cls()
-
-    # ------------------------------------------------------------------
-    # Mode detection
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _detect_mode() -> str:
-        mode = os.environ.get("GAF_CELERY_MODE", "eager")
-        return (
-            PerfMonitor.MODE_PRODUCTION
-            if mode == "celery"
-            else PerfMonitor.MODE_DEVELOPMENT
-        )
-
-    @property
-    def mode(self) -> str:
-        return self._mode
-
-    @property
-    def is_development(self) -> bool:
-        return self._mode == self.MODE_DEVELOPMENT
 
     # ------------------------------------------------------------------
     # StructuredLogger integration
@@ -128,8 +99,8 @@ class PerfMonitor:
                 self._records[name] = []
             self._records[name].append(elapsed_ms)
 
-        # Development mode: write perf event to structured JSONL.
-        if self.is_development and self._structured_logger is not None:
+        # Attached pipeline logger: also write the perf event to structured JSONL.
+        if self._structured_logger is not None:
             self._write_perf_event(name, elapsed_ms, tags)
 
     def _write_perf_event(

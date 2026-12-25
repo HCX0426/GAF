@@ -1,7 +1,9 @@
 name: GAF CI
 
-# 单机自用形态：质量判据权威是本地 `gate.py --full`（gate-manifest.json）。
-# 本 workflow 仅手动验证「干净 Windows 从零装依赖 + 导入冒烟」；
+# 单机自用形态：质量判据权威是本地 `gate.py`（gate-manifest.json）。
+# 本 workflow 只手动验证一件事：「干净 Windows 上 `uv sync --locked` 能不能装出可用的环境」。
+# 那是本机 `.venv` 复现不出的失败面（锁文件漂移、平台专用 wheel 缺失）。
+# lint / 测试 / 前端构建全在本地门禁，不在此重复；import 面由 pytest 覆盖，不再单独冒烟。
 # 取舍与删减理由见 docs/architecture/cross-cutting/pre-commit-stages.md §4。
 on:
   workflow_dispatch:
@@ -20,28 +22,11 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --locked --extra dev --extra worker
-      - name: Lint with ruff
+      - name: Import smoke
         shell: pwsh
-        run: uv run --no-sync ruff check backend/
-      - name: Import smoke (compileall + import)
-        shell: pwsh
+        # 只证明「装出来的环境里关键运行时依赖都能 import」——锁文件漂移由
+        # --locked 自己拦，语法与测试面由本地门禁负责，这里不重复。
+        # 不导入 GAF 自身模块：那是本机门禁的活，且会把项目的重构中途态带上云。
         run: |
-          uv run --no-sync python -m compileall -q backend/ worker/ scripts/
-          uv run --no-sync python -c "import backend, worker"
-
-  frontend:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install dependencies
-        run: npm ci
-      - name: Lint
-        run: npm run lint
-      - name: Build
-        run: npm run build
+          uv run --no-sync python -c "import django, celery, channels, redis; print(django.VERSION)"
+          uv run --no-sync python -c "import daphne, rest_framework, redis.asyncio; print('ok')"
