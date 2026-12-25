@@ -115,6 +115,12 @@ export const settings: LocaleMessages = {
     'settings.update_auto_install_desc':
       '已下载好的更新，在关闭应用时顺带装上。安装前会先停后端并等端口空出来。',
     'settings.update_available': '发现新版本 {{version}}',
+    'settings.update_channel': '更新通道',
+    'settings.update_channel_desc':
+      '决定这台机器读哪个更新源：稳定版只跟正式版；每日构建与每版都跟会收到预发布版。通道不是发版频率 —— 发版快慢由发布方决定。没有对应通道的更新文件时会自动回退到稳定版。',
+    'settings.update_channel_stable': '稳定版',
+    'settings.update_channel_daily': '每日构建',
+    'settings.update_channel_every': '每版都跟',
     'settings.update_check_now': '立即检查',
     'settings.update_check_on_startup': '启动时检查',
     'settings.update_check_on_startup_desc': '关闭后只在定时检查时发现新版本。',
@@ -132,6 +138,11 @@ export const settings: LocaleMessages = {
       '安装会先停掉后端服务、等端口空出来再进安装器，装完自动拉起新版本。数据留在数据目录里，不受影响。',
     'settings.update_install_now': '重启并安装',
     'settings.update_installing': '正在重启安装',
+    'settings.update_mirror': '下载镜像',
+    'settings.update_mirror_desc':
+      '留空 = 直连 GitHub。填一个地址前缀（如 https://mirror.example.com）后，自动更新会改从这个域名下载。必须是 GitHub 兼容代理（要提供 releases 与 api 两类接口），只放静态文件的 CDN 用不了。只接受不带路径的 http/https 地址；从镜像切回直连需重启一次。',
+    'settings.update_mirror_placeholder': 'https://mirror.example.com',
+    'settings.update_mirror_rejected': '镜像地址无效，已改回直连：只接受不带路径的 http/https 前缀。',
     'settings.update_interval': '定时检查间隔',
     'settings.update_interval_1440': '每天',
     'settings.update_interval_30': '每 30 分钟',
@@ -307,6 +318,12 @@ export const settings: LocaleMessages = {
     'settings.update_auto_install_desc':
       'An already downloaded update is installed when you close the app. The backend is stopped and the port is released first.',
     'settings.update_available': 'Version {{version}} available',
+    'settings.update_channel': 'Update channel',
+    'settings.update_channel_desc':
+      'Which feed this machine follows. Stable follows releases only; daily and every also accept pre-releases. The channel is not the release cadence — that is decided by the publisher. When a channel has no feed file, the app falls back to stable.',
+    'settings.update_channel_stable': 'Stable',
+    'settings.update_channel_daily': 'Daily',
+    'settings.update_channel_every': 'Every release',
     'settings.update_check_now': 'Check now',
     'settings.update_check_on_startup': 'Check on startup',
     'settings.update_check_on_startup_desc': 'When off, new versions are only found by the periodic check.',
@@ -324,6 +341,12 @@ export const settings: LocaleMessages = {
       'Installing stops the backend, waits for the port to be released, then runs the installer. Data stays in the data directory.',
     'settings.update_install_now': 'Restart and install',
     'settings.update_installing': 'Restarting to install',
+    'settings.update_mirror': 'Download mirror',
+    'settings.update_mirror_desc':
+      'Empty = direct from GitHub. With a prefix (e.g. https://mirror.example.com) automatic updates download from that domain instead. It must be a GitHub-compatible proxy serving both release files and the API; a static-only CDN will not work. Only a bare http/https origin is accepted; switching back to direct needs a restart.',
+    'settings.update_mirror_placeholder': 'https://mirror.example.com',
+    'settings.update_mirror_rejected':
+      'Mirror address rejected, back to direct: only a bare http/https origin without a path is accepted.',
     'settings.update_interval': 'Check interval',
     'settings.update_interval_1440': 'Daily',
     'settings.update_interval_30': 'Every 30 minutes',
@@ -500,6 +523,12 @@ export const settings: LocaleMessages = {
     'settings.update_auto_install_desc':
       'ダウンロード済みの更新をアプリ終了時に適用します。適用前にバックエンドを停止し、ポートが空くのを待ちます。',
     'settings.update_available': '新バージョン {{version}} があります',
+    'settings.update_channel': '更新チャンネル',
+    'settings.update_channel_desc':
+      'この端末がどの更新元を見るか。安定版は正式版のみ、毎日ビルドと全バージョンはプレリリースも受け取ります。チャンネルはリリース頻度ではなく、頻度は配布側が決めます。該当する更新ファイルが無い場合は安定版に戻ります。',
+    'settings.update_channel_stable': '安定版',
+    'settings.update_channel_daily': '毎日ビルド',
+    'settings.update_channel_every': '全バージョン',
     'settings.update_check_now': '今すぐ確認',
     'settings.update_check_on_startup': '起動時に確認',
     'settings.update_check_on_startup_desc': 'オフにすると、定時チェックでのみ新バージョンを見つけます。',
@@ -517,6 +546,12 @@ export const settings: LocaleMessages = {
       'インストール時はバックエンドを停止し、ポートが空くのを待ってからインストーラーを起動します。データはデータディレクトリに残ります。',
     'settings.update_install_now': '再起動してインストール',
     'settings.update_installing': '再起動してインストール中',
+    'settings.update_mirror': 'ダウンロードミラー',
+    'settings.update_mirror_desc':
+      '空欄なら GitHub に直接接続します。前置き（例 https://mirror.example.com）を入れると自動更新はそのドメインから取得します。リリースファイルと API の両方を提供する GitHub 互換プロキシが必要で、静的ファイルのみの CDN では動きません。パスの無い http/https のみ受け付け、直接接続に戻すには再起動が必要です。',
+    'settings.update_mirror_placeholder': 'https://mirror.example.com',
+    'settings.update_mirror_rejected':
+      'ミラーが無効なため直接接続に戻しました。パスの無い http/https の前置きのみ受け付けます。',
     'settings.update_interval': '定時チェックの間隔',
     'settings.update_interval_1440': '毎日',
     'settings.update_interval_30': '30 分ごと',
@@ -691,6 +726,12 @@ export const settings: LocaleMessages = {
     'settings.update_auto_install_desc':
       '이미 내려받은 업데이트를 앱 종료 시 적용합니다. 적용 전에 백엔드를 멈추고 포트가 비기를 기다립니다.',
     'settings.update_available': '새 버전 {{version}} 사용 가능',
+    'settings.update_channel': '업데이트 채널',
+    'settings.update_channel_desc':
+      '이 PC가 어느 업데이트 소스를 볼지 정합니다. 안정 버전은 정식 버전만, 매일 빌드와 모든 버전은 사전 릴리스도 받습니다. 채널은 배포 빈도가 아니며 빈도는 배포하는 쪽이 정합니다. 해당 채널 파일이 없으면 안정 버전으로 되돌아갑니다.',
+    'settings.update_channel_stable': '안정 버전',
+    'settings.update_channel_daily': '매일 빌드',
+    'settings.update_channel_every': '모든 버전',
     'settings.update_check_now': '지금 확인',
     'settings.update_check_on_startup': '시작 시 확인',
     'settings.update_check_on_startup_desc': '끄면 정기 확인에서만 새 버전을 찾습니다.',
@@ -708,6 +749,12 @@ export const settings: LocaleMessages = {
       '설치 시 백엔드를 멈추고 포트가 비기를 기다린 뒤 설치 프로그램을 실행합니다. 데이터는 데이터 디렉터리에 그대로 남습니다.',
     'settings.update_install_now': '재시작 후 설치',
     'settings.update_installing': '재시작하여 설치 중',
+    'settings.update_mirror': '다운로드 미러',
+    'settings.update_mirror_desc':
+      '비워 두면 GitHub에 직접 연결합니다. 접두사(예 https://mirror.example.com)를 넣으면 자동 업데이트가 그 도메인에서 내려받습니다. 릴리스 파일과 API를 모두 제공하는 GitHub 호환 프록시여야 하며 정적 파일만 있는 CDN은 쓸 수 없습니다. 경로가 없는 http/https만 허용되고, 직접 연결로 되돌리려면 재시작이 필요합니다.',
+    'settings.update_mirror_placeholder': 'https://mirror.example.com',
+    'settings.update_mirror_rejected':
+      '미러 주소가 유효하지 않아 직접 연결로 되돌렸습니다. 경로가 없는 http/https 접두사만 허용됩니다.',
     'settings.update_interval': '정기 확인 간격',
     'settings.update_interval_1440': '매일',
     'settings.update_interval_30': '30분마다',

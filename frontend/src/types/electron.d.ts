@@ -23,6 +23,10 @@ export interface UpdatePrefs {
   autoDownload: boolean;
   autoInstallOnQuit: boolean;
   checkIntervalMinutes: number;
+  /** 本机读哪个 feed（`stable` / `daily` / `every`）。不是发版频率。 */
+  channel: 'stable' | 'daily' | 'every';
+  /** 下载镜像前缀（纯 origin），空串 = 直连 GitHub。 */
+  mirror: string;
 }
 
 export interface UpdateSnapshot {

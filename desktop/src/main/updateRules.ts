@@ -25,6 +25,90 @@ export function normalizeCheckInterval(value: unknown): number {
 export const AUTO_DOWNLOAD_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * 本机读哪个 feed。三档名字借自 magpie 的 `update channel`，但**语义要读准**：
+ *
+ * 通道不是发版频率，是本机读哪个 feed。electron-updater 的 channel 只决定去 Release
+ * 资产里取哪个 `<channel>.yml`（`util.js` 的 `getChannelFilename`）。GAF 的 feed 是
+ * GitHub Releases 的 `latest.yml`，所以：
+ *
+ *   - `stable` → `latest.yml`，不认预发布
+ *   - `daily`  → `daily.yml`，认预发布；没有这个文件时 electron-updater 的 GitHub
+ *                provider 自己回退 `latest.yml`（`GitHubProvider.js` 里 catch 住 404
+ *                后 `fetchData(getDefaultChannelName())`），本模块**不**实现回退
+ *   - `every`  → `every.yml`，其余同 `daily`
+ *
+ * "stable 一周一次" 那种节流是**发版方的事**（CI 的 tag 策略），本机实现不了也不该
+ * 假装实现 —— 这里只决定读哪个文件。
+ */
+export type UpdateChannel = 'stable' | 'daily' | 'every';
+
+export const UPDATE_CHANNELS: readonly UpdateChannel[] = ['stable', 'daily', 'every'];
+
+/** 认不出的值一律回 `stable`：坏文件不许把用户拐进日更/每版都更的通道。 */
+export function normalizeChannel(value: unknown): UpdateChannel {
+  return typeof value === 'string' && (UPDATE_CHANNELS as readonly string[]).includes(value)
+    ? (value as UpdateChannel)
+    : 'stable';
+}
+
+/**
+ * 通道 → `autoUpdater.channel` 与 `allowPrerelease`。
+ *
+ * 直接返回 electron-updater 认的两个字段，接线层照抄即可。改 `channel` 会顺带把
+ * `allowDowngrade` 置 true（`AppUpdater.js` 的 channel setter），所以切回 `stable`
+ * 能把从 `daily` 装上的预发布版降回稳定版 —— 这是想要的，不是副作用。
+ */
+export function feedForChannel(channel: UpdateChannel): {
+  channel: 'latest' | 'daily' | 'every';
+  allowPrerelease: boolean;
+} {
+  return channel === 'stable'
+    ? { channel: 'latest', allowPrerelease: false }
+    : { channel, allowPrerelease: true };
+}
+
+/**
+ * 下载镜像前缀 → GitHub provider 能吃的 `host` / `protocol`。
+ *
+ * **只接受纯 origin**（`https://mirror.example.com`），带路径的返回 null。理由：镜像
+ * 是拼进 `githubUrl()` 的 `${protocol}://${host}`（`builder-util-runtime/publishOptions.js`），
+ * 之后的 `/owner/repo/releases/...` 由 provider 自己拼。带路径的前缀会被 `new URL()`
+ * 丢掉路径段，静默拼出错误的下载地址 —— 宁可判无效。
+ *
+ * 不接受 `file:`：那是让本地文件冒充更新源。接受 `http:` 是因为局域网镜像可能没 TLS，
+ * 但校验仍由 `latest.yml` 的 sha512 兜底。
+ */
+export function mirrorHost(mirror: string): { host: string; protocol: 'http' | 'https' } | null {
+  const trimmed = mirror.trim();
+  if (!trimmed) return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (!url.hostname) return null;
+  // pathname 至少要有一个 `/`，除此之外非空就是带了路径 → 拼不进 provider，判无效。
+  if (url.pathname !== '/' || url.search || url.hash) return null;
+  return { host: url.host, protocol: url.protocol === 'http:' ? 'http' : 'https' };
+}
+
+/**
+ * 收窄镜像前缀。空串 = 直连 GitHub（默认）。
+ *
+ * 只认 `http(s)://` 且无路径的 origin；其余（`file:`、`ftp:`、带路径、乱码）一律回
+ * 空串。空串时接线层**不调** `setFeedURL`，保留安装包里 `app-update.yml` 的默认值。
+ */
+export function normalizeMirror(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const parsed = mirrorHost(trimmed);
+  return parsed === null ? '' : trimmed;
+}
+
+/**
  * 用户能改的三档。
  *
  * 为什么分三档而不是一个总开关：三件事的打扰程度差着量级 —— 检查只发一个只读请求，
@@ -43,6 +127,10 @@ export interface UpdatePrefs {
   autoInstallOnQuit: boolean;
   /** 定时检查间隔（分钟），合法值见 {@link UPDATE_CHECK_INTERVALS}。 */
   checkIntervalMinutes: number;
+  /** 读哪个 feed，见 {@link UpdateChannel}。 */
+  channel: UpdateChannel;
+  /** 下载镜像前缀（纯 origin），空串 = 直连 GitHub。 */
+  mirror: string;
 }
 
 export const UPDATE_PREF_DEFAULTS: UpdatePrefs = {
@@ -50,6 +138,8 @@ export const UPDATE_PREF_DEFAULTS: UpdatePrefs = {
   autoDownload: false,
   autoInstallOnQuit: true,
   checkIntervalMinutes: 360,
+  channel: 'stable',
+  mirror: '',
 };
 
 /**
@@ -68,6 +158,8 @@ export function normalizeUpdatePrefs(raw: unknown): UpdatePrefs {
     autoDownload: flag('autoDownload'),
     autoInstallOnQuit: flag('autoInstallOnQuit'),
     checkIntervalMinutes: normalizeCheckInterval(source.checkIntervalMinutes),
+    channel: normalizeChannel(source.channel),
+    mirror: normalizeMirror(source.mirror),
   };
 }
 

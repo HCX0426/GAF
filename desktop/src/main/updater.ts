@@ -38,6 +38,8 @@ import path from 'path';
 
 import { logLine } from './log';
 import {
+  feedForChannel,
+  mirrorHost,
   normalizeCheckInterval,
   shouldAutoDownload,
   shouldRelaunchAfterInstall,
@@ -79,6 +81,13 @@ export interface Updater {
   startPeriodicCheck: () => void;
   /** 改间隔时当场重排下一次。 */
   rescheduleIfRunning: () => void;
+  /**
+   * 把通道与镜像推到 electron-updater。
+   *
+   * 启动时调一次，设置页改完也调（`ipc.ts` 的 `save-app-config`）。幂等：同样的
+   * 输入重复调只是重设同一个 provider。
+   */
+  applyPrefs: () => void;
   /**
    * 应用退出时给自动装留的一手。返回 true = 这一轮退出被安装借走，调用方不该再 quit。
    * 刻意**不用** electron-updater 的 `autoInstallOnAppQuit`：那个标志会在 quit 时直接
@@ -140,6 +149,37 @@ async function waitForPortFree(port: number, timeoutMs: number): Promise<boolean
   }
 }
 
+/**
+ * 读安装包里的 `app-update.yml`（electron-builder 写进 `resources/` 的 publish 配置）。
+ *
+ * 为什么要读它：镜像只改下载域名，`owner` / `repo` 还得照旧。这两个值唯一的事实源是
+ * 打包时生成的 yml —— 在代码里写死等于给通用层留硬编码。
+ *
+ * 为什么用正则不用 YAML 解析器：`js-yaml` 是 electron-updater 的传递依赖，不是本壳的
+ * 直接依赖，import 它等于蹭别人的 node_modules。这个文件是 electron-builder 的
+ * `serializeToYaml` 生成的**扁平**结构，取两个标量用正则够了。
+ *
+ * 读不到（dev 态、yml 坏了）返回 null：调用方据此**不调** `setFeedURL`，保留
+ * electron-updater 自己的 `configOnDisk` 加载路径。
+ */
+function readAppUpdateConfig(): Record<string, unknown> | null {
+  try {
+    // `autoUpdater.app` 是 electron-updater 的 ElectronAppAdapter，`appUpdateConfigPath`
+    // 是它算出来的：打包态 = `resources/app-update.yml`，dev 态 = 项目根 dev-app-update.yml。
+    const file = (autoUpdater as unknown as { app?: { appUpdateConfigPath?: string } }).app
+      ?.appUpdateConfigPath;
+    if (!file) return null;
+    const text = readFileSync(file, 'utf8');
+    const pick = (key: string): string | undefined =>
+      new RegExp(`^${key}\\s*:\\s*["']?([^"'\r\n]+?)["']?\\s*$`, 'm').exec(text)?.[1];
+    const owner = pick('owner');
+    const repo = pick('repo');
+    return owner && repo ? { owner, repo } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createUpdater(options: UpdaterOptions): Updater {
   let current: UpdateState = { kind: 'idle' };
   /** 装正在跑：挡住"退出触发的第二次装"（quitAndInstall 自己会走 quit 链）。 */
@@ -160,6 +200,59 @@ export function createUpdater(options: UpdaterOptions): Updater {
   // 自动装走 onQuitAttempt → install()，理由见 Updater.onQuitAttempt。
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.logger = null; // 日志只走 log.ts 一个入口
+
+  /**
+   * 通道与镜像落到 electron-updater。
+   *
+   * **通道**（`channel`）：只决定去 Release 里取哪个 `<channel>.yml`，不是发版频率。
+   * 设 `autoUpdater.channel` 会顺带把 `allowDowngrade` 置 true（`AppUpdater.js` 的
+   * channel setter），所以从 `daily` 切回 `stable` 能降回稳定版 —— 想要的。
+   *
+   * **镜像**（`mirror`）：GitHub provider 的下载域名来自 `githubUrl(options)` =
+   * `${protocol}://${host}`（`builder-util-runtime/out/publishOptions.js`），`host`
+   * 支持自定义（`publishOptions.d.ts` 的 `host` / `protocol`）。所以镜像 = 换下载域名，
+   * **自动更新也走镜像**，不是只影响手动下载。
+   *
+   * 代价必须写清楚：非 github.com 的 host 会让 `computeGithubBasePath()` 加 `/api/v3`
+   * 前缀，并去读 `{mirror}/{owner}/{repo}/releases.atom`（`GitHubProvider.js` 的
+   * `getLatestVersion`）。所以镜像必须是 **GitHub Enterprise 兼容代理**：要提供
+   * `/api/v3/repos/.../releases/latest`、`releases.atom`、`releases/download/...` 三条。
+   * 只镜像静态文件的 CDN 用不了。
+   *
+   * 空镜像**不调** `setFeedURL`：那会绕开 `app-update.yml`，而 owner/repo 只在 yml 里。
+   * 所以「从镜像切回直连」要重启一次才生效（`setFeedURL` 一旦调过，clientPromise
+   * 就钉住了，`configOnDisk` 不会再被读）。
+   */
+  const applyPrefs = (): void => {
+    const prefs = options.prefs();
+    const feed = feedForChannel(prefs.channel);
+    autoUpdater.channel = feed.channel;
+    autoUpdater.allowPrerelease = feed.allowPrerelease;
+
+    const mirror = mirrorHost(prefs.mirror);
+    if (mirror === null) return;
+    const config = readAppUpdateConfig();
+    if (config === null) {
+      logLine('updater', '读不到 app-update.yml：镜像这次没接上（自动更新仍直连 GitHub）');
+      return;
+    }
+    const owner = typeof config.owner === 'string' ? config.owner : '';
+    const repo = typeof config.repo === 'string' ? config.repo : '';
+    if (!owner || !repo) {
+      logLine('updater', 'app-update.yml 里没有 owner/repo：镜像这次没接上');
+      return;
+    }
+    autoUpdater.setFeedURL({
+      provider: 'github',
+      owner,
+      repo,
+      host: mirror.host,
+      protocol: mirror.protocol,
+    });
+    logLine('updater', `更新下载走镜像 ${mirror.protocol}://${mirror.host}`);
+  };
+
+  applyPrefs();
 
   /**
    * 排下一次定时检查。
@@ -296,6 +389,7 @@ export function createUpdater(options: UpdaterOptions): Updater {
     rescheduleIfRunning: () => {
       if (periodicTimer !== null) scheduleNextCheck();
     },
+    applyPrefs,
     onQuitAttempt: () => {
       const prefs = options.prefs();
       if (!prefs.autoInstallOnQuit || current.kind !== 'ready' || installing) return false;

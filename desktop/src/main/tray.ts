@@ -5,7 +5,7 @@
 import { Tray, Menu, BrowserWindow, app, nativeImage } from 'electron';
 import path from 'path';
 
-import { UPDATE_CHECK_INTERVALS } from './updateRules';
+import { UPDATE_CHANNELS, UPDATE_CHECK_INTERVALS, type UpdateChannel } from './updateRules';
 import { loadConfig, saveConfig } from './config';
 import type { Updater, UpdateState } from './updater';
 
@@ -14,6 +14,11 @@ let tray: Tray | null = null;
 /** 间隔的中文标签：分钟档只在 30 上说得通，其余按小时更好读。 */
 function intervalLabel(minutes: number): string {
   return minutes < 60 ? `${minutes} 分钟` : `${minutes / 60} 小时`;
+}
+
+/** 通道标签。`stable` 之外两档都读预发布 feed，没有对应文件时回退 `latest.yml`。 */
+function channelLabel(channel: UpdateChannel): string {
+  return channel === 'stable' ? '稳定版' : channel === 'daily' ? '每日构建' : '每版都跟';
 }
 
 /** 创建系统托盘 */
@@ -83,6 +88,20 @@ export function createTray(mainWindow: BrowserWindow, updater: Updater | null = 
             // 改完当场重排：否则把 24 小时改成 30 分钟之后还得等一整天。
             saveConfig({ updates: { ...loadConfig().updates, checkIntervalMinutes: minutes } });
             updater?.rescheduleIfRunning();
+          },
+        })),
+      });
+      const channel = loadConfig().updates.channel;
+      items.push({
+        label: `更新通道（当前 ${channelLabel(channel)}）`,
+        submenu: UPDATE_CHANNELS.map((value) => ({
+          label: channelLabel(value),
+          type: 'radio' as const,
+          checked: value === channel,
+          click: () => {
+            // 改通道不用重排定时器，但必须立刻推到 updater，否则下次检查还读旧 feed。
+            saveConfig({ updates: { ...loadConfig().updates, channel: value } });
+            updater?.applyPrefs();
           },
         })),
       });

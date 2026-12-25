@@ -39,7 +39,9 @@ export function registerIpcHandlers(mainWindow: BrowserWindow, updater: Updater 
 
   ipcMain.handle('save-app-config', (_event, config: Record<string, unknown>) => {
     saveConfig(config);
-    // 更新偏好也在同一份配置里：改完立刻重排定时检查（改间隔要当场生效）。
+    // 更新偏好也在同一份配置里：改完立刻重排定时检查（改间隔要当场生效），
+    // 并把通道与镜像推到 electron-updater（改完不用重启就能换 feed）。
+    updater?.applyPrefs();
     updater?.rescheduleIfRunning();
     return true;
   });

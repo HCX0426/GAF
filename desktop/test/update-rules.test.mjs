@@ -14,9 +14,14 @@ const {
   AUTO_DOWNLOAD_WINDOW_MS,
   UPDATE_PREF_DEFAULTS,
   UPDATE_CHECK_INTERVALS,
+  UPDATE_CHANNELS,
   decideVersion,
+  feedForChannel,
   isNewer,
+  mirrorHost,
   normalizeCheckInterval,
+  normalizeChannel,
+  normalizeMirror,
   normalizeUpdatePrefs,
   parseVersion,
   pickInstallerAsset,
@@ -101,4 +106,61 @@ test('更新偏好：缺键逐个兜底，坏间隔回白名单默认值', () =>
   assert.equal(normalizeUpdatePrefs({ autoInstallOnQuit: 'yes' }).autoInstallOnQuit, true);
   assert.equal(normalizeUpdatePrefs({ checkIntervalMinutes: 7 }).checkIntervalMinutes, 360);
   assert.equal(normalizeUpdatePrefs({ checkIntervalMinutes: 30 }).checkIntervalMinutes, 30);
+});
+
+test('通道：只认三档，坏值回 stable（不许拐进日更）', () => {
+  assert.deepEqual([...UPDATE_CHANNELS], ['stable', 'daily', 'every']);
+  assert.equal(normalizeChannel('stable'), 'stable');
+  assert.equal(normalizeChannel('daily'), 'daily');
+  assert.equal(normalizeChannel('every'), 'every');
+  // 大小写、前后空格、老字段名、非字符串全部回 stable
+  assert.equal(normalizeChannel('Daily'), 'stable');
+  assert.equal(normalizeChannel(' daily '), 'stable');
+  assert.equal(normalizeChannel('beta'), 'stable');
+  assert.equal(normalizeChannel(1), 'stable');
+  assert.equal(normalizeChannel(null), 'stable');
+  assert.equal(normalizeChannel(undefined), 'stable');
+  // 偏好里带的坏通道同样被收窄
+  assert.equal(normalizeUpdatePrefs({ channel: 'nightly' }).channel, 'stable');
+  assert.equal(normalizeUpdatePrefs({ channel: 'daily' }).channel, 'daily');
+  assert.equal(normalizeUpdatePrefs({}).channel, 'stable');
+});
+
+test('通道 → feed：只有 stable 不认预发布，其余都读自己的 yml', () => {
+  assert.deepEqual(feedForChannel('stable'), { channel: 'latest', allowPrerelease: false });
+  assert.deepEqual(feedForChannel('daily'), { channel: 'daily', allowPrerelease: true });
+  assert.deepEqual(feedForChannel('every'), { channel: 'every', allowPrerelease: true });
+});
+
+test('镜像：只收纯 origin，file/路径/乱码一律回空串', () => {
+  assert.deepEqual(mirrorHost('https://mirror.example.com'), {
+    host: 'mirror.example.com',
+    protocol: 'https',
+  });
+  assert.deepEqual(mirrorHost('https://mirror.example.com/'), {
+    host: 'mirror.example.com',
+    protocol: 'https',
+  });
+  // 端口要带上（provider 拼的是 host，端口丢了就连错地方）
+  assert.deepEqual(mirrorHost('http://10.0.0.5:8080'), {
+    host: '10.0.0.5:8080',
+    protocol: 'http',
+  });
+  // 带路径 / 带 query 的判无效：githubUrl 只拼 origin，路径会被静默丢掉
+  assert.equal(mirrorHost('https://mirror.example.com/gaf'), null);
+  assert.equal(mirrorHost('https://mirror.example.com/?x=1'), null);
+  // file:// 是让本地文件冒充更新源，必须拒
+  assert.equal(mirrorHost('file:///C:/fake'), null);
+  assert.equal(mirrorHost('ftp://mirror.example.com'), null);
+  assert.equal(mirrorHost('mirror.example.com'), null);
+  assert.equal(mirrorHost(''), null);
+
+  assert.equal(normalizeMirror('  https://mirror.example.com/  '), 'https://mirror.example.com/');
+  assert.equal(normalizeMirror('https://mirror.example.com/gaf'), '');
+  assert.equal(normalizeMirror('file:///C:/fake'), '');
+  assert.equal(normalizeMirror(42), '');
+  assert.equal(normalizeMirror(undefined), '');
+  // 偏好里带的坏镜像同样被收窄成空串（= 直连）
+  assert.equal(normalizeUpdatePrefs({ mirror: 'file:///C:/fake' }).mirror, '');
+  assert.equal(normalizeUpdatePrefs({}).mirror, '');
 });
