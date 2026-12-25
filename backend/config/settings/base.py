@@ -108,7 +108,6 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 DATABASES = {
@@ -397,7 +396,7 @@ CELERY_TASK_ALWAYS_EAGER = (GAF_CELERY_MODE == "eager")
 # tasks/beat.py 的 sync_scheduled_tasks 在往里写。
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 
-# ---------- Device Health & Agent Auto-Start ----------
+# ---------- Device Health ----------
 # Device heartbeat polling interval in seconds.
 # Previous default was 2s which caused excessive adb subprocess spawning and
 # led to GPU driver crashes (black screen incident 2026-07-11). 30s is safe
@@ -409,30 +408,12 @@ GAF_HEARTBEAT_INTERVAL = int(os.getenv("GAF_HEARTBEAT_INTERVAL", "30"))
 # enough to debug issues from the past week without unbounded table growth.
 LOG_RETENTION_DAYS = int(os.getenv("LOG_RETENTION_DAYS", "7"))
 
-# Whether to auto-start the local Agent subprocess when Django runserver starts.
-# Default: DISABLED — admin-elevated agent processes survive Django autoreload,
-# causing multiple agents to stack during code changes. Each agent's MonitorManager
-# takes screenshots every 30s, and N agent processes = N× screenshots, which can
-# trigger GPU driver TDR (black screen incident 2026-07-11, recurred 2026-07-11).
-# Enable explicitly with GAF_AUTO_START_AGENT=1 when you need task pipeline testing.
-GAF_AUTO_START_AGENT = os.getenv("GAF_AUTO_START_AGENT", "0").lower() in ("true", "1", "yes")
-
 # 统一调试模式（N196, 2026-08-01）：控制所有 app 的调试行为。
 # agent 保存标注调试截图、backend 传递 debug_mode=True、结构化日志全量输出。
 # 设为 1 启用，所有 app 通过此单一配置控制调试模式。
 # 各 app 的独立调试开关以此值为默认值，可被各自命令行参数覆盖。
 GAF_DEBUG = os.getenv("GAF_DEBUG", "0").lower() in ("true", "1", "yes")
 GAF_ALLOW_LOCALHOST_BYPASS = os.getenv("GAF_ALLOW_LOCALHOST_BYPASS", "0").lower() in ("true", "1", "yes")
-
-# ---------- TLS / SSL 配置（用于 Daphne ASGI Server） ----------
-# SSL 证书文件路径（PEM 格式），留空则不启用 HTTPS
-GAF_SSL_CERT_FILE = os.getenv("SSL_CERT_FILE", "")
-# SSL 私钥文件路径
-GAF_SSL_KEY_FILE = os.getenv("SSL_KEY_FILE", "")
-# 是否启用 HTTPS（由证书路径是否同时存在自动判定）
-GAF_SSL_ENABLED = bool(GAF_SSL_CERT_FILE and GAF_SSL_KEY_FILE)
-# HTTPS 监听端口
-GAF_HTTPS_PORT = int(os.getenv("HTTPS_PORT", "8443"))
 
 # CORS 允许的前端源 — 优先从 CORS_ALLOWED_ORIGINS 环境变量读取（逗号分隔），
 # 未设置时用默认集合: Vite 开发服务器 + 后端自带的调试页(8000) + Electron

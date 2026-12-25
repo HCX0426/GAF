@@ -50,8 +50,10 @@ MODEL_CONFIGS = {
 #   3. 其余私有 / 回环 / 保留地址 —— 需主机位于 GAF_LLM_ALLOWED_HOSTS 白名单
 # 默认白名单保留 localhost / 127.0.0.1, 以保证 LLM_LOCAL_BASE_URL 本地 Ollama
 # 这条降级链在单机模式下仍可用 (见 .env.example:66)。
+# 单机形态没有容器, 因此不再放行 host.docker.internal (它已被下面的 .internal
+# 后缀无条件拦截, 写进白名单只会多一条绕过面)。
 _DEFAULT_ALLOWED_LLM_HOSTS = frozenset({
-    "localhost", "127.0.0.1", "::1", "host.docker.internal", "ollama",
+    "localhost", "127.0.0.1", "::1", "ollama",
 })
 # 云厂商元数据域名 —— 永不放行
 _BLOCKED_HOST_SUFFIXES = (".internal", ".local", "metadata.google.internal", "instance-data")

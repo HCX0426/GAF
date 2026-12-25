@@ -10,7 +10,6 @@
     "antfu.vite",
     "formulahendry.auto-rename-tag",
     "christian-kohler.path-intellisense",
-    "ms-azuretools.vscode-docker",
     "redhat.vscode-yaml"
   ]
 }

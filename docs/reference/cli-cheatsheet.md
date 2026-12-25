@@ -231,9 +231,6 @@ python scripts/gaf_daemon.py logs      # 实时 tail 服务日志 (Ctrl+C 退出
 # 数据库 (SQLite)
 sqlite3 /path/to/db.sqlite3 "SELECT * FROM sqlite_master;"
 sqlite3 /path/to/db.sqlite3 ".backup /backup/db_backup.sqlite3"
-
-# 证书
-pwsh backend/certs/generate_dev_cert.ps1
 ```
 
 ## 6. Windows 11 兼容 (PowerShell 7)

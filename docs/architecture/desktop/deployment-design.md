@@ -208,7 +208,6 @@ cd d:\code\GAF\frontend; npm run dev
 | 后端 HTTP | 8000 | `BACKEND_PORT` |
 | 前端 dev（调试形态才起） | 5173 | `FRONTEND_PORT` |
 | Redis（可选） | 6379 | `REDIS_URL` / `CHANNEL_LAYERS_PORT` |
-| HTTPS（可选） | 8443 | `HTTPS_PORT` |
 
 日常访问：**只有一个端口 `http://127.0.0.1:8000`**。发布形态下前端产物由 daphne
 同源托管，不需要第二个进程，也不需要 Node 运行时。桌面客户端（Electron）装好后

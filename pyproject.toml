@@ -182,7 +182,6 @@ omit = [
     # 就让 1545 条测试代码进了分母（占 5.4%），把「生产代码覆盖率」抬高 2.3 个点。
     "backend/tests/*",
     "backend/config/settings/*",
-    "backend/config/wsgi.py",
     "backend/config/asgi.py",
     "backend/manage.py",
     "backend/*/admin.py",

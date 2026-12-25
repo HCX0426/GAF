@@ -46,7 +46,6 @@
 | 目录 | 作用 |
 |---|---|
 | `config/` | Django 配置包：`settings/{base,test}.py`、`urls.py`、`asgi.py`、`celery.py`（有 README） |
-| `certs/` | 自签证书与 `generate_dev_cert.ps1`（有 README） |
 | `plugins_data/` | 插件运行时解压目录，仓库里只有 `.gitkeep`，由 `plugins/views.py` 写入 |
 | `data/`、`locale/`、`media/` | 本地数据、翻译、上传文件；纯数据目录，无 README |
 | `tests/` | 跨 app 集成测试（认证流、trace_id、平台层、资源包），不在任何 app 目录内 |
