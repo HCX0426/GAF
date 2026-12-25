@@ -43,7 +43,7 @@ dependencies = [
     # backend/device_bridge/platforms/windows/ 在 backend 进程内加载
     # (workers/view_sets/*, workers/worker_runtime.py), 其中 discovery.py /
     # ld_opengl.py 直接 import win32gui/win32process/win32api/win32con.
-    # 此前只在 worker/requirements.txt 声明, 而 worker/src 并不 import 它们.
+    # 别再拆到 worker 侧声明: worker/src 并不 import 它们, 真正用它们的是 backend.
     "pywin32>=305; sys_platform == \"win32\"",
     "comtypes>=1.2; sys_platform == \"win32\"",
     # worker/src/platforms/windows/window.py 模块级 import psutil
@@ -76,7 +76,7 @@ ocr-paddle = [
     # Install with: pip install -e ".[ocr-paddle]"
     "paddleocr>=2.9",
 ]
-# Worker-only runtime dependencies (previously in worker/requirements.txt).
+# Worker-only runtime dependencies.
 # Install with: uv sync --extra worker
 worker = [
     "adbutils>=1.2.0",

@@ -49,8 +49,9 @@
 | `certs/` | 自签证书与 `generate_dev_cert.ps1`（有 README） |
 | `plugins_data/` | 插件运行时解压目录，仓库里只有 `.gitkeep`，由 `plugins/views.py` 写入 |
 | `data/`、`locale/`、`media/` | 本地数据、翻译、上传文件；纯数据目录，无 README |
-| `requirements/` | `base.txt` / `dev.txt`，改动后 `scripts/hooks/check_deps_sync.py` 会核对 |
 | `tests/` | 跨 app 集成测试（认证流、trace_id、平台层、资源包），不在任何 app 目录内 |
+
+依赖单源是根目录 `pyproject.toml` + `uv.lock`，`backend/` 与 `worker/` 都不再放 requirements 清单。
 
 ## 新增 app 检查清单
 

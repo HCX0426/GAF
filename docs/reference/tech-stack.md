@@ -1,6 +1,6 @@
 ---
 maintainer: manual
-source: pyproject.toml, uv.lock, backend/requirements/base.txt, frontend/package.json, worker/requirements.txt, .pre-commit-config.yaml
+source: pyproject.toml, uv.lock, frontend/package.json, .pre-commit-config.yaml
 load_when: [L2 硬加载 (每次对话), 新功能, refactor]
 priority: high
 symptom:
@@ -14,10 +14,7 @@ symptom:
 - uv
 solution: 4 栈 (Python/Django/React/ADB) 版本速查 + 依赖清单 + Platform 栈 + 开发环境速查 (pre-commit/pytest/gaf_init); 版本兼容问题见 version-compat.md (v9.2 归一化)
 related_files:
-- backend/requirements/base.txt
-- backend/requirements/dev.txt
 - frontend/package.json
-- worker/requirements.txt
 - pyproject.toml
 - uv.lock
 - .pre-commit-config.yaml
@@ -40,9 +37,9 @@ last_manual_edit: 2026-08-24
 
 | 栈 | 语言/运行时 | 框架/库 | 关键版本 | 配置文件 |
 |----|-----------|--------|----------|----------|
-| **Backend** | Python 3.11 | Django 5.2 + DRF 3.15 + Channels 4.1 | 见下 | `backend/requirements/base.txt` |
+| **Backend** | Python 3.11 | Django 5.2 + DRF 3.15 + Channels 4.1 | 见下 | `pyproject.toml` 基础依赖 |
 | **Frontend** | TypeScript 6.0 | React 19.2 + Vite 8.0 + Ant Design 6.4 | 见下 | `frontend/package.json` |
-| **Agent** | Python 3.11 | 自研 (Pipeline Engine + Device Abstraction) | 见下 | `worker/requirements.txt` |
+| **Agent** | Python 3.11 | 自研 (Pipeline Engine + Device Abstraction) | 见下 | `pyproject.toml` 的 `worker` extra |
 | **Platform** | ADB / Win32 API / Cocoa / X11 | adbutils / pywin32 / comtypes / Xlib | 见下 | `worker/src/platforms/windows/` (agent 侧 Win) + `backend/device_bridge/platforms/{windows,macos,linux}/` (backend 侧抽象, P-028 ✅) + `worker/src/devices/adb/` (Android) |
 
 **公共约束**:
@@ -52,7 +49,7 @@ last_manual_edit: 2026-08-24
 
 ## 1. Backend 栈 (Django 5.2 + DRF 3.15)
 
-### 1.1 关键依赖 (`backend/requirements/base.txt`)
+### 1.1 关键依赖 (`pyproject.toml` 基础依赖)
 
 | 包 | 版本范围 | 用途 |
 |----|---------|------|
@@ -78,13 +75,14 @@ last_manual_edit: 2026-08-24
 | `pyotp` | `>=2.9,<3.0` | OTP (2FA) |
 | `requests` | `>=2.31,<3.0` | HTTP client |
 
-### 1.2 dev.txt 额外依赖
+### 1.2 dev extra 额外依赖
 
-| 文件 | 额外依赖 | 用途 |
+| extra | 额外依赖 | 用途 |
 |------|---------|------|
-| `dev.txt` | `pytest` `pytest-django` `pytest-cov` `django-debug-toolbar` `ipython` | 开发 |
+| `dev` | `ruff` `mypy` `pre-commit` `pytest` `pytest-django` `pytest-asyncio` `pytest-xdist` `pytest-cov` `factory-boy` `playwright` | 开发与测试 |
 
-> GAF 是单机工具，没有 `prod.txt`、没有容器镜像、没有反向代理层。运行即 `daphne`（daemon 拉起），依赖面就是 `base.txt` + `worker/requirements.txt`。
+> GAF 是单机工具，只有一套环境：`uv sync --locked --extra dev --extra worker`。
+> 没有 `prod` 配置、没有容器镜像、没有反向代理层。运行即 `daphne`（daemon 拉起）。
 
 ### 1.3 Django 5.2 关键变化
 
@@ -149,23 +147,21 @@ last_manual_edit: 2026-08-24
 
 ## 3. Agent 栈 (Python 3.11 自研)
 
-### 3.1 关键依赖 (`worker/requirements.txt`)
+### 3.1 关键依赖 (`pyproject.toml` 的 `worker` extra)
 
 | 包 | 版本范围 | 用途 |
 |----|---------|------|
 | `websockets` | `>=12.0` | WebSocket 客户端 (与 backend 通信) |
-| `opencv-python` | `>=4.8.0,<5.0` | 图像处理 (与 backend headless 共存需隔离; 封顶 5.0 同 backend) |
 | `numpy` | `>=1.24.0` | 数组 |
 | `adbutils` | `>=1.2.0` | ADB 高级封装 |
-| `Pillow` | `>=10.0.0` | 图像 |
 | `mss` | `>=9.0.0` | 跨平台截图 |
-| `scrcpy` | `>=2.0.0` | Android 屏幕投屏 |
-| `comtypes` | `>=1.2.0` | Windows COM (WGC) |
-| `cryptography` | `>=41.0` | 加密 |
-| `pywin32` | `>=305` | **Windows only** (Win32 API) |
 | `pynput` | `>=1.7.6` | 全局键盘/鼠标事件监听 (C2 录制功能) |
-| `rapidocr-onnxruntime` | `>=1.3,<2.0` | OCR 引擎 (TD-337, pipeline OCR 节点默认引擎, 与 backend/base.txt 对齐) |
+| `uiautomation` | `>=2,<3` | Windows UI Automation |
 | `msgpack` | `>=1.0.0` | WS 大帧压缩 (spec-42/TD-287) |
+
+图像与 OCR 用基础依赖，不在 `worker` extra 里重复声明：`opencv-python-headless`
+（不装 `opencv-python`，两者都写 `site-packages/cv2`）、`Pillow`、`rapidocr-onnxruntime`。
+Windows 相关的 `pywin32` / `comtypes` 也在基础依赖里 —— backend 进程同样 import 它们。
 
 ### 3.2 自研模块 (无外部依赖)
 

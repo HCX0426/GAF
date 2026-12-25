@@ -1,6 +1,6 @@
 ---
 maintainer: derived-manual
-source: backend/requirements/*.txt, frontend/package.json, worker/requirements.txt
+source: pyproject.toml, uv.lock, frontend/package.json
 load_when: [版本升级, 依赖变更, TS 严格选项, Antd 升级, Django 升级, 跨文件版本同步, 多文件版本漂移, spec-code 版本漂移, L3 按需]
 priority: medium
 symptom:
@@ -18,10 +18,9 @@ related_files:
 - .ai-memory/summaries/architecture-mistakes.md
 - .ai-memory/meta/spec-evolution.md
 - .ai-memory/meta/failure-modes.md
-- backend/requirements/base.txt
-- backend/requirements/dev.txt
 - frontend/package.json
-- worker/requirements.txt
+- pyproject.toml
+- uv.lock
 created_by: AI
 generated: 2026-06-15
 auto_updated: 2026-07-19
@@ -282,10 +281,10 @@ refactor? (load version-compat.md)
 
 #### 10.1.4 [约束版本] — Python/Node 库版本
 
-**定义**: `requirements.txt` / `package.json` / `pyproject.toml`
+**定义**: `pyproject.toml` / `uv.lock` / `package.json`
 **示例**: Django==4.2.7 / React==18.2.0
-**同步范围**: pyproject.toml + uv.lock + 三份导出清单 (`backend/requirements/{base,dev}.txt`、`worker/requirements.txt`)
-**改后必做**: `pip-compile` 或 `npm install` 重新锁定
+**同步范围**: 只改 `pyproject.toml`，然后 `uv lock` 重新锁定；没有导出清单要跟着改
+**改后必做**: `uv lock` 或 `npm install` 重新锁定
 **检查**: CI 跑 `pip check` / `npm audit`
 
 #### 10.1.5 [兼容版本] — 多版本共存

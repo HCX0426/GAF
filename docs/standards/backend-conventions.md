@@ -44,7 +44,6 @@ GAF/                          # 项目根（backend/ agent/ frontend/ 平级）
 │   │   ├── permissions.py    # 权限类（可选）
 │   │   ├── tasks.py          # Celery 任务（可选）
 │   │   └── admin.py          # Django admin
-│   ├── requirements/{base,dev,prod}.txt
 │   ├── manage.py
 │   └── pytest.ini
 ├── agent/                    # 跨平台抽象（与 backend/ 平级，非子目录）

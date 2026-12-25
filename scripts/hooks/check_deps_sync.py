@@ -1,19 +1,14 @@
-"""check_deps_sync.py - 依赖清单同步检查 (D1, 2026-08-21; uv 单源改造 2026-12-24).
+"""check_deps_sync.py - 版本与配置文档同步检查 (D1, 2026-08-21).
 
-背景: 配置漂移 (TD) — pyproject.toml + uv.lock 是依赖单源,
-backend/requirements/{base,dev}.txt 与 worker/requirements.txt 由 uv export 生成.
-早期要求直接依赖名双向一致, uv export 收敛传递依赖后该判据已过时;
-现在校验生成文件与 uv export 输出一致, 从源头阻断手工改 drift.
+背景: 配置漂移 (TD). pyproject.toml + uv.lock 是依赖单源, 导出清单
+(backend/requirements/{base,dev}.txt、worker/requirements.txt) 已删除 ——
+安装链路本来就只走 `uv sync --locked`, 导出文件没有消费者, 多一份就是多一处漂移面.
 
 检查规则
 --------
-1. pyproject.toml + uv.lock → uv export 输出 ⟷ 三个导出 requirements 文件:
-   - backend/requirements/base.txt (base)
-   - backend/requirements/dev.txt (base + dev)
-   - worker/requirements.txt (base + worker)
-2. pyproject.toml version  ⟷  backend/config/app_info.py APP_VERSION
+1. pyproject.toml version  ⟷  backend/config/app_info.py APP_VERSION
    (H22 手动同步点, 此处自动校验)
-3. env 变量文档化: 代码 os.getenv 读取的变量必须在 .env.example 声明
+2. env 变量文档化: 代码 os.getenv 读取的变量必须在 .env.example 声明
    (排除系统/内部白名单; N197/TD-334 补充 — 新增 env 变量必须文档化)
 
 Usage
@@ -46,16 +41,8 @@ if str(_SCRIPTS_DIR) not in _sys.path:
 import _encoding_safe  # noqa: E402,F401  (must be first; reconfigures stdout to UTF-8)
 
 import argparse  # noqa: E402
-import shutil  # noqa: E402
-import subprocess  # noqa: E402
-import tempfile  # noqa: E402
 import re  # noqa: E402
 from pathlib import Path  # noqa: E402
-
-
-def _norm(name: str) -> str:
-    """归一化包名: 小写 + 下划线转连字符 (Pillow→pillow, torch_xla→torch-xla)."""
-    return name.lower().replace("_", "-")
 
 
 def parse_pyproject_version(path: Path) -> str:
@@ -124,31 +111,6 @@ def collect_env_reads(root: Path) -> set[str]:
     return out
 
 
-def parse_req(path: Path) -> dict[str, str]:
-    """解析 requirements.txt 风格: 包名 -> 约束串 (跳过 -r 引用 / 注释 / URL)."""
-    out: dict[str, str] = {}
-    if not path.exists():
-        return out
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.split("#")[0].strip()
-        if not line or line.startswith(("-r ", "-e ", "git+")):
-            continue
-        m = re.match(r"([A-Za-z0-9_.\-]+)", line)
-        if m:
-            out[_norm(m.group(1))] = line
-    return out
-
-
-def _diff(left_name: str, left: dict[str, str], right_name: str, right: dict[str, str]) -> list[str]:
-    """双向缺失对比, 返回人类可读的错误行."""
-    issues: list[str] = []
-    for n in sorted(set(left) - set(right)):
-        issues.append(f"{left_name} 有但 {right_name} 缺: {n} ({left[n]})")
-    for n in sorted(set(right) - set(left)):
-        issues.append(f"{right_name} 有但 {left_name} 缺: {n} ({right[n]})")
-    return issues
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="GAF 依赖清单同步检查 (D1)")
     parser.add_argument("--root", default=".", help="repo root (default: cwd)")
@@ -157,49 +119,14 @@ def main(argv: list[str] | None = None) -> int:
 
     root = Path(args.root).resolve()
     pyproject = root / "pyproject.toml"
-    lock = root / "uv.lock"
-    base_txt = root / "backend" / "requirements" / "base.txt"
-    dev_txt = root / "backend" / "requirements" / "dev.txt"
-    worker_txt = root / "worker" / "requirements.txt"
 
     if not pyproject.is_file():
         print(f"[deps-sync] ERROR: 未找到 pyproject.toml ({root})", file=_sys.stderr)
         return 2
-    if not lock.is_file():
-        print(f"[deps-sync] ERROR: 未找到 uv.lock ({root})", file=_sys.stderr)
-        return 2
-    uv = shutil.which("uv")
-    if uv is None:
-        print("[deps-sync] ERROR: 未找到 uv, 无法按 pyproject.toml + uv.lock 校验导出清单", file=_sys.stderr)
-        return 2
 
     issues: list[str] = []
 
-    # 1. 三份导出清单必须与 uv export 一致 (pyproject.toml + uv.lock 单源)
-    exports = (
-        ("backend/requirements/base.txt", base_txt, ["--no-extra", "worker"]),
-        ("backend/requirements/dev.txt", dev_txt, ["--extra", "dev"]),
-        ("worker/requirements.txt", worker_txt, ["--extra", "worker"]),
-    )
-    with tempfile.TemporaryDirectory(prefix="gaf-deps-sync-") as tmp_dir:
-        for rel, actual, extra_args in exports:
-            expected_file = Path(tmp_dir) / Path(rel).name
-            cmd = [
-                uv, "export", "--no-hashes", "--no-annotate",
-                "--no-emit-project", "--no-dev", *extra_args,
-                "-o", str(expected_file),
-            ]
-            proc = subprocess.run(
-                cmd, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace"
-            )
-            if proc.returncode != 0:
-                issues.append(f"uv export 失败 ({rel}): {(proc.stderr or proc.stdout).strip()}")
-                continue
-            expected = parse_req(expected_file)
-            actual_deps = parse_req(actual)
-            issues += _diff(f"uv export ({rel})", expected, rel, actual_deps)
-
-    # 3. pyproject version ⟷ app_info.py APP_VERSION (H22 手动同步点)
+    # 1. pyproject version ⟷ app_info.py APP_VERSION (H22 手动同步点)
     app_info = root / "backend" / "config" / "app_info.py"
     py_ver = parse_pyproject_version(pyproject)
     app_ver = parse_app_info_version(app_info)
@@ -209,15 +136,15 @@ def main(argv: list[str] | None = None) -> int:
             "(需同时更新 — H22 single source of truth)"
         )
 
-    # 4. env 变量文档化 (N197/TD-334 补充)
+    # 2. env 变量文档化 (N197/TD-334 补充)
     env_tpl = parse_env_template(root / ".env.example")
     env_reads = collect_env_reads(root)
-    # 4a. 代码读取但 .env.example 未声明 (排除系统/内部白名单)
+    # 2a. 代码读取但 .env.example 未声明 (排除系统/内部白名单)
     for v in sorted(env_reads - env_tpl - SYS_ENV_WHITELIST):
         issues.append(f"代码读取 env 变量 {v} 但 .env.example 未声明 (新增变量须文档化)")
 
     if issues:
-        print("[deps-sync] 依赖清单漂移 (单源 pyproject.toml + uv.lock — 修复: 运行 uv export 重新生成导出清单):")
+        print("[deps-sync] 版本/配置文档漂移:")
         for it in issues:
             print(f"  ❌ {it}")
         if args.no_fail:
@@ -225,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         return 1
 
-    print("[deps-sync] OK: 导出清单与 pyproject.toml + uv.lock 一致")
+    print("[deps-sync] OK: 版本号与 env 文档一致")
     return 0
 
 

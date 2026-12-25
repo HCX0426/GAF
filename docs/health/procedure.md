@@ -279,7 +279,7 @@ npm audit
 
 ### D4. 库版本冲突检查
 - 对照 `.ai-memory/summaries/library-conflicts.md` 检查是否有新的冲突
-- 确认 `backend/requirements/base.txt` 与 `worker/requirements.txt` 的共享依赖（如 cryptography / opencv-python）版本范围是否一致
+- 确认 `pyproject.toml` 里没有同名包重复声明（如 `opencv-python` 与 `opencv-python-headless` 只能有一个）
 
 ---
 
@@ -676,7 +676,7 @@ cd D:\code\GAF
 - ❌ 收集失败（记录错误）
 
 ### K3. 生产依赖完整性
-- 确认 `backend/requirements/base.txt`、`worker/requirements.txt` 与 `uv.lock` 同步（`python scripts/hooks/check_deps_sync.py`）
+- 确认 `pyproject.toml` 与 `uv.lock` 同步（`uv lock --check` + `python scripts/hooks/check_deps_sync.py`）
 - 确认 `frontend/package.json` 的 dependencies 完整（无 missing）
 
 ---
@@ -781,7 +781,7 @@ rg 'qa/[a-z-]+' docs/architecture/features-overview.md
 rg '/ws/[a-z/]+' docs/ | Select-String -NotMatch '已删除|legacy'
 # ④ hook 数量/检查项 vs .pre-commit-config.yaml + gaf_governance_batch.py CHECKS
 rg 'id: ' .pre-commit-config.yaml
-# ⑤ 版本号 vs package.json / requirements/*.txt / app_info.py APP_VERSION
+# ⑤ 版本号 vs pyproject.toml / package.json / app_info.py APP_VERSION
 rg -n 'React [0-9]|版本必须|^\|.*[0-9]\.[0-9]' docs/reference/tech-stack.md   # 只看版本表 / 兼容性约束行；依赖清单表头不含版本号，命中属于正常
 # ⑥ 状态枚举 vs models / serializers 定义
 rg 'enum|枚举' docs/business/ | Select-String -Pattern 'status|State'
@@ -789,7 +789,7 @@ rg 'enum|枚举' docs/business/ | Select-String -Pattern 'status|State'
 
 - ✅ 抽查项全部与代码一致
 - ❌ 文档事实断言 ≠ 代码 = 文档漂移 → 修正文档；若系代码改动未同步文档，登记 doc-code 断链
-- 依据权威源：`INSTALLED_APPS` / 各 app `urls.py` / `backend/config/app_info.py` / `.pre-commit-config.yaml` + `gaf_governance_batch.py CHECKS` / `package.json`+`requirements/*.txt` / models+serializers
+- 依据权威源：`INSTALLED_APPS` / 各 app `urls.py` / `backend/config/app_info.py` / `.pre-commit-config.yaml` + `gaf_governance_batch.py CHECKS` / `pyproject.toml`+`package.json` / models+serializers
 
 ### M7. Git 冲突标记残留扫描
 > **新增于 2026-08-28**：`docs/reference/performance-baseline.md` 残留未解决的 `<<<<<<< Updated upstream` 合并/stash 冲突标记被提交（已于 2026-08-28 清理并合并两侧时间线）
