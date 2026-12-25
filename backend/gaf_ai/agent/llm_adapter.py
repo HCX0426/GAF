@@ -1,9 +1,17 @@
 """LLM adapter — bridges GAF's 4-level fallback config to LangChain ChatOpenAI."""
 import logging
 
+import httpx
 from langchain_openai import ChatOpenAI
 
 logger = logging.getLogger(__name__)
+
+#: 三个降级档共用一个不读环境代理的 http 客户端。httpx 默认 ``trust_env=True``，
+#: Windows 上 ``HTTP_PROXY`` / ``HTTPS_PROXY`` 会把环回请求也送进代理，症状是
+#: 「本机网关明明起了，Agent 却连不上」。``qa_llm_client.OpenAIClient`` 已经传了
+#: ``trust_env=False``，这里不跟上的话同一份配置会在两套客户端上一好一坏。
+#: 连接池跨调用复用，比每次新建省掉 TLS/握手准备。
+_NO_PROXY_HTTP = httpx.Client(trust_env=False, timeout=httpx.Timeout(60.0, connect=10.0))
 
 
 def build_agent_llm() -> ChatOpenAI:
@@ -48,6 +56,7 @@ def build_agent_llm() -> ChatOpenAI:
             base_url=normalize_llm_base_url(config.api_base) or None,
             temperature=0.3,
             max_tokens=1024,
+            http_client=_NO_PROXY_HTTP,
         ))
         logger.debug("Agent LLM: preferred level configured (model=%s)", config.default_model)
 
@@ -62,6 +71,7 @@ def build_agent_llm() -> ChatOpenAI:
             base_url=normalize_llm_base_url(_settings_get('LLM_BACKUP_BASE_URL')) or None,
             temperature=0.3,
             max_tokens=1024,
+            http_client=_NO_PROXY_HTTP,
         ))
         logger.debug("Agent LLM: backup level configured")
 
@@ -77,6 +87,7 @@ def build_agent_llm() -> ChatOpenAI:
             base_url=local_base,
             temperature=0.3,
             max_tokens=1024,
+            http_client=_NO_PROXY_HTTP,
         ))
         logger.debug("Agent LLM: local level configured (base=%s)", local_base)
 
