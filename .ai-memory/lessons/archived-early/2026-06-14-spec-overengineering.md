@@ -8,7 +8,7 @@ symptom:
 - scope-creep
 solution: v9 限行 + 零和博弈（删 1 加 1）
 related_files:
-- .trae/rules/project_rules.md
+- rules/project_rules.md
 created_by: AI
 priority: medium
 diff_keywords: ["spec", "overengineering", "scope-creep", "line-limit"]

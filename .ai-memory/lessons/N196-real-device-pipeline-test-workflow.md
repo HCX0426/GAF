@@ -17,7 +17,7 @@ related_files:
   - worker/src/engine/nodes/template_match.py
   - .ai-memory/lessons/N195-transparent-png-alpha-mask-bug.md
   - .ai-memory/lessons/N191-schema-unification-data-flow-checklist.md
-  - .trae/rules/env-hardrules.md
+  - rules/env-hardrules.md
   - .ai-memory/lessons/N133-emulator-control-gap.md
 ---
 

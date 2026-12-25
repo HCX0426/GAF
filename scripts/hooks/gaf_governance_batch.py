@@ -83,7 +83,11 @@ from pathlib import Path
 CHECKS: list[tuple[str, str, list[str], str]] = [
     ("bootstrap.check_session_active", "main", ["--check"], "session active"),
     ("bootstrap.sync_ai_memory", "main", [], "sync_ai_memory"),
-    ("hooks.check_3step_evidence", "main", [], "3-step evidence"),
+    # 2026-12-25 摘除 check_3step_evidence：它的核心判据「当天必须建
+    # .ai-memory/evidence/active/<date>-<task>/」已无规则来源（rules/project_rules.md
+    # 只剩「大阶段完成必跑 3 步验证」，没有每日证据目录要求），实际效果是每次
+    # commit 都要先补一个占位目录才放行。占位符扫描已并入 check_evidence_completeness
+    # （同一批 active/ 目录，读一次文件同时判存在性/大小/占位符），脚本保留供手动跑。
     ("hooks.check_lessons_updated", "main", [], "lessons front-matter"),
     # 2026-12-24 摘除：check_spec_consistency / check_tier_alignment 恒返回 0
     # （前者只对 docs/specs/legacy-trae/ 打印 ⚠️，后者是纯提示），挂在热路径上
@@ -105,7 +109,10 @@ CHECKS: list[tuple[str, str, list[str], str]] = [
     ("bootstrap.scan_scripts_vs_readme", "main", ["--check"], "scripts-readme"),
     # --- TD-377 已折叠 6 hook（auto-archive/spec-id-collision/evidence-completeness/
     #     B2-evidence/spec-context/code-rules），细节见 pre-commit-stages.md §1。
-    ("bootstrap.auto_archive_specs", "main", [], "auto-archive specs"),
+    # 2026-12-25 摘除 bootstrap.auto_archive_specs：main() 四条返回路径全是 return 0
+    # （无失败信号），却会在 commit 过程中 shutil.move 把 spec 移进 archived/<YYYY-MM>/
+    # —— 热路径上「从不拦、只会改工作树」的组合最差。脚本保留，归档改为手动跑
+    # `python scripts/bootstrap/auto_archive_specs.py --plan` 确认后再执行。
     ("hooks.check_spec_id_collision", "main", [], "spec-id collision"),
     ("hooks.check_evidence_completeness", "main", [], "evidence completeness"),
     ("hooks.check_big_change_hook", "main", [], "B2 evidence"),

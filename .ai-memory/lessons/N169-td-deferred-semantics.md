@@ -4,7 +4,7 @@ symptom: [tech-debt, deferred, wait-for-user, semantics]
 solution: TD "延后" 语义 = 做完上一个 spec/类别后立即接着做, 不是等用户指令; AI 主动按优先级接修
 diff_keywords: [tech-debt, deferred, wait-for-user]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - docs/project-status.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/yn-matrices/_workflow-commit.md

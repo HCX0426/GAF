@@ -4,8 +4,7 @@ symptom: [workflow, subagent, efficiency, context-bloat, parallel-delegation]
 solution: 长任务（≥5 子任务）应主动评估独立性并分拆给 subagent 并行执行，主上下文只做依赖链 + 最终验证 + commit。判定标准：子任务数 ≥3 且互相独立 → 并行；单子任务涉及 ≥2 文件协调 → 委托；大量 Read 调查 → search subagent；有依赖 → 主做依赖链。
 diff_keywords: ["project", "rules", "project_rules", "skill", "yn", "matrices", "yn-matrices", "workflow", "subagent", "efficiency", "context-bloat", "parallel-delegation"]
 related_files:
-  - .trae/rules/project_rules.md
-  - .trae/skills/dispatching-parallel-agents/SKILL.md
+  - rules/project_rules.md
   - .ai-memory/meta/yn-matrices.md
 created_by: AI
 priority: high

@@ -3,7 +3,6 @@ date: 2026-08-28
 symptom: [skip-orchestrator-load, missing-decision-tree, no-task-type-judgement, conversation-start-discipline]
 solution: 每次对话起始必须先加载 gaf-orchestrator 判定 task_type（2026-08-27 用户决策强制）；再按分支 L2/L3 加载 skill + KB，否则入口纪律缺失会连带收尾（沉淀/反思）纪律一起丢
 related_files:
-  - .trae/skills/gaf-orchestrator/SKILL.md
   - rules/project_rules.md
 created_by: AI
 priority: high

@@ -5,8 +5,7 @@ solution: L1/L2 只加载索引不加载教训内容是 AI 重复犯错的根因
 related_files:
   - .ai-memory/meta/ai-operating-handbook.md
   - .ai-memory/meta/failure-modes.md
-  - .trae/skills/gaf-orchestrator/SKILL.md
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
 created_by: AI
 priority: high
 n_id: N164

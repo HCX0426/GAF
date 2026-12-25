@@ -4,7 +4,7 @@ symptom: [unnecessary-user-prompt, architecture-deferral, askuserquestion-abuse,
 solution: 自决不推卸家族合并 (N161+N163)。(1) 架构方案 A/B/C 由 AI 基于规则标准 (归一化/激进重构/长期最优) 直接决策，不用 AskUserQuestion；计划内任务 (spec ⏳/🔄) 完成后立即推进不停下；AskUserQuestion 仅用于规则未覆盖歧义/不可逆授权/真等价方案。(2) 优先级排序 + 任务顺序由 AI 基于规则标准 (P0>P1>P2>P3 + 依赖 + 改动量) 直接决策；审计完成后立即处理最高优先级不停下问；禁止"要我处理 X 吗"提问。
 diff_keywords: ["project", "rules", "project_rules", "n151", "architecture", "first", "for", "major", "changes", "n151-architecture-first-for-majo", "n159", "long"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/lessons/N151-architecture-first-for-major-changes.md
   - .ai-memory/lessons/N159-long-task-subagent-delegation.md
   - .ai-memory/lessons/N126-honest-status-audit.md

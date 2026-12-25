@@ -10,7 +10,7 @@ symptom: [single-point-investigation, act-before-evaluate, code-layer-root-cause
 solution: bug 排查启动阶段必跑"链路归一化评估 + 三维根因评估"思维链检查点 — 动手前评估 fail 节点上下游归一化, TD 登记必填三维根因 (代码层 + 工作流层 + 规则层), 节点观测性硬约束 (错误日志 + 上下文追溯, 禁止静默吞错), 测试覆盖盲区反思 (写测试前必问为什么没覆盖)
 diff_keywords: [root-cause, three-dimensional, single-point, debug-log, node-observability, test-coverage-blindspot]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/ai-operating-handbook.md
   - .ai-memory/meta/yn-matrices/archived-yn-matrices/_workflow-reflection.md

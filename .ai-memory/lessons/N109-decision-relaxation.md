@@ -4,10 +4,9 @@ symptom: [ai-decision-blocked, plan-known-still-asks, user-fatigue, n109, workfl
 solution: '改 project_rules.md §3.5 大幅缩小授权范围: 仅跨大阶段合并/重写 history/删 branch/stash drop 仍需授权; 计划内任务 (P1/P2 已在 pending-roadmap.md 列出) AI 全自决: 选任务/拆子任务/创建文件/修改代码/写教训/commit'
 diff_keywords: ["project", "rules", "project_rules", "architecture", "mistakes", "architecture-mistakes", "failure", "modes", "failure-modes", "skill", "n108", "commit"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/summaries/architecture-mistakes.md
   - .ai-memory/meta/failure-modes.md
-  - .trae/skills/gaf-orchestrator/SKILL.md
   - .ai-memory/_archive/lessons-retired/N108-commit-rule-relaxation.md
 created_by: AI
 priority: high

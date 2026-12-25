@@ -297,8 +297,10 @@ npx tsc -b --noEmit   # 类型检查 (修改 .tsx 后必跑)
 - **条数与分流**：见 `docs/architecture/cross-cutting/pre-commit-stages.md` §3。
   原 `sync_skills` 检查已于 2026-12-22 随 `.skills/` 迁移删除。
 - **commit 热路径无 advisory 项**：2026-12-24 起 `--warn` 降级段与参数机制已删除——`check_session_active` /
-  `check_3step_evidence` / `check_claimed_rules` 升为硬拦（它们失败就是真问题），
+  `check_claimed_rules` 升为硬拦（它们失败就是真问题），
   `check_doc_path_drift` 连同另两项纯文档校验挪到 pre-push。热路径失败即拒绝 commit。
+  `check_3step_evidence` 2026-12-25 移出热路径（其「每日证据目录」判据已无规则来源，
+  占位符扫描并入 `check_evidence_completeness`），脚本保留供手动跑。
 - **后端 ruff/mypy 不走 pre-commit**：钩子已摘，原因、手动跑的命令与接回方式见
   `docs/architecture/cross-cutting/pre-commit-stages.md` §4。
 - **本仓没有 `precommit-manifest.json`**：2026-12-24 删除了这份空壳（`checks: []`、无 `build`）

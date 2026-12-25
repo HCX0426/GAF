@@ -4,8 +4,7 @@ symptom: [skill, rules, drift, documentation-sync, n95, lesson-router]
 solution: Add bidirectional validation between SKILL.md and project_rules.md sections; run sync_skills.py --check before commit.
 diff_keywords: ["skill", "project", "rules", "project_rules", "drift", "documentation-sync", "n95", "lesson-router"]
 related_files:
-  - .trae/skills/gaf-lesson-router/SKILL.md
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
 created_by: AI
 level: L1
 n_id: N30

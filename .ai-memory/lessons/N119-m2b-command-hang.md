@@ -29,8 +29,7 @@ solution: "AI MUST follow N119 command patterns:\n1. **git commands** — always
   \ — always use `-m \"...\"` (PowerShell 5 does not auto-close vim)\n"
 diff_keywords: ["user", "reports", "conda", "run", "gaf", "python", "scripts", "hang", "waiting", "for", "manual", "stop"]
 related_files:
-- .trae/rules/project_rules.md
-- .trae/skills/gaf-reflect-and-evolve/SKILL.md  # 已失效: 该技能已随 .skills/ 删除, 现正文在 dev-skills/docs/code-standards.md「任务反思分级清单」
+- rules/project_rules.md
 - .ai-memory/meta/failure-modes.md
 created_by: AI
 level: L1

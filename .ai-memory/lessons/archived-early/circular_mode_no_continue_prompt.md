@@ -9,7 +9,7 @@ symptom: 循环模式下每个 spec 完成后 AI 问"继续?" — 违反 N166 �
 solution: 循环模式下 AI 主动接修下一个 TD/spec 直到用户叫停或 L3-4 终止条件, 不应问"继续?"; spec 全部 ✅ 后默认停下报告 + 等用户指令 (非循环模式)
 related_files:
 - .ai-memory/meta/ai-operating-handbook.md
-- .trae/rules/project_rules.md
+- rules/project_rules.md
 diff_keywords: ["circular-mode", "no-continue", "loop-mode", "n166"]
 ---
 

@@ -10,7 +10,7 @@ symptom: [td-fix-direction-reversed, 41-percent-wontfix-rate, td-registration-no
 solution: TD 登记必填 "修复方案验证" 字段 — 至少 1 个 grep 命令验证修复方向 (避免 TD-129/130 反转重演); 41% wontfix 率说明 TD 登记时未充分盘点现有实现
 diff_keywords: [td-fix, fix-verification, grep-check, wontfix]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/meta/ai-operating-handbook.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/yn-matrices/archived-yn-matrices/_workflow-spec.md

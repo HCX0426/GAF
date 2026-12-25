@@ -10,6 +10,9 @@ Validation rules:
   - Missing file → ERROR + exit 1.
   - Empty file (0 bytes) → ERROR + exit 1.
   - File < 50 bytes → WARNING (does not block).
+  - Unfilled placeholder (``TODO`` / ``[fill in]`` / ``xxx`` / ``lorem ipsum``)
+    → ERROR + exit 1. 2026-12-25 从 check_3step_evidence 并入：两者扫的是同一批
+    目录，占位符判据不该再走第二个 hook（3step 已从 CHECKS 摘除）。
   - Allowlist (``.ai-memory/evidence/.incomplete-allowlist``) skips
     specified dirs (legacy transition, one dir name per line).
 
@@ -38,6 +41,7 @@ if str(_SCRIPTS_DIR) not in _sys.path:
 import _encoding_safe  # noqa: E402,F401  (must be first; reconfigures stdout to UTF-8)
 
 import argparse  # noqa: E402
+import re  # noqa: E402
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
 
@@ -54,6 +58,19 @@ REQUIRED_FILES = (
 
 # Files below this size are flagged as suspiciously short (warning only).
 MIN_CONTENT_BYTES = 50
+
+# 占位符：AI 常写进模板后忘记替换（原 check_3step_evidence.PLACEHOLDER_PATTERNS）。
+PLACEHOLDER_PATTERNS = (
+    re.compile(r"TODO", re.IGNORECASE),
+    re.compile(r"\[fill in\]", re.IGNORECASE),
+    re.compile(r"\bxxx\b", re.IGNORECASE),
+    re.compile(r"lorem ipsum", re.IGNORECASE),
+)
+
+
+def _find_placeholders(text: str) -> list[str]:
+    """Return the placeholder phrases present in ``text``."""
+    return [p.pattern for p in PLACEHOLDER_PATTERNS if p.search(text)]
 
 
 def _load_allowlist(path: Path) -> set[str]:
@@ -130,10 +147,14 @@ def _check_dir(dir_path: Path, *, verbose: bool) -> dict[str, list[str]]:
         size = target.stat().st_size
         if size == 0:
             errors.append(f"  ❌ empty (0 bytes): {name}")
+            continue
         elif size < MIN_CONTENT_BYTES:
             warnings.append(
                 f"  ⚠️  small ({size} bytes < {MIN_CONTENT_BYTES}): {name}"
             )
+        found = _find_placeholders(target.read_text(encoding="utf-8", errors="replace"))
+        if found:
+            errors.append(f"  ❌ placeholders still present: {name}: {found}")
         if verbose:
             print(f"    {name}: {size} bytes")
     return {"errors": errors, "warnings": warnings}

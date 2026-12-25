@@ -6,11 +6,7 @@ symptom: [task-failure-no-auto-diagnosis, diagnosis-skill-not-loaded, pipeline-n
 solution: "pipeline-task-diagnosis 仅在 gaf-orchestrator bug_fix 分支条件引用, 规则层无 L0 硬约束强制 AI 在任务失败时自动加载诊断。需 L0 硬约束: 对话出现失败关键词 / 日志含 pipeline 错误码时, 必须调用 Skill(name='pipeline-task-diagnosis'), 即使任务分类为 new_feature/refactor/documentation 也适用。"
 diff_keywords: ["pipeline-task-diagnosis", "diagnosis", "node-fail", "NODE_TIMEOUT", "TEMPLATE_NOT_FOUND", "env-hardrules", "load_when"]
 related_files:
-  - .trae/rules/env-hardrules.md
-  - .trae/skills/pipeline-task-diagnosis/SKILL.md
-  - .trae/skills/gaf-orchestrator/SKILL.md
-  - .trae/skills/gaf-reflect-and-evolve/SKILL.md  # 已失效: 该技能已随 .skills/ 删除, 现正文在 dev-skills/docs/code-standards.md「任务反思分级清单」
-  - .trae/skills/gaf-knowledge-base/SKILL.md
+  - rules/env-hardrules.md
 created_by: AI
 priority: high
 ---

@@ -10,7 +10,7 @@ symptom: [governance-necessity-misjudged, ai-led-dev-vs-agent-framework-confusio
 solution: '"AI 主导开发" 模式的治理复杂度 ≈ AI agent 框架复杂度, 这是开发模式内在需求, 不是过度治理; N178 A3 过度治理判定需区分 "AI 自我治理" (必需) vs "治理形式化" (应精简)'
 diff_keywords: ["project", "rules", "project_rules", "failure", "modes", "failure-modes", "refactor", "dimensions", "_refactor-dimensions", "ai", "operating", "handbook"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/yn-matrices/_refactor-dimensions.md
   - .ai-memory/meta/ai-operating-handbook.md

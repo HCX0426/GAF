@@ -22,8 +22,7 @@ related_files:
 - scripts/tests/test_layer_benchmark.py
 - .gitignore
 - .ai-memory/meta/failure-modes.md
-- .trae/skills/gaf-orchestrator/SKILL.md
-- .trae/rules/project_rules.md
+- rules/project_rules.md
 created_by: AI
 date: 2026-06-16
 last_updated: 2026-06-16

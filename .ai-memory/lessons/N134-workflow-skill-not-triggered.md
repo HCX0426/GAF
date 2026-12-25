@@ -23,9 +23,7 @@ solution: '1. Round 3 reflection executed per §3.2 ①-⑤ + ㉑-㉔ (see audit
 priority: high
 diff_keywords: ["user", "pointed", "out", "that", "throughout", "commit", "audit-fix", "conversation", "gaf-orchestrator"]
 related_files:
-- .trae/skills/gaf-orchestrator/SKILL.md
-- .trae/skills/gaf-lesson-router/SKILL.md
-- .trae/rules/project_rules.md
+- rules/project_rules.md
 cross_refs:
 - N109
 - N113

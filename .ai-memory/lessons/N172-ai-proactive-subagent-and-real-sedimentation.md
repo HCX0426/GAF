@@ -10,11 +10,10 @@ symptom: [serial-processing-independent-tds, fake-sedimentation, user-fatigue-fr
 solution: 剩余 ≥2 独立 TD 主动用 Task 工具并行 subagent (search 评估/general_purpose_task 修复); "应该沉淀" = 立即调用工具写文档非口头修辞; 沉淀完成必列文件路径 evidence
 diff_keywords: ["project", "rules", "project_rules", "ai", "operating", "handbook", "ai-operating-handbook", "failure", "modes", "failure-modes", "autonomy", "_ai-autonomy"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/meta/ai-operating-handbook.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/yn-matrices/archived-yn-matrices/_ai-autonomy.md
-  - .trae/skills/dispatching-parallel-agents/SKILL.md
 ---
 
 

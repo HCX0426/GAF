@@ -12,7 +12,7 @@ solution: AI 对话期间临时脚本 (_temp_*.py / _commit_msg.txt / _test_*.py
 diff_keywords: ["trash", "temp-file", "staging", "gitignore", "manifest"]
 related_files:
 - .gitignore
-- .trae/rules/project_rules.md
+- rules/project_rules.md
 l2_candidate: true
 created_by: AI
 level: L1

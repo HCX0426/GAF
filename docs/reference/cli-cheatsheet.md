@@ -92,7 +92,7 @@ python dev-skills/scripts/gate.py --manifest gate-manifest.json --ci     # CI �
 python scripts/bootstrap/check_session_active.py --create
 python scripts/bootstrap/check_session_active.py --check
 
-# check_3step_evidence.py: 验证 3 步 evidence 完整 (M0.J)
+# check_3step_evidence.py: 验证 3 步 evidence 完整 (M0.J)；2026-12-25 起不在 commit 热路径，手动跑
 python scripts/hooks/check_3step_evidence.py
 
 # check_lessons_updated.py: lessons frontmatter 校验 (M0.B)

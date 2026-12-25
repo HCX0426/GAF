@@ -15,7 +15,7 @@ symptom:
 solution: "所有脚本执行必加 Measure-Command; 输出时对照性能基线 (单 hook < 1s / commit < 5s); 异常则分析瓶颈 + 优化; batch 脚本优先 import 而非 subprocess; 每个 spec/plan 完成后必测用时 (start_ts/end_ts) 对照规模基线, 超基线跑根因 6 项检查"
 diff_keywords: ["project", "rules", "project_rules", "ai", "operating", "handbook", "ai-operating-handbook", "gaf", "governance", "batch", "gaf_governance_batch", "pre"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/meta/ai-operating-handbook.md
   - scripts/hooks/gaf_governance_batch.py
   - .pre-commit-config.yaml

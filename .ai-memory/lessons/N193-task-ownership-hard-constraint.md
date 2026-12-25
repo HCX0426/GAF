@@ -7,7 +7,7 @@ symptom: [kb:task-ownership-hard-constraint, N193, L0-missing, spec-completion]
 solution: "当前任务中发现的所有问题必须立即纳入当前 spec (新增 task 或扩展现有 task), 不得作为遗留建议抛给用户; spec 全部 ✅ ≠ 任务完成 (任务完成 = spec 全部实现 AND 发现的问题全部处理); 超出范围的优化必须在 spec 已知限制段显式记录"
 diff_keywords: [task-ownership, hard-constraint, spec-completion]
 related_files:
-  - .trae/rules/env-hardrules.md
+  - rules/env-hardrules.md
   - .ai-memory/meta/failure-modes.md
   - docs/specs/archived/2026-07/2026-07-27-dual-debug-perspective-fixes.md
 created_by: AI

@@ -17,7 +17,7 @@ related_files:
 - scripts/hooks/check_lessons_updated.py
 - scripts/lessons/promote_lessons.py
 - scripts/tests/test_gaf_commit_wrapper.py
-- .trae/rules/project_rules.md
+- rules/project_rules.md
 - .ai-memory/meta/docs-index.md
 created_by: AI
 priority: medium

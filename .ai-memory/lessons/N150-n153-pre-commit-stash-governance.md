@@ -10,7 +10,7 @@ related_files:
   - scripts/hooks/check_lessons_updated.py
   - scripts/hooks/check_3step_evidence.py
   - scripts/hooks/check_git_status_after_hook.py
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - docs/archive/tech-debt-README.md
 created_by: AI
 priority: high

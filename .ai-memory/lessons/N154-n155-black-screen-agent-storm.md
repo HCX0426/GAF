@@ -10,7 +10,7 @@ related_files:
   - backend/device_bridge/platforms/windows/_adb_screenshot.py
   - worker/src/devices/health_checker.py
   - worker/src/monitor/manager.py
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
 created_by: AI
 merged_n_ids: [N154, N155]
 level: L1

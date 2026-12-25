@@ -10,7 +10,7 @@ symptom: §2.0.5 修改四维度评估不够全面，缺少性能/安全/维护�
 solution: 升级 §2.0.5 为七维度评估（架构长远性/全局归一化/新旧兼容/现有业务完善/性能资源优化/安全合规加固/长期维护成本），创建 yn-matrices/_refactor-dimensions.md Y/N 矩阵
 diff_keywords: ["project", "rules", "project_rules", "ai", "operating", "handbook", "ai-operating-handbook", "failure", "modes", "failure-modes", "refactor", "dimensions"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/meta/ai-operating-handbook.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/yn-matrices/_refactor-dimensions.md

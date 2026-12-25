@@ -4,11 +4,10 @@ symptom: [n111, command-timeout, blocking-run, no-output, no-error, terminal-stu
 solution: '6 步超时应对: 5 段判别 → CheckCommandStatus → 0 输出 StopCommand → 报原因 → 异步 → 换方式继续 (拆分/异步/子agent/降级/换工具/根因修复). 主动结束 ≠ 失败 = 自决能力; 杀命令后必换方式继续, 不放弃任务目标'
 diff_keywords: ["project", "rules", "project_rules", "architecture", "mistakes", "architecture-mistakes", "failure", "modes", "failure-modes", "ai", "autonomy", "_ai-autonomy"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/summaries/architecture-mistakes.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/yn-matrices/archived-yn-matrices/_ai-autonomy.md
-  - .trae/skills/gaf-orchestrator/SKILL.md
   - .ai-memory/lessons/N105-commit-bypass-rollback.md
   - .ai-memory/lessons/N109-decision-relaxation.md
 created_by: AI

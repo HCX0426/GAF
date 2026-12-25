@@ -10,7 +10,7 @@ symptom: spec 全部完成后 AI 停下等用户；用户对话中的工作模�
 solution: 新增 L3 持续评估循环（spec ✅ 后扫描 6 评估源→[A/B/C] 分级→[A] 开 spec→循环到终止条件）+ 沉淀纪律（用户要求当轮沉淀到 rules/handbook/lessons/yn-matrices）
 diff_keywords: [evaluation-loop, loop-review, idle]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/meta/ai-operating-handbook.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/yn-matrices/archived-yn-matrices/_workflow-spec.md

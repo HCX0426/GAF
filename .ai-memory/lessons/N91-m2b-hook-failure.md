@@ -8,7 +8,6 @@ symptom:
 solution: '14 hook ID → 修复命令映射表 + 6 步排查流程 + 重试 ≤ 2 次; M3.B: B2 大修改 3 门槛预处置 (evidence + spec-context + B2 --acknowledge) + GAF_SKIP_DOC_SYNC=1 env var'
 diff_keywords: ["skill", "pre-commit"]
 related_files:
-- .trae/skills/gaf-reflect-and-evolve/SKILL.md  # 已失效: 该技能已随 .skills/ 删除, 现正文在 dev-skills/docs/code-standards.md「任务反思分级清单」
 - .ai-memory/meta/failure-modes.md
 - scripts/e2e/run_all.py
 - scripts/hooks/check_doc_code_sync.py

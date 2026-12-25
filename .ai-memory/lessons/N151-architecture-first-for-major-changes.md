@@ -4,9 +4,7 @@ symptom: [n151, architecture-first, major-changes, dual-implementation, minimiza
 solution: 大修改 (>500行/架构变更/跨模块/DB迁移/API契约) 必须从架构视角决策 — 先盘点真实状态 (数据/FK/schema/调用点) → 识别双套并存反模式 → 产出 A/B/C 备选方案 (每个方案有架构依据) → 拒绝"保留两套各管一摊"和"最小化修补" → AI 自决同样适用 (N109/N113/N115/N127 自决权在大修改场景受架构视角约束)。
 diff_keywords: [architecture-first, dual-implementation, split-brain, major-change, minimization]
 related_files:
-  - .trae/rules/project_rules.md
-  - .trae/skills/gaf-orchestrator/SKILL.md
-  - .trae/skills/gaf-task-execution/SKILL.md
+  - rules/project_rules.md
   - .ai-memory/meta/failure-modes.md
   - .ai-memory/meta/yn-matrices.md
   - .ai-memory/summaries/architecture-mistakes.md

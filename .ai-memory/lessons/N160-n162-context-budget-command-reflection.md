@@ -4,7 +4,7 @@ symptom: [context-overflow, conversation-reset, e2e-trial-and-error, verbose-pyt
 solution: 工具使用纪律家族合并 (N160+N162)。(1) 单阶段执行中主动控制上下文消耗：pytest 用 -q 非 -v；E2E 调试 ≤ 2 轮（诊断脚本一次性 dump）；大文件用 offset+limit；≥ 15 轮提示新开对话；根本解法是 N159 子 agent 分发。(2) AI 用错命令必须反思根因+替代+防错；spec 执行中发现范围外问题必追加到"范围外关注"段；标阶段 ✅ 前必跑 3 项验证 (单元+全量回归+E2E)。
 diff_keywords: ["project", "rules", "project_rules", "n159", "long", "task", "subagent", "delegation", "n159-long-task-subagent-delegati", "n156", "n147", "test"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
   - .ai-memory/lessons/N159-long-task-subagent-delegation.md
   - .ai-memory/lessons/N156-n147-test-before-understand.md
   - .ai-memory/lessons/N126-honest-status-audit.md

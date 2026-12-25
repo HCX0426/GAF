@@ -6,7 +6,7 @@ symptom: [spec-placement, doc-governance, skill-vs-spec-boundary]
 solution: 创建 spec 文档前未检查文档分层规则，错误放入 Skill 目录
 diff_keywords: ["project", "rules", "project_rules", "spec-placement", "doc-governance", "skill-vs-spec-boundary"]
 related_files:
-  - .trae/rules/project_rules.md
+  - rules/project_rules.md
 created_by: AI
 priority: high
 ---

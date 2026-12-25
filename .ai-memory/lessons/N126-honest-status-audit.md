@@ -19,7 +19,7 @@ related_files:
 - docs/architecture/optimal-solution.md
 - worker/src/engine/nodes/color_detect.py
 - worker/src/engine/nodes/feature_match.py
-- .trae/rules/project_rules.md
+- rules/project_rules.md
 created_by: AI
 level: L1
 n_id: N126

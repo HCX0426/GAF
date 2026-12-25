@@ -1,7 +1,7 @@
 ---
 summary: Pre-commit Hook Stages 治理文档（GAF 增量；hook 清单以配置文件为准）
 applies_to: ['pre-commit', 'tooling', 'workflow']
-last_updated: 2026-12-24
+last_updated: 2026-12-25
 ---
 
 # Pre-commit Hook Stages 治理 (GAF 增量)
@@ -30,8 +30,11 @@ pre-commit 的 `language: python` 每调一个 hook 建一个 managed venv，单
 - **`gaf-git-status-check` 必须最后跑**（N105）。它捕获 hook 误改 working tree 造成的
   MM/MD/AM/AD；折叠进 batch 的话，batch 内前序检查的合法写操作会被误判成脏状态。
   注册顺序见 `.pre-commit-config.yaml`。
-- **tree-modifying regen**（`sync_ai_memory` / `auto_archive_specs`）必须留在 commit 热路径，
-  挪到 post-commit 会产生未推送的漂移。
+- **tree-modifying regen** `sync_ai_memory` 必须留在 commit 热路径，挪到 post-commit 会产生
+  未推送的漂移。`auto_archive_specs` 2026-12-25 已从热路径摘除：它的 `main()` 四条返回
+  路径全是 `return 0`（从不拦 commit），却会在提交过程中 `shutil.move` 把 spec 移进
+  `archived/<YYYY-MM>/`——「从不拦、只改工作树」是热路径上最差的组合。归档改为手动跑
+  `python scripts/bootstrap/auto_archive_specs.py --plan` 看计划、确认后再执行。
 
 ## 3. 检查条数与分流（TD-377 option B）
 

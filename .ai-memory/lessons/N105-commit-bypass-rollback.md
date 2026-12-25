@@ -15,8 +15,7 @@ related_files:
 - scripts/bootstrap/sync_ai_memory.py
 - scripts/bootstrap/sync_docs_index.py
 - .ai-memory/meta/failure-modes.md
-- .trae/rules/project_rules.md
-- .trae/skills/gaf-reflect-and-evolve/SKILL.md  # 已失效: 该技能已随 .skills/ 删除, 现正文在 dev-skills/docs/code-standards.md「任务反思分级清单」
+- rules/project_rules.md
 created_by: AI
 priority: high
 level: L1
