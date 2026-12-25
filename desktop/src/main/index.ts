@@ -10,7 +10,7 @@ import { createTray } from './tray';
 import { registerIpcHandlers } from './ipc';
 import { installLogTee, logLine } from './log';
 import { loadConfig } from './config';
-import { createUpdater, updaterAvailable, type Updater } from './updater';
+import { createUpdater, latestSnapshotDb, updaterAvailable, type Updater } from './updater';
 import {
   getBackendPort,
   registerBackendCleanup,
@@ -61,7 +61,16 @@ async function bootstrap(): Promise<void> {
     await startBackend();
   } catch (err) {
     // 后端起不来就没有可用界面: 给可读错误而不是一个白窗口
-    const message = err instanceof Error ? err.message : String(err);
+    const base = err instanceof Error ? err.message : String(err);
+    // 升级完起不来的第一嫌疑是 `migrate`。升级前留过库快照的话，把还原路径直接
+    // 写进对话框 —— 用户不会知道 `GAF-update-snapshots` 这个目录存在，更不会想到
+    // 那是他唯一的回滚路径。
+    const snapshot = latestSnapshotDb();
+    const hint = snapshot
+      ? `\n\n上一次升级前的数据库快照:\n${snapshot}\n` +
+        `把它复制回 ${app.getPath('userData')}\\db.sqlite3 即可回滚到升级前。`
+      : '';
+    const message = base + hint;
     dialog.showErrorBox('GAF 启动失败', message);
     stopBackend();
     app.exit(1);

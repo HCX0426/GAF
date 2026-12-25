@@ -128,8 +128,29 @@ function saveLastDownloadAt(stamp: number): void {
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** 升级前快照放在 `userData` 旁边，不放进 `GAF_DATA_DIR` 里面 —— 否则会被下一次快照递归复制。 */
-function snapshotRoot(): string {
+export function snapshotRoot(): string {
   return path.join(path.dirname(app.getPath('userData')), 'GAF-update-snapshots');
+}
+
+/**
+ * 最近一份升级快照的库文件路径；没有快照返回 null。
+ *
+ * 导出给启动失败那条路用（`index.ts`）：升级完 `migrate` 挂掉时，用户眼前只有
+ * 一句「数据库初始化失败」，而唯一能救他的动作是「把这份文件拷回 `userData`」。
+ * 路径必须由代码算出来，不能让用户自己去翻目录。
+ */
+export function latestSnapshotDb(): string | null {
+  const root = snapshotRoot();
+  let names: string[];
+  try {
+    names = readdirSync(root).filter((entry) => entry.startsWith('snapshot-')).sort();
+  } catch {
+    return null;
+  }
+  const newest = names.at(-1);
+  if (!newest) return null;
+  const db = path.join(root, newest, 'db.sqlite3');
+  return existsSync(db) ? db : null;
 }
 
 /**
