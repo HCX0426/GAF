@@ -1,13 +1,14 @@
 {
   "name": "gaf-desktop",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "GAF 通用桌面自动化框架 - 桌面客户端",
   "main": "dist/main/index.js",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
+    "dev": "npm run build && electron .",
+    "build": "tsc -p tsconfig.json",
     "build:win": "npm run build && electron-builder --win",
-    "preview": "vite preview"
+    "release:win": "npm run build && electron-builder --win --publish always",
+    "start": "electron ."
   },
   "dependencies": {
     "electron-updater": "^6.3.9"
@@ -15,9 +16,6 @@
   "devDependencies": {
     "electron": "^33.3.1",
     "electron-builder": "^25.1.8",
-    "typescript": "~6.0.2",
-    "vite": "^8.0.12",
-    "vite-plugin-electron": "^0.28.8",
-    "vite-plugin-electron-renderer": "^0.14.7"
+    "typescript": "~6.0.2"
   }
 }
