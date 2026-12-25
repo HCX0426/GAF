@@ -302,10 +302,11 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 
 ## 6. 运行形态 × 服务必要性矩阵（与 overview §十五 同步）
 
-> **核心结论**：服务骨架（redis / backend / worker / frontend）在所有形态下都必需；
-> 可缩减的是调度、AI/LLM、打包（Electron）、守护进程（GafDaemon）这几类。
-> 代码事实：`scripts/gaf_daemon.py build_services()`（基础 4 服务；进程内调度器
-> 取代了原来的 celery 双进程）。
+> **核心结论**：发布形态是**单机安装包**（Electron 壳 + 便携 Python 运行时），
+> 只起 **backend 一个进程**，由它同源托管前端产物；redis 缺失时自动降级内存
+> channel layer。可缩减的是 redis、AI/LLM、GafDaemon 这几类。
+> 代码事实：`scripts/gaf_daemon.py build_services()`（`GAF_SERVE_MODE=static`
+> 时不起 frontend 服务；进程内调度器取代了原来的 celery 双进程）。
 
 ### 6.1 设备形态（设备 ≠ 进程）
 
@@ -321,20 +322,18 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 
 | 服务 | 进程 | 纯手动 | 多设备 | 无人值守 / 定时 | 可缩减性 |
 |------|------|:------:|:------:|:---------------:|----------|
-| **redis** | `redis-server :6379` | 必需 | 必需 | 必需 | 不可省（Channels WS layer + 缓存） |
+| **redis** | `redis-server :6379` | 可选 | 可选 | 可选 | 没装自动降级进程内 channel layer + 缓存；装了就多一份跨进程广播 |
 | **backend** | daphne `:8000` | 必需 | 必需 | 必需 | 不可省（含进程内调度器） |
-| **worker** | `python -m src` | 必需（派发后执行） | 必需（1 进程多设备） | 必需 | 不可省（执行载体） |
-| **frontend** | vite dev `:5173` | 必需（UI） | 必需 | 必需 | 可 `npm run build` 后静态托管，省 dev server |
+| **worker** | `python -m src` | 无独立进程 | 无独立进程 | 无独立进程 | `GAF_CELERY_MODE` 默认 `eager`，任务在 backend 进程内同步执行；仅当显式切到 celery 模式才需要 |
+| **frontend** | 静态产物经 daphne `:8000` 同源托管 | 无独立进程 | 无独立进程 | 无独立进程 | 发布形态默认；调试形态才起 vite dev `:5173` |
 | **AI/LLM + RAG** | gaf_ai app（进程内） | 可选 | 可选 | 可选 | 关 FeatureFlag / 不配 LLM key 即省 |
 | **GafDaemon** | `scripts/gaf_daemon.py` | 可选（推荐） | 可选（推荐） | 推荐 | 手动起服务可省 |
-| **Desktop Electron** | `desktop/` | 可选 | 可选 | 可选 | 浏览器访问即可，不打包 |
+| **Desktop Electron** | `desktop/` | 推荐 | 推荐 | 推荐 | 发布形态：负责拉起后端并回收；也可浏览器直接访问 `:8000` |
 
 ### 6.3 缩减建议
 
-1. **纯手动线性任务**：只留 **redis + backend + worker + frontend** 4 个进程；定时任务由
-   backend 进程内调度器承担，无需额外进程。
+1. **纯手动线性任务**：只留 **backend 1 个进程**（前端同源托管，任务 eager 执行）。
 2. **要定时/无人值守**：什么都不用加 —— 进程内调度器已按 `beat_schedule` 跑全部定时任务。
-3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、vite dev server（build 后静态托管）、
-   Electron 壳（浏览器访问）、GafDaemon（手动起服务）。
-4. **不可裁的骨架**：redis、backend、worker、frontend —— 这 4 个是所有形态的基础，
-   与设备数量无关。
+3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、redis（自动降级内存层，代价是
+   进程重启丢 WS 广播与缓存）、worker（eager 模式下不需要）、GafDaemon（装 Electron 后由壳代管）。
+4. **不可裁的骨架**：backend —— 其余都能由它代管或自动降级，与设备数量无关。
