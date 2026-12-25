@@ -7,8 +7,8 @@
     "dev": "npm run build && electron .",
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test \"test/*.test.mjs\"",
-    "build:win": "npm run build && electron-builder --win",
-    "release:win": "npm run build && electron-builder --win --publish always",
+    "build:win": "node scripts/link-runtime-deps.cjs && npm run build && electron-builder --win",
+    "release:win": "node scripts/link-runtime-deps.cjs && npm run build && electron-builder --win --publish always",
     "start": "electron ."
   },
   "dependencies": {

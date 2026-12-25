@@ -6,10 +6,11 @@ directories:
   output: release
   buildResources: resources
 
+npmRebuild: false
+
 files:
   - dist/**/*
   - resources/**/*
-  - "!node_modules"
 
 # 安装包内容 = Electron 壳 + 后端工程 + 前端产物 + 便携 Python 运行时。
 #
@@ -84,3 +85,4 @@ publish:
   provider: github
   owner: HCX0426
   repo: gaf
+  releaseType: release
