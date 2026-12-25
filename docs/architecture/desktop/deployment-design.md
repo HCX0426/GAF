@@ -208,11 +208,14 @@ cd d:\code\GAF\frontend; npm run dev
 | 服务 | 默认端口 | 可改的环境变量 |
 |------|---------|---------------|
 | 后端 HTTP | 8000 | `BACKEND_PORT` |
-| 前端 dev | 5173 | `FRONTEND_PORT` |
+| 前端 dev（调试形态才起） | 5173 | `FRONTEND_PORT` |
 | Redis（可选） | 6379 | `REDIS_URL` / `CHANNEL_LAYERS_PORT` |
 | HTTPS（可选） | 8443 | `HTTPS_PORT` |
 
-日常访问：浏览器打开 `http://localhost:5173`。桌面客户端（Electron）装好后直接开，等价。
+日常访问：**只有一个端口 `http://127.0.0.1:8000`**。发布形态下前端产物由 daphne
+同源托管，不需要第二个进程，也不需要 Node 运行时。桌面客户端（Electron）装好后
+直接开，等价。`5173` 只在调试形态下出现——那时 `GAF_SERVE_MODE=dev`，
+daemon 会额外拉起 vite dev server，改前端代码热更新。
 
 ---
 

@@ -914,11 +914,11 @@ desktop/
 |------|------|:-----------------:|:-----------:|:-------------:|----------|
 | **redis** | redis-server :6379 | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | 可省：探不到就降级为进程内 channel layer（`GAF_CHANNEL_LAYER=auto`，见 deployment-design §2.1.1） |
 | **backend** | daphne :8000 | ✅ 必需 | ✅ 必需 | ✅ 必需 | 不可省（含进程内定时调度） |
-| **worker** | `python -m src` | ✅ 必需（派发后执行） | ✅ 必需（1 进程多设备） | ✅ 必需 | 不可省（执行载体） |
-| **frontend** | vite dev :5173 | ✅ 必需（UI） | ✅ 必需 | ✅ 必需 | 可 `build` 后静态托管（省 dev server） |
+| **worker** | `python -m src` | 无独立进程 | 无独立进程 | 无独立进程 | `GAF_CELERY_MODE` 默认 `eager`，任务在 backend 进程内同步执行；仅显式切 celery 模式才需要独立进程 |
+| **frontend** | 静态产物经 daphne :8000 同源托管 | 无独立进程 | 无独立进程 | 无独立进程 | 发布形态默认；调试形态（`GAF_SERVE_MODE=dev`）才起 vite dev :5173 |
 | **AI/LLM + RAG** | gaf_ai app（进程内） | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ✅ FeatureFlag 关 / 不配 LLM key = 省 |
 | **GafDaemon** | `scripts/gaf_daemon.py` | ⚪ 可选（推荐） | ⚪ 可选（推荐） | ✅ 推荐 | ✅ 手动起服务可省 |
-| **Desktop Electron** | desktop/ | ⚪ 可选 | ⚪ 可选 | ⚪ 可选 | ✅ 浏览器访问即可，不打包 |
+| **Desktop Electron** | desktop/ | ✅ 发布形态 | ✅ 发布形态 | ✅ 发布形态 | 负责拉起后端并回收进程树；也可浏览器直接访问 :8000 |
 
 > 定时任务不再需要独立进程：`backend/gaf_core/inproc_scheduler.py` 在 backend 进程内按
 > `config/celery.py` 的 `beat_schedule` 执行全部 16 条定时任务，celery worker / celery beat
@@ -926,10 +926,10 @@ desktop/
 
 ### 15.3 缩减建议（按运行形态裁剪）
 
-1. **纯手动线性任务**：只保留 **backend + worker + frontend** 3 个进程（Redis 可选，缺了自动降级）；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（`python scripts/gaf_daemon.py start`）。
+1. **纯手动线性任务**：只保留 **backend 1 个进程**（前端同源托管，任务 eager 执行；Redis 可选，缺了自动降级）；不配 LLM key + 关 AI FeatureFlag；GafDaemon 可手动启动（`python scripts/gaf_daemon.py start`）。
 2. **无人值守/循环/夜间**：什么都不用加 —— 进程内调度器已按 `beat_schedule` 跑全部定时任务。
-3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、vite dev server（build 后静态托管）、Electron 壳（不打包）、GafDaemon（手动起服务）。
-4. **不可裁的骨架**：backend、worker、frontend —— 这 3 个是所有形态的基础，与单/多设备无关。Redis 只在需要跨进程推送时才装，单机单进程不需要。
+3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、vite dev server（仅调试形态要）、独立 worker 进程（eager 模式）、GafDaemon（装 Electron 后由壳代管）。
+4. **不可裁的骨架**：backend —— 其余都能由它代管或自动降级，与设备数量无关。Redis 只在需要跨进程推送时才装，单机单进程不需要。
 
 > 安装、启动、自启、备份与迁移见 `docs/architecture/desktop/deployment-design.md`。
 
