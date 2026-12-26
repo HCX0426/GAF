@@ -77,7 +77,7 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
 
 ---
 
-## TD-437: 10 个超大测试文件待按场景拆分 (🚧 进行中 — 已拆 6/10)
+## TD-437: 10 个超大测试文件待按场景拆分 (🚧 进行中 — 已拆 7/10)
 
 - **状态**: 🚧 进行中
 - **优先级**: P3（不影响功能，纯可维护性）
@@ -107,14 +107,16 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
 - **已完成**: `backend/gaf_ai/tests/test_views.py`（1308 行）→ 3 个场景文件
   （pipeline 471 / anomaly 423 / skill 344）+ 共享 helper `views_test_helpers.py`。
   用例数 89 → 89，全绿；`backend/gaf_ai/` 整目录 605 passed
-- **症状**: 剩余 4 个文件，按行数降序（2026-12-26 实测）：
-  - `worker/tests/test_ldopengl.py` — 1276 行
+- **已完成**: `worker/tests/test_ldopengl.py`（1276 行）→ 4 个场景文件
+  （capture 180 / v2 337 / v3 354 / discovery 426）。用例数 73 → 73，全绿；
+  `worker/tests/` 整目录 2322 passed
+- **症状**: 剩余 3 个文件，按行数降序（2026-12-26 实测）：
   - `backend/gaf_ai/tests/test_llm.py` — 1262 行
   - `backend/pipeline/tests/test_views.py` — 1062 行
   - `worker/tests/test_structured_logger.py` — 1000 行
 - **根因**: 长期增量追加用例，未按场景拆分文件；单文件混了多个被测单元的用例
 - **影响**: 定位/审阅成本高；改一处要翻大文件；并行跑 pytest 时单文件成为粒度上限
-- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；下一个是 `test_ldopengl.py`
+- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；下一个是 `test_llm.py`
 - **验证标准**: 拆分后各文件 < 1000 行；`uv run --no-sync pytest <目录> -n 4 -q` 用例总数与拆分前一致、全绿
 - **何时修**: 按行数降序，下次改动对应模块时顺带拆该文件
 
