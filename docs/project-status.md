@@ -17,9 +17,9 @@ last_updated: 2026-12-24
 
 | 分类 | 数量 | 详情 |
 |:---|:---:|:---|
-| 🔧 **活跃待办** | 4 | TD-426 / TD-427 / TD-437 / TD-441 → [active-tech-debt.md](archive/active-tech-debt.md)（数字口径以该文件为准） |
+| 🔧 **活跃待办** | 3 | TD-426 / TD-427 / TD-441 → [active-tech-debt.md](archive/active-tech-debt.md)（数字口径以该文件为准） |
 | ✅ **已完成项目** | 114 | [查看详情](#已完成项目) |
-| ✅ **已修复技术债务** | 168 | 数字口径以 [archive/tech-debt-README.md](archive/tech-debt-README.md) 为准（`sync_tech_debt_counts.py` 维护） |
+| ✅ **已修复技术债务** | 169 | 数字口径以 [archive/tech-debt-README.md](archive/tech-debt-README.md) 为准（`sync_tech_debt_counts.py` 维护） |
 | ❌ **WONTFIX/INVALIDATED** | 34 | [查看详情](#技术债务) |
 | 📋 **活跃 Spec / Plan** | 1 | `docs/specs/active/2026-08-31-ai-tab-agent-learning-spec.md`（Phase 2/3 待实施） |
 | 🗂️ **归档 Spec** | 57 | `docs/specs/archived/` |
@@ -36,7 +36,7 @@ last_updated: 2026-12-24
 > - 技术债务 (TD-NNN) 登记到下方「技术债务」段
 > - 完成后迁入「已完成项目」段
 
-**当前状态**: 🔧 4 项活跃技术债务 (TD-426 / TD-427 / TD-437 / TD-441)，完整清单见 [active-tech-debt.md](archive/active-tech-debt.md)
+**当前状态**: 🔧 3 项活跃技术债务 (TD-426 / TD-427 / TD-441)，完整清单见 [active-tech-debt.md](archive/active-tech-debt.md)
 
 ---
 

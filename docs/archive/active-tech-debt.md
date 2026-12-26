@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/441)"
+last_updated: "2026-12-26 (TD-437 闭环; 现 3 条活跃: TD-426/427/441)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 4 项待办 (TD-426/427/437/441)
+> **状态**: 🔧 3 项待办 (TD-426/427/441)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -74,57 +74,6 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
 - **修复方案**: 删除 task 21/23（及 24/25 如需），保留 task 22（已补定义）；需用户确认这些占位任务不再需要
 - **验证标准**: tasks 表无空定义任务（`task_definition` 非空或已删除）
 - **何时修**: 用户确认后清理（低优先）
-
----
-
-## TD-437: 10 个超大测试文件待按场景拆分 (🚧 进行中 — 已拆 9/10)
-
-- **状态**: 🚧 进行中
-- **优先级**: P3（不影响功能，纯可维护性）
-- **登记时间**: 2026-12-26
-- **来源**: 文档/规则清洗时顺带盘点测试规模，发现 10 个文件单文件 ≥1000 行
-- **已完成**: `backend/scheduler/tests/test_scheduler.py`（3002 行）→ 6 个场景文件
-  （engine 677 / unattended_api 329 / sessions_api 438 / tick 612 / recovery_engine 253 /
-  recovery_wiring 789）+ 共享 helper `scheduler_api_helpers.py`（45 行）。
-  用例数 140 → 140，全绿；拆分暴露出跨场景复用（`_start`/`_stop`/`_pause`/`_resume`
-  定义在控制 API 段却被 P-011 段调用），已抽到 helper 模块
-- **已完成**: `worker/tests/test_pipeline_engine.py`（2603 行）→ 5 个场景文件
-  （nodes 390 / context_parse 370 / engine_core 499 / observability 775 /
-  retry_fallback 729）。用例数 119 → 119，全绿；`worker/tests/` 整目录 2322 passed
-- **已完成**: `backend/gaf_ai/tests/test_agent.py`（2534 行）→ 5 个场景文件
-  （tools_query 539 / tools_output 635 / tools_jsonl 355 / tasks 562 / parse 380）+
-  共享 helper `agent_test_helpers.py`。用例数 132 → 132，全绿；同时把
-  `thresholds.yaml` 的 `i1_large_files` 豁免清零（两个豁免文件都已拆）
-- **已完成**: `backend/protocol/tests/test_protocol.py`（1780 行）→ 4 个场景文件
-  （frames 632 / compressor 594 / negotiation 345 / e2e 201）+ 共享 helper
-  `protocol_test_helpers.py`（`_decode_response` 与线格式常量原先住在压缩器段，
-  却被协商段与 E2E 段调用）。用例数 127 → 127，全绿；`backend/protocol/` 整目录
-  287 passed
-- **已完成**: `worker/tests/test_node_fail_diagnostics.py`（1428 行）→ 4 个场景文件
-  （perception 267 / codes 196 / actions 555 / extdata 370）+ 共享 helper
-  `node_fail_test_helpers.py`。用例数 66 → 66，全绿；`worker/tests/` 整目录
-  2322 passed
-- **已完成**: `backend/gaf_ai/tests/test_views.py`（1308 行）→ 3 个场景文件
-  （pipeline 471 / anomaly 423 / skill 344）+ 共享 helper `views_test_helpers.py`。
-  用例数 89 → 89，全绿；`backend/gaf_ai/` 整目录 605 passed
-- **已完成**: `worker/tests/test_ldopengl.py`（1276 行）→ 4 个场景文件
-  （capture 180 / v2 337 / v3 354 / discovery 426）。用例数 73 → 73，全绿；
-  `worker/tests/` 整目录 2322 passed
-- **已完成**: `worker/tests/test_structured_logger.py`（1000 行）→ 4 个场景文件
-  （basic 308 / extract 205 / fields 236 / hourly 256）+ 共享 helper
-  `structured_logger_test_helpers.py`（`_read_jsonl` 被三段共用）。用例数
-  58 → 58，全绿；`worker/tests/conftest.py` 里两处指向旧文件名的说明同步更新
-- **已完成**: `backend/gaf_ai/tests/test_llm.py`（1262 行）→ 2 个场景文件
-  （rag 574 / router 683）。用例数 78 → 78，全绿；`backend/gaf_ai/` 整目录
-  605 passed。两段依赖本来就完全独立（RAG 只需 `RAGRetriever` / `auto_index_rag`，
-  router 只需 `LLMRouter` 家族），没有跨段 helper 可抽
-- **症状**: 剩余 1 个文件：
-  - `backend/pipeline/tests/test_views.py` — 1062 行
-- **根因**: 长期增量追加用例，未按场景拆分文件；单文件混了多个被测单元的用例
-- **影响**: 定位/审阅成本高；改一处要翻大文件；并行跑 pytest 时单文件成为粒度上限
-- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；最后一个是 `backend/pipeline/tests/test_views.py`
-- **验证标准**: 拆分后各文件 < 1000 行；`uv run --no-sync pytest <目录> -n 4 -q` 用例总数与拆分前一致、全绿
-- **何时修**: 按行数降序，下次改动对应模块时顺带拆该文件
 
 ---
 

@@ -1,7 +1,7 @@
 ---
 summary: 已修复技术债务清单 — ✅ FIXED 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (TD-436 闭环: 模块 README 补「不管什么」+ 模块根索引补分派口径)"
+last_updated: "2026-12-26 (TD-437 闭环: 10 个超大测试文件全部按场景拆分, 全仓 0 个 >= 1000 行)"
 ---
 
 # Fixed Tech Debts
@@ -182,6 +182,7 @@ last_updated: "2026-12-26 (TD-436 闭环: 模块 README 补「不管什么」+ �
 | [TD-438](#L) | 两组重复钩子待合并 (✅ FIXED — 2026-12-26, 证据组并入 check_evidence_completeness 后删除 check_3step_evidence; spec 组评估为链式依赖不合并) |
 | [TD-439](#L) | 出站 LLM 请求未绕系统代理 (✅ FIXED — 2026-12-26, 四处 requests 加 trust_env=False; OAuth 那 4 处刻意不动) |
 | [TD-440](#L) | 模型目录下拉一次拉全就覆盖用户已选项 (✅ FIXED — 2026-12-26, `mergeModelList` 合并而非替换 + 目录外当前值标「自定义」, commit 9945742) |
+| [TD-437](#L) | 10 个超大测试文件待按场景拆分 (✅ FIXED — 2026-12-26, 10/10 全拆完; 各文件均 < 1000 行, 用例数逐一对齐, 8 个共享 helper 模块) |
 | [TD-442](#L) | `context_window` / `max_output_tokens` 拉而未用 — 长文会被硬截断 (✅ FIXED — 2026-12-26, 输出上限收进 `magpie_gateway.output_token_cap`, Agent 与 `call_llm` 两路共用; commit 64a559f + 本轮) |
 
 ## TD-423: LLM 多服务商 Provider 配置缺失 + AI 页签分组混乱 (✅ FIXED — 2026-09-01)
@@ -1402,3 +1403,64 @@ last_updated: "2026-12-26 (TD-436 闭环: 模块 README 补「不管什么」+ �
 - **口径同步**: `docs/business/ai/llm-integration.md` §8.1 / §8.3 从「只有 Agent 那一路读配置」改写为「两条链共用 `magpie_gateway.output_token_cap`」
 
 ---
+
+---
+
+## TD-437: 10 个超大测试文件待按场景拆分 (✅ FIXED — 2026-12-26, 10/10 全拆完)
+
+- **状态**: ✅ FIXED
+- **优先级**: P3（不影响功能，纯可维护性）
+- **登记时间**: 2026-12-26
+- **来源**: 文档/规则清洗时顺带盘点测试规模，发现 10 个文件单文件 ≥1000 行
+- **已完成**: `backend/scheduler/tests/test_scheduler.py`（3002 行）→ 6 个场景文件
+  （engine 677 / unattended_api 329 / sessions_api 438 / tick 612 / recovery_engine 253 /
+  recovery_wiring 789）+ 共享 helper `scheduler_api_helpers.py`（45 行）。
+  用例数 140 → 140，全绿；拆分暴露出跨场景复用（`_start`/`_stop`/`_pause`/`_resume`
+  定义在控制 API 段却被 P-011 段调用），已抽到 helper 模块
+- **已完成**: `worker/tests/test_pipeline_engine.py`（2603 行）→ 5 个场景文件
+  （nodes 390 / context_parse 370 / engine_core 499 / observability 775 /
+  retry_fallback 729）。用例数 119 → 119，全绿；`worker/tests/` 整目录 2322 passed
+- **已完成**: `backend/gaf_ai/tests/test_agent.py`（2534 行）→ 5 个场景文件
+  （tools_query 539 / tools_output 635 / tools_jsonl 355 / tasks 562 / parse 380）+
+  共享 helper `agent_test_helpers.py`。用例数 132 → 132，全绿；同时把
+  `thresholds.yaml` 的 `i1_large_files` 豁免清零（两个豁免文件都已拆）
+- **已完成**: `backend/protocol/tests/test_protocol.py`（1780 行）→ 4 个场景文件
+  （frames 632 / compressor 594 / negotiation 345 / e2e 201）+ 共享 helper
+  `protocol_test_helpers.py`（`_decode_response` 与线格式常量原先住在压缩器段，
+  却被协商段与 E2E 段调用）。用例数 127 → 127，全绿；`backend/protocol/` 整目录
+  287 passed
+- **已完成**: `worker/tests/test_node_fail_diagnostics.py`（1428 行）→ 4 个场景文件
+  （perception 267 / codes 196 / actions 555 / extdata 370）+ 共享 helper
+  `node_fail_test_helpers.py`。用例数 66 → 66，全绿；`worker/tests/` 整目录
+  2322 passed
+- **已完成**: `backend/gaf_ai/tests/test_views.py`（1308 行）→ 3 个场景文件
+  （pipeline 471 / anomaly 423 / skill 344）+ 共享 helper `views_test_helpers.py`。
+  用例数 89 → 89，全绿；`backend/gaf_ai/` 整目录 605 passed
+- **已完成**: `worker/tests/test_ldopengl.py`（1276 行）→ 4 个场景文件
+  （capture 180 / v2 337 / v3 354 / discovery 426）。用例数 73 → 73，全绿；
+  `worker/tests/` 整目录 2322 passed
+- **已完成**: `worker/tests/test_structured_logger.py`（1000 行）→ 4 个场景文件
+  （basic 308 / extract 205 / fields 236 / hourly 256）+ 共享 helper
+  `structured_logger_test_helpers.py`（`_read_jsonl` 被三段共用）。用例数
+  58 → 58，全绿；`worker/tests/conftest.py` 里两处指向旧文件名的说明同步更新
+- **已完成**: `backend/gaf_ai/tests/test_llm.py`（1262 行）→ 2 个场景文件
+  （rag 574 / router 683）。用例数 78 → 78，全绿；`backend/gaf_ai/` 整目录
+  605 passed。两段依赖本来就完全独立（RAG 只需 `RAGRetriever` / `auto_index_rag`，
+  router 只需 `LLMRouter` 家族），没有跨段 helper 可抽
+- **已完成**: `backend/pipeline/tests/test_views.py`（1062 行）→ 3 个场景文件
+  （pipeline 438 / chain 539 / routing 57）+ 共享 helper
+  `pipeline_views_test_helpers.py`（`_login` / `_unwrap` / `_get_results` 与四个
+  URL 常量被三段共用）。用例数 89 → 89，全绿；`backend/pipeline/` 整目录
+  270 collected / 268 passed + 2 skipped
+- **验证（已核）**: 全仓 `backend/` + `worker/tests/` + `scripts/tests/` 下
+  `test_*.py` 中 **0 个** ≥ 1000 行（脚本逐文件数行确认）；十次拆分每回的
+  用例数与拆分前逐一对齐，且每次跑的是整个所属目录而非只跑新文件
+- **根因**: 长期增量追加用例，未按场景拆分文件；单文件混了多个被测单元的用例
+- **影响**: 定位/审阅成本高；改一处要翻大文件；并行跑 pytest 时单文件成为粒度上限
+- **修复方案（已执行）**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言。跨段复用的 helper 一律抽成同目录 `<模块>_test_helpers.py`（共 8 个），不复制两份
+- **验证标准**: 拆分后各文件 < 1000 行；`uv run --no-sync pytest <目录> -n 4 -q` 用例总数与拆分前一致、全绿
+- **顺带**: `scripts/governance/thresholds.yaml` 的 `i1_large_files.exclude_files` 原豁免 `test_agent.py` / `test_scheduler.py`，两者都已拆，清单清零（机制保留）；`monthly_health_check.py` 的同款注释同步
+- **何时修**: 已完成
+
+---
+
