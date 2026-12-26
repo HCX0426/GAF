@@ -139,7 +139,6 @@ monthly_checks:
     # a3e65c08, evidence: .ai-memory/evidence/active/2026-08-04-test-file-merge/):
     exclude_files:
       - "backend/gaf_ai/tests/test_agent.py"
-      - "backend/scheduler/tests/test_scheduler.py"
   n1_empty:
     skip_dirs: [".git", ".cache", "node_modules", "__pycache__", ".venv", "venv", ".trash", "MagicMock", "debug"]
     skip_empty_files: [".gitkeep", ".keep", "__init__.py"]

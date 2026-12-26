@@ -77,26 +77,30 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
 
 ---
 
-## TD-437: 10 个超大测试文件待按场景拆分 (🔧 待修)
+## TD-437: 10 个超大测试文件待按场景拆分 (🚧 进行中 — 已拆 1/10)
 
-- **状态**: 🔧 待修
+- **状态**: 🚧 进行中
 - **优先级**: P3（不影响功能，纯可维护性）
 - **登记时间**: 2026-12-26
 - **来源**: 文档/规则清洗时顺带盘点测试规模，发现 10 个文件单文件 ≥1000 行
-- **症状**: 单文件测试体量过大，按行数降序（2026-12-26 实测）：
-  - `backend/scheduler/tests/test_scheduler.py` — 3002 行
+- **已完成**: `backend/scheduler/tests/test_scheduler.py`（3002 行）→ 6 个场景文件
+  （engine 677 / unattended_api 329 / sessions_api 438 / tick 612 / recovery_engine 253 /
+  recovery_wiring 789）+ 共享 helper `scheduler_api_helpers.py`（45 行）。
+  用例数 140 → 140，全绿；拆分暴露出跨场景复用（`_start`/`_stop`/`_pause`/`_resume`
+  定义在控制 API 段却被 P-011 段调用），已抽到 helper 模块
+- **症状**: 剩余 9 个文件，按行数降序（2026-12-26 实测）：
   - `worker/tests/test_pipeline_engine.py` — 2603 行
   - `backend/gaf_ai/tests/test_agent.py` — 2534 行
   - `backend/protocol/tests/test_protocol.py` — 1780 行
   - `worker/tests/test_node_fail_diagnostics.py` — 1428 行
   - `backend/gaf_ai/tests/test_views.py` — 1308 行
   - `worker/tests/test_ldopengl.py` — 1276 行
-  - `backend/gaf_ai/tests/test_llm.py` — 1113 行
+  - `backend/gaf_ai/tests/test_llm.py` — 1262 行
   - `backend/pipeline/tests/test_views.py` — 1062 行
   - `worker/tests/test_structured_logger.py` — 1000 行
 - **根因**: 长期增量追加用例，未按场景拆分文件；单文件混了多个被测单元的用例
 - **影响**: 定位/审阅成本高；改一处要翻大文件；并行跑 pytest 时单文件成为粒度上限
-- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；先拆行数最大的 `test_scheduler.py`
+- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；下一个是 `test_pipeline_engine.py`
 - **验证标准**: 拆分后各文件 < 1000 行；`uv run --no-sync pytest <目录> -n 4 -q` 用例总数与拆分前一致、全绿
 - **何时修**: 按行数降序，下次改动对应模块时顺带拆该文件
 
