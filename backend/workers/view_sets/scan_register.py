@@ -429,7 +429,7 @@ class DeviceRegisterView(APIView):
             device_type,
             hwnd=data.get("hwnd", ""),
             adb_serial=adb_serial,
-            emulator_brand=data.get("emulator", ""),
+            emulator_brand=data["emulator_brand"],
             window_title=window_title,
             name=data["name"],
         )
@@ -470,8 +470,8 @@ class DeviceRegisterView(APIView):
             if not device.adb_serial and adb_serial:
                 device.adb_serial = adb_serial
                 update_fields.append("adb_serial")
-            if not device.emulator_brand and data.get("emulator"):
-                device.emulator_brand = data["emulator"]
+            if not device.emulator_brand and data["emulator_brand"]:
+                device.emulator_brand = data["emulator_brand"]
                 update_fields.append("emulator_brand")
             # Re-registration often means the window was reopened and got a new
             # handle. Update window_handle so the device can come back online.
@@ -511,7 +511,7 @@ class DeviceRegisterView(APIView):
                 "status": initial_status,
                 "adb_serial": adb_serial,
                 "window_handle": data.get("hwnd", ""),
-                "emulator_brand": data.get("emulator", ""),
+                "emulator_brand": data["emulator_brand"],
                 "resolution_width": res_width,
                 "resolution_height": res_height,
                 "extra_info": {

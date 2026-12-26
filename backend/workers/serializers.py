@@ -240,12 +240,20 @@ class DeviceRegisterSerializer(serializers.Serializer):
     hwnd = serializers.CharField(max_length=64, required=False, allow_blank=True, default='')
     window_title = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
     emulator_brand = serializers.CharField(max_length=32, required=False, allow_blank=True, default='')
+    # 兼容别名：前端类型 DeviceRegisterParams 与设备扫描结果用的是 ``emulator``。
+    # 只声明 ``emulator_brand`` 时，DRF 会静默丢掉前端发来的 ``emulator``，
+    # 而视图原先读的是 ``data.get('emulator')`` —— 两侧键名不同导致品牌恒为空。
+    emulator = serializers.CharField(max_length=32, required=False, allow_blank=True, write_only=True, default='')
     resolution = serializers.DictField(required=False, allow_null=True, default=dict)
     resolution_width = serializers.IntegerField(required=False, allow_null=True, default=None)
     resolution_height = serializers.IntegerField(required=False, allow_null=True, default=None)
 
     def validate(self, attrs):
         """校验注册参数，根据 agent_type 检查必填字段。"""
+        # 归一：``emulator_brand`` 优先（直接 API 调用方按新字段传），否则用前端传的 ``emulator``。
+        # 归一结果统一写回 ``emulator_brand``，视图只读这一个键，不再各读各的。
+        attrs['emulator_brand'] = attrs.get('emulator_brand') or attrs.get('emulator') or ''
+        attrs.pop('emulator', None)
         agent_type = attrs.get('agent_type')
         if agent_type == 'android':
             if not attrs.get('adb_serial'):

@@ -295,7 +295,7 @@ class TestDeviceRegister(TestCase):
                 'name': '注册测试-雷电',
                 'agent_type': 'android',
                 'adb_serial': 'emulator-5556',
-                'emulator': 'ldplayer',
+                'emulator_brand': 'ldplayer',
                 'resolution': {'width': 1280, 'height': 720},
             },
             format='json',
@@ -303,7 +303,27 @@ class TestDeviceRegister(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(_unwrap(response)['name'], '注册测试-雷电')
         self.assertEqual(_unwrap(response)['adb_serial'], 'emulator-5556')
-        self.assertEqual(_unwrap(response)['emulator'], 'ldplayer')
+        self.assertEqual(_unwrap(response)['emulator_brand'], 'ldplayer')
+
+    def test_register_device_android_with_frontend_emulator_key(self):
+        """前端发的键是 ``emulator``（见 DeviceRegisterParams），必须真能落到 ``emulator_brand``。
+
+        这是修过的真 bug：前端一直传 ``emulator``，而序列化器只声明 ``emulator_brand``，
+        DRF 把 ``emulator`` 丢掉，视图又读 ``data.get('emulator')`` —— 两头错位，落库永远是空串。
+        """
+        response = self.client.post(
+            '/api/v2/devices/register/',
+            {
+                'name': '注册测试-MuMu',
+                'agent_type': 'android',
+                'adb_serial': '127.0.0.1:16416',
+                'emulator': 'mumu',
+                'resolution': {'width': 1280, 'height': 720},
+            },
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(_unwrap(response)['emulator_brand'], 'mumu')
 
     def test_test_screenshot(self):
         """按设备类型筛选 — 验证接口可用"""
@@ -348,7 +368,7 @@ class TestDeviceRegister(TestCase):
             device_type='emulator',
             status='online',
             adb_serial='127.0.0.1:5555',
-            emulator='ldplayer',
+            emulator_brand='ldplayer',
             resolution_width=1920,
             resolution_height=1080,
             agent=agent,
