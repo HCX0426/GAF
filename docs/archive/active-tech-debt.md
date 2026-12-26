@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (TD-438/439 归档; 现 6 条活跃: TD-426/427/437/440/441/442)"
+last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/441)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-26 (TD-438/439 归档; 现 6 条活跃: TD-426/427/437/44
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 6 项待办 (TD-426/427/437/440/441/442)
+> **状态**: 🔧 4 项待办 (TD-426/427/437/441)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -102,21 +102,6 @@ last_updated: "2026-12-26 (TD-438/439 归档; 现 6 条活跃: TD-426/427/437/44
 
 ---
 
-## TD-440: 模型目录下拉一次拉全就覆盖用户已选项 (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P3（体验问题，不丢配置）
-- **登记时间**: 2026-12-26
-- **来源**: 同上，对照上游 `GET /v1/models` 形状时核对前端消费方式
-- **症状**: `frontend` 的 AI 配置页拿到目录后整段替换 `available_models`。用户手填过一个网关没报的模型名（或临时换了上游），只要目录刷新，下拉里就没有那一项了。
-- **根因**: 目录被当成唯一事实源，没把当前已选值并进候选
-- **影响**: 用户以为配置被清了；实际 DB 还在，但界面上选不回去
-- **修复方案**: 合并而非替换——`available_models = union(目录, [当前值])`；当前值不在目录里时给它加一个"自定义"标记
-- **验证标准**: 手填一个目录里没有的模型名 → 刷新目录 → 下拉仍能选中它
-- **何时修**: 下次改 AI 配置页时
-
----
-
 ## TD-441: 无 Anthropic / Gemini 客户端 — 非 OpenAI 协议的端点会被当 OpenAI 发 (🔧 待修)
 
 - **状态**: 🔧 待修
@@ -133,21 +118,6 @@ last_updated: "2026-12-26 (TD-438/439 归档; 现 6 条活跃: TD-426/427/437/44
 
 ---
 
-## TD-442: `context_window` / `max_output_tokens` 拉而未用 — 长文会被硬截断 (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P2（不报错，静默截断输出）
-- **登记时间**: 2026-12-26
-- **来源**: 同 TD-441，核对模型目录字段的实际消费方时发现
-- **症状**: 设置页目录已经收下这两格（`settings/views.py` 的 `_magpie_model_row`，随 `catalog` 一起回前端），但前端只用它们拼下拉副标题（`AiConfigPage.tsx` 的 `magpieHint` 显示"xxK 上下文"）。`max_output_tokens` 进了 API 契约却没有任何请求消费它：`gaf_ai/agent/llm_adapter.py` 三级都写死 `max_tokens=1024`，`gaf_ai/qa_llm_client` 的 `chat` / `stream_chat` 只吃调用方传进来的 `max_tokens`，自己不去读目录
-- **根因**: 目录字段先按"显示给人看"接入，没接到请求侧；请求侧的 `max_tokens` 是从前的固定值，没跟着目录升级
-- **影响**: 长文场景（生成 pipeline、长报告）输出被硬截到 1024 token，且不报错 —— 用户看到的是"答到一半没了"。反过来，小输出上限的模型（如 8K）也可能被 4096 的默认值顶到 400
-- **修复方案**: ① `LLMConfig` 的 `default_model` 选中项带上 `max_output_tokens`（前端保存时把当前选中项的这两个数一并写进 payload，或后端按 `available_models` 反查缓存）；② `llm_adapter` 的 `max_tokens` 改成 `min(配置值 or 缺省, 模型上限)`；③ `qa_llm_client.chat` 的 `max_tokens` 缺省值从写死改成"调用方不传就按模型上限"；④ 上下文超限的报错要能区分"截断"与"拒绝"
-- **验证标准**: 选一个 `max_output_tokens` 很小的模型 → 请求体里的 `max_tokens` 不超过它；选长文模型 → 不再被 1024 截断
-- **何时修**: 下次动 AI 配置页或 Agent 请求参数时
-
----
-
 ## 核对记录: LLM 配置对照 magpie 上游文档 (2026-12-26 首核, 2026-12-26 补核)
 
 - **核对时间**: 2026-12-26 两轮
@@ -156,7 +126,7 @@ last_updated: "2026-12-26 (TD-438/439 归档; 现 6 条活跃: TD-426/427/437/44
 - **补核发现并已修**:
   - 空 key 兜底一律 `not-needed`：设置页目录请求报 `Bearer magpie-gaf`（记作 `gaf`），跑模型那一发报 `not-needed`，同一应用在用量页分成两笔。修法：端口/路径/应用名收进 `gaf_ai/magpie_gateway.py` 单处定义，`magpie_api_key()` 按端点决定空 key 兜底（`gaf_ai/agent/llm_adapter.py`、`gaf_ai/llm_service.py` 两路都改走它）。
   - 探活只校验 `name`：任何回 `{"name":"magpie"}` 的占位服务都被当网关，到拉目录才炸。修法：`name` 与 `version` 都要有。
-- **仍未跟的上游面**（记在 TD-440 与下面"刻意未跟"里，不是遗漏）：
+- **仍未跟的上游面**（记在下面"刻意未跟"里，不是遗漏）：
 - **上游逐条对齐情况**: 端口读 `settings.json` 的 `port`、缺省 3425；`GET /api/hello` 探活 ≤1s 且失败静默降级；`XDG_CONFIG_HOME/magpie` 优先、否则 `~/.config/magpie`（不用 `%APPDATA%`）；该文件只读；key 预填 `magpie-<应用名>`；网关作为**新增一档**供应商、不替换用户原有供应商；base 归一到 `/v1` 并砍掉精确后缀；免费路由 `group/cheap-first` 当普通模型名用、不抬 `max_tokens`。
 - **实测**: 本机网关在线（`/api/hello` 回 `{"name":"magpie","version":"0.1.7463"}`）；`/v1/models` 返 14 条，首条 `group/cheap-first` 带 `display_name` / `context_window:512000` / `max_output_tokens:128000` / `reasoning_levels` / `modalities`，两个项目读的字段都在；`group/cheap-first` 在 `max_tokens=4096` 下回 200。
 - **刻意未跟的上游新面**（不是欠债，是取舍）：`?kind=image,video,…` 分类（rolecard 侧按用途分档，另记）、`?format=text`、`/v1/models/{id}`、`X-Magpie-Session` / `X-Magpie-Account`、`/v1/magpie/*`（route/quotas/usage/limit）、`/v1/magpie/native/<provider>/<path>`、`POST /v1/magpie/usage/requests`、推理档位（`reasoning_levels`）。理由：两个项目只发 chat 请求、不做多模态与用量台账；要扩时按上游文档加，别自己发明字段。

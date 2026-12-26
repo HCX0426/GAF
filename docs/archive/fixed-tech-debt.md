@@ -181,6 +181,8 @@ last_updated: "2026-12-26 (TD-436 闭环: 模块 README 补「不管什么」+ �
 | [TD-435](#L) | LLM 供应商接入只对齐了 magpie 文档的一半 — 推理档与模型类别没透传 (✅ FIXED — 2026-12-25, 多协议后缀落地; 推理档刻意不做, 只拉 chat 留痕) |
 | [TD-438](#L) | 两组重复钩子待合并 (✅ FIXED — 2026-12-26, 证据组并入 check_evidence_completeness 后删除 check_3step_evidence; spec 组评估为链式依赖不合并) |
 | [TD-439](#L) | 出站 LLM 请求未绕系统代理 (✅ FIXED — 2026-12-26, 四处 requests 加 trust_env=False; OAuth 那 4 处刻意不动) |
+| [TD-440](#L) | 模型目录下拉一次拉全就覆盖用户已选项 (✅ FIXED — 2026-12-26, `mergeModelList` 合并而非替换 + 目录外当前值标「自定义」, commit 9945742) |
+| [TD-442](#L) | `context_window` / `max_output_tokens` 拉而未用 — 长文会被硬截断 (✅ FIXED — 2026-12-26, 输出上限收进 `magpie_gateway.output_token_cap`, Agent 与 `call_llm` 两路共用; commit 64a559f + 本轮) |
 
 ## TD-423: LLM 多服务商 Provider 配置缺失 + AI 页签分组混乱 (✅ FIXED — 2026-09-01)
 
@@ -1371,5 +1373,32 @@ last_updated: "2026-12-26 (TD-436 闭环: 模块 README 补「不管什么」+ �
 - **修复方案（已执行）**: 四处 `requests.*` 直接加 `trust_env=False`，不另建会话层 —— 调用点只有四处，`requests` 的 `trust_env` 就是为这件事准备的；再包一层 Session 只是多一个文件。`gaf_ai/qa_llm_client.py` 两发 `requests.post`（`chat` / `stream_chat`）、`settings/views.py` 探活与拉目录两发 `requests.get`。设置页那两发同时补上 `Authorization: Bearer magpie-gaf`（取自 `gaf_ai.magpie_gateway.MAGPIE_APP_KEY`），探活与跑模型那一发在用量页归到同一笔。
 - **验证标准（已核）**: `backend/settings/tests/test_llm_provider.py::TestMagpieSettingsPath::test_probe_and_catalog_skip_system_proxy` 断言两发都带 `trust_env=False` 与 `Bearer magpie-gaf`
 - **不做**: `backend/accounts/oauth_views.py` 的 4 处 `requests.*` 是真公网 OAuth，走系统代理是用户想要的，不动
+
+---
+
+## TD-440: 模型目录下拉一次拉全就覆盖用户已选项 (✅ FIXED — 2026-12-26)
+
+- **状态**: ✅ FIXED
+- **优先级**: P3（体验问题，不丢配置）
+- **登记时间**: 2026-12-26
+- **症状**: AI 配置页拿到目录后整段替换 `available_models`。用户手填过一个网关没报的模型名（或临时换了上游），只要目录刷新，下拉里就没有那一项了 —— 用户以为配置被清了，实际 DB 还在，但界面上选不回去
+- **根因**: 目录被当成唯一事实源，没把当前已选值并进候选
+- **修复（已执行，commit `9945742`）**: `AiConfigPage` 的目录回调改成 `mergeModelList(ids, 已有值)` 合并而非替换；当前值不在目录里时由 `customModelOption` 单独补一行并标「自定义」
+- **验证（已核）**: `frontend/src/pages/AI/__tests__/modelCatalog.test.ts` 覆盖合并去重与自定义项判定
+
+---
+
+## TD-442: `context_window` / `max_output_tokens` 拉而未用 — 长文会被硬截断 (✅ FIXED — 2026-12-26)
+
+- **状态**: ✅ FIXED
+- **优先级**: P2（不报错，静默截断输出）
+- **登记时间**: 2026-12-26
+- **症状**: 设置页目录收下了 `context_window` / `max_output_tokens`，但前端只用它们拼下拉副标题；请求侧 `max_tokens` 是固定值 —— Agent 三档写死 1024，`call_llm` 那一路（QA / RAG / 技能 / 调试 / 评测）停在签名缺省，`LLMConfig.max_tokens` 改了不生效。长文输出被硬截且不报错，用户看到的是「答到一半没了」
+- **根因**: 目录字段先按「显示给人看」接入，没接到请求侧；请求侧的 `max_tokens` 是从前的固定值，没跟着目录升级
+- **修复（分两步）**:
+  1. `64a559f`：`agent/llm_adapter` 三档改走 `_output_cap()`，取 `min(配置值, 目录上限)`；非网关端点不查目录，目录缺该项不猜，目录不可用时退回配置值不抛
+  2. 本轮：把实现上收成**单一事实源** `magpie_gateway.output_token_cap`（连同 `DEFAULT_MAX_TOKENS`），`agent/llm_adapter` 只留别名；`llm_service.call_llm` 新增 `_resolve_output_cap()`，首选档 `LLMConfig.max_tokens` 现在对**全仓**调用链生效，调用方点名更小的值（设置页连通性测试 10）仍以调用方为准
+- **验证（已核）**: `backend/gaf_ai/tests/test_llm.py` 的 `AgentLLMOutputCapTest`（9 条）与新增 `CallLLMOutputCapTest`（3 条：读 DB 值 / 目录封顶 / 调用方更小值优先）全绿；`test_llm.py` + `test_qa_llm_client.py` 合计 117 passed
+- **口径同步**: `docs/business/ai/llm-integration.md` §8.1 / §8.3 从「只有 Agent 那一路读配置」改写为「两条链共用 `magpie_gateway.output_token_cap`」
 
 ---

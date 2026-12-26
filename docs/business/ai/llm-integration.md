@@ -815,7 +815,7 @@ Windows 上也在用户目录，不用 `%APPDATA%`；该文件**只读**）；ke
 设置页）——这是 magpie 接入规则明写的行为：探不到网关就照常提供应用自带的供应商。
 超时分档，别混用：设置页探活 1 秒（`settings/views.py` 的 `_MAGPIE_TIMEOUT_S`）、
 视觉能力查目录 1 秒（`llm_router._MAGPIE_CATALOG_TIMEOUT_S`）、按目录取输出上限 2 秒
-（`agent/llm_adapter._output_cap`）、真正生成 120 秒（`config/app_info.LLM_REQUEST_TIMEOUT`
+（`magpie_gateway.output_token_cap`）、真正生成 120 秒（`config/app_info.LLM_REQUEST_TIMEOUT`
 / `OpenAIClient` 缺省）。
 分组名与 `*-free` 这类单项都当普通模型名用，不做前缀校验、不按名字推计价；
 `max_tokens` 走下面的 4096 兜底与目录封顶，不按模型单独抬（子模型上限不一致，过大可能 400）。
@@ -839,13 +839,19 @@ Windows 上也在用户目录，不用 `%APPDATA%`；该文件**只读**）；ke
 | 本地 | `LLM_LOCAL_BASE_URL` 非空 | `LLM_LOCAL_API_KEY/PROVIDER/MODEL`（缺省 `custom` / `llama3`） |
 | 离线 | 前三档都没装配或全失败 | `OfflineClient`（`backend/gaf_ai/llm_router.py`） |
 
-每档的 `max_tokens` 缺省 4096（`LLMConfig.max_tokens` 与 `base_client` / `llm_router` /
-`llm_service` / `qa_llm_client` 的签名缺省一致，`agent/llm_adapter._DEFAULT_MAX_TOKENS`
-是同一数值的兜底常量）。配了网关时再取 `min(配置值, 目录里该模型的 max_output_tokens)`，
-所以不要按模型单独抬——抬了也会被目录封顶。
+输出上限**只有一处实现**：`magpie_gateway.output_token_cap`，取
+`min(配置值, 目录里该模型的 max_output_tokens)`。两条调用链都走它：
 
-注意生效范围不一致：`LLMConfig.max_tokens` **只有** `agent/llm_adapter._output_cap` 读；
-`llm_service` / `llm_router` / `qa_llm_client` 这条路径不读 DB，用的是各自的签名缺省。
+- Agent 那一路（`agent/llm_adapter.build_agent_llm`，LangChain `ChatOpenAI`）；
+- `llm_service.call_llm` 这一路（QA / RAG / 技能 / 调试 / 评测都从这里进），
+  由 `_resolve_output_cap` 取首选档 `LLMConfig.max_tokens` 后再封顶。
+
+所以设置页改 `max_tokens` 现在对**全仓**生效；从前只有 Agent 那一路读它，
+其余路径停在签名缺省，长文静默截断（TD-442）。兜底常量
+`magpie_gateway.DEFAULT_MAX_TOKENS` = 4096，与 `base_client` / `llm_router` /
+`qa_llm_client` 的签名缺省同值；调用方点名要更小的值（设置页连通性测试 10）
+时仍以调用方为准，不会被配置抬上去。不要按模型单独抬——抬了也会被目录封顶。
+
 `LLMConfig.temperature` 则**全仓没有任何读取点**，采样温度是写死的（agent 0.3、
 客户端缺省 0.7），设置页改了它不会改变实际请求。
 
