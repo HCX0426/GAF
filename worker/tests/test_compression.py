@@ -532,9 +532,9 @@ class TestConnectSendsHello:
             asyncio.run(connection.connect())
 
         sent_types = [json.loads(call.args[0])["type"] for call in mock_ws.send.await_args_list]
-        assert "agent.register" in sent_types
+        assert "worker.register" in sent_types
         assert "hello" in sent_types
-        assert sent_types.index("hello") > sent_types.index("agent.register")
+        assert sent_types.index("hello") > sent_types.index("worker.register")
 
     def test_connect_hello_frame_advertises_supported_algorithm(self, connection):
         mock_ws = _make_mock_ws()
@@ -573,7 +573,7 @@ class TestConnectSendsHello:
         assert connection._compression_negotiated is False
         assert connection._compressor is None
         sent_types = [json.loads(call.args[0])["type"] for call in mock_ws.send.await_args_list]
-        assert "agent.register" in sent_types
+        assert "worker.register" in sent_types
         assert "hello" in sent_types
 
 

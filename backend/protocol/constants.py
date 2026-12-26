@@ -11,9 +11,18 @@ class MessageType:
       - SERVER_TO_AGENT: 服务端发送给 Agent（下行）
     """
 
-    AGENT_REGISTER = "agent.register"
-    AGENT_HEARTBEAT = "agent.heartbeat"
-    AGENT_STATUS = "agent.status"
+    # TD-426 命名归一化：进程目录叫 worker/src/、后端模型叫 Worker，线协议却
+    # 还是 agent.*。规范帧名改为 worker.*，agent.* 降级为**兼容别名** ——
+    # 与 TASK_ASSIGN / TASK_DISPATCH 同一套做法：两边的分发表都接受两种写法，
+    # 所以已经装在用户机器上的旧 worker 仍能连。新代码一律用 worker.*；
+    # 等旧客户端自然退场后再删别名。
+    WORKER_REGISTER = "worker.register"
+    WORKER_HEARTBEAT = "worker.heartbeat"
+    WORKER_STATUS = "worker.status"
+
+    AGENT_REGISTER = "agent.register"  # deprecated alias for WORKER_REGISTER
+    AGENT_HEARTBEAT = "agent.heartbeat"  # deprecated alias for WORKER_HEARTBEAT
+    AGENT_STATUS = "agent.status"  # deprecated alias for WORKER_STATUS
 
     TASK_DISPATCH = "task.dispatch"
     TASK_PROGRESS = "task.progress"
@@ -88,12 +97,13 @@ class MessageType:
         """返回所有消息类型字符串列表。
 
         Returns:
-            list[str]: 全部 19 种消息类型 (16 当前协议 + 2 compression negotiation + 1 legacy TASK_ASSIGN)
+            list[str]: 规范帧名全集 —— 不含 agent.* 兼容别名（那些在
+            ``legacy_aliases()`` 里单列，别混进来让计数失真）
         """
         return [
-            cls.AGENT_REGISTER,
-            cls.AGENT_HEARTBEAT,
-            cls.AGENT_STATUS,
+            cls.WORKER_REGISTER,
+            cls.WORKER_HEARTBEAT,
+            cls.WORKER_STATUS,
             cls.TASK_DISPATCH,
             cls.TASK_PROGRESS,
             cls.TASK_CANCEL,
@@ -119,6 +129,19 @@ class MessageType:
         ]
 
     @classmethod
+    def legacy_aliases(cls):
+        """TD-426：旧帧名 → 规范帧名。收帧时据此兼容老客户端。
+
+        Returns:
+            dict[str, str]: 旧名到规范名的映射
+        """
+        return {
+            cls.AGENT_REGISTER: cls.WORKER_REGISTER,
+            cls.AGENT_HEARTBEAT: cls.WORKER_HEARTBEAT,
+            cls.AGENT_STATUS: cls.WORKER_STATUS,
+        }
+
+    @classmethod
     def agent_to_server_types(cls):
         """返回 Agent→Server 上行消息类型。
 
@@ -126,8 +149,8 @@ class MessageType:
             list[str]: 上行消息类型
         """
         return [
-            cls.AGENT_REGISTER,
-            cls.AGENT_HEARTBEAT,
+            cls.WORKER_REGISTER,
+            cls.WORKER_HEARTBEAT,
             cls.TASK_PROGRESS,
             cls.TASK_RESULT,
             cls.SCREENSHOT_FRAME,
@@ -148,7 +171,7 @@ class MessageType:
             list[str]: 下行消息类型 (含 1 个 legacy TASK_ASSIGN, TD-208)
         """
         return [
-            cls.AGENT_STATUS,
+            cls.WORKER_STATUS,
             cls.TASK_DISPATCH,
             cls.TASK_CANCEL,
             cls.PIPELINE_EXECUTE,

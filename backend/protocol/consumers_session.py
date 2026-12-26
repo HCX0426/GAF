@@ -64,7 +64,7 @@ class SessionMixin(AsyncWebsocketConsumer):
         )
 
         ack = serialize_frame(
-            msg_type=MessageType.AGENT_STATUS,
+            msg_type=MessageType.WORKER_STATUS,
             payload={
                 "status": "registered",
                 "agent_id": self.agent_id,
@@ -104,7 +104,7 @@ class SessionMixin(AsyncWebsocketConsumer):
 
         ack = serialize_frame(
             msg_type=MessageType.EVENT_ACK,
-            payload={"ack_type": MessageType.AGENT_HEARTBEAT},
+            payload={"ack_type": MessageType.WORKER_HEARTBEAT},
         )
         await self.send(text_data=ack)
 

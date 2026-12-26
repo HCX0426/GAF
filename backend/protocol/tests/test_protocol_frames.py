@@ -49,7 +49,7 @@ class TestSerializeFrame(TestCase):
         """验证带 payload 的序列化。"""
         payload = {"agent_id": "agent-001", "version": "1.0"}
         result = serialize_frame(
-            msg_type=MessageType.AGENT_REGISTER,
+            msg_type=MessageType.WORKER_REGISTER,
             payload=payload,
         )
         data = json.loads(result)
@@ -59,7 +59,7 @@ class TestSerializeFrame(TestCase):
         """验证自定义 trace_id 的序列化。"""
         custom_id = uuid.uuid4()
         result = serialize_frame(
-            msg_type=MessageType.AGENT_HEARTBEAT,
+            msg_type=MessageType.WORKER_HEARTBEAT,
             trace_id=custom_id,
         )
         data = json.loads(result)
@@ -94,7 +94,7 @@ class TestSerializeFrameContextVar(TestCase):
         ctx_trace_id = "550e8400-e29b-41d4-a716-446655440000"
         token = current_trace_id.set(ctx_trace_id)
         try:
-            result = serialize_frame(msg_type=MessageType.AGENT_HEARTBEAT)
+            result = serialize_frame(msg_type=MessageType.WORKER_HEARTBEAT)
         finally:
             current_trace_id.reset(token)
         data = json.loads(result)
@@ -107,7 +107,7 @@ class TestSerializeFrameContextVar(TestCase):
         token = current_trace_id.set(ctx_trace_id)
         try:
             result = serialize_frame(
-                msg_type=MessageType.AGENT_HEARTBEAT,
+                msg_type=MessageType.WORKER_HEARTBEAT,
                 trace_id=explicit_id,
             )
         finally:
@@ -119,7 +119,7 @@ class TestSerializeFrameContextVar(TestCase):
         """ContextVar 未设置时, 应回退到新生成的 UUID."""
         # 确保 ContextVar 默认为 None
         self.assertIsNone(current_trace_id.get())
-        result = serialize_frame(msg_type=MessageType.AGENT_HEARTBEAT)
+        result = serialize_frame(msg_type=MessageType.WORKER_HEARTBEAT)
         data = json.loads(result)
         # 应该是合法 UUID (回退生成)
         uuid.UUID(data["trace_id"])
@@ -128,7 +128,7 @@ class TestSerializeFrameContextVar(TestCase):
         """ContextVar 显式为 None 时, 也应回退到新生成的 UUID."""
         token = current_trace_id.set(None)
         try:
-            result = serialize_frame(msg_type=MessageType.AGENT_HEARTBEAT)
+            result = serialize_frame(msg_type=MessageType.WORKER_HEARTBEAT)
         finally:
             current_trace_id.reset(token)
         data = json.loads(result)
@@ -139,7 +139,7 @@ class TestSerializeFrameContextVar(TestCase):
         ctx_trace_id = "abcdef12-3456-7890-abcd-ef1234567890"
         token = current_trace_id.set(ctx_trace_id)
         try:
-            r1 = serialize_frame(msg_type=MessageType.AGENT_HEARTBEAT)
+            r1 = serialize_frame(msg_type=MessageType.WORKER_HEARTBEAT)
             r2 = serialize_frame(msg_type=MessageType.TASK_PROGRESS)
             r3 = serialize_frame(msg_type=MessageType.TASK_RESULT)
         finally:
@@ -162,13 +162,13 @@ class TestDeserializeFrame(TestCase):
         """验证 dict 输入也能反序列化。"""
         frame_dict = {
             "trace_id": str(uuid.uuid4()),
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": 5,
             "timestamp": "2026-05-18T12:00:00Z",
             "payload": {"cpu": 0.5},
         }
         data = deserialize_frame(frame_dict)
-        self.assertEqual(data["type"], MessageType.AGENT_HEARTBEAT)
+        self.assertEqual(data["type"], MessageType.WORKER_HEARTBEAT)
         self.assertEqual(data["seq"], 5)
 
     def test_deserialize_invalid_json(self):
@@ -184,13 +184,13 @@ class TestDeserializeFrame(TestCase):
     def test_deserialize_missing_required_fields(self):
         """验证缺失必填字段抛出 ValidationError。"""
         with self.assertRaises(serializers.ValidationError):
-            deserialize_frame({"type": MessageType.AGENT_HEARTBEAT})
+            deserialize_frame({"type": MessageType.WORKER_HEARTBEAT})
 
     def test_deserialize_extra_fields_rejected(self):
         """验证额外字段被禁止。"""
         frame_dict = {
             "trace_id": str(uuid.uuid4()),
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": 1,
             "timestamp": "2026-05-18T12:00:00Z",
             "payload": {},
@@ -215,7 +215,7 @@ class TestDeserializeFrame(TestCase):
         """验证 seq 为 0 被拒绝（min_value=1）。"""
         frame_dict = {
             "trace_id": str(uuid.uuid4()),
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": 0,
             "timestamp": "2026-05-18T12:00:00Z",
             "payload": {},
@@ -227,7 +227,7 @@ class TestDeserializeFrame(TestCase):
         """验证非法 UUID 格式被拒绝。"""
         frame_dict = {
             "trace_id": "not-a-uuid",
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": 1,
             "timestamp": "2026-05-18T12:00:00Z",
             "payload": {},
@@ -239,7 +239,7 @@ class TestDeserializeFrame(TestCase):
         """验证 payload 非 object 类型被拒绝。"""
         frame_dict = {
             "trace_id": str(uuid.uuid4()),
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": 1,
             "timestamp": "2026-05-18T12:00:00Z",
             "payload": "should_be_dict",
@@ -255,7 +255,7 @@ class TestMessageFrameSerializer(TestCase):
         """验证合法数据通过校验。"""
         serializer = MessageFrameSerializer(data={
             "trace_id": str(uuid.uuid4()),
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": 1,
             "timestamp": "2026-05-18T12:00:00Z",
             "payload": {},
@@ -278,7 +278,7 @@ class TestMessageFrameSerializer(TestCase):
         """验证负数 seq 被拒绝。"""
         serializer = MessageFrameSerializer(data={
             "trace_id": str(uuid.uuid4()),
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": -1,
             "timestamp": "2026-05-18T12:00:00Z",
             "payload": {},
@@ -290,7 +290,7 @@ class TestMessageFrameSerializer(TestCase):
         """验证 validate() 方法拒绝附加字段。"""
         serializer = MessageFrameSerializer(data={
             "trace_id": str(uuid.uuid4()),
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": 1,
             "timestamp": "2026-05-18T12:00:00Z",
             "payload": {},
@@ -307,7 +307,7 @@ class TestBuildErrorFrame(TestCase):
         """验证错误帧结构正确。"""
         result = build_error_frame("测试错误消息")
         data = json.loads(result)
-        self.assertEqual(data["type"], MessageType.AGENT_STATUS)
+        self.assertEqual(data["type"], MessageType.WORKER_STATUS)
         self.assertEqual(data["payload"]["status"], "error")
         self.assertEqual(data["payload"]["message"], "测试错误消息")
 
@@ -363,6 +363,33 @@ class TestConstants(TestCase):
         all_types = set(MessageType.all_types())
         self.assertEqual(upstream | downstream, all_types)
 
+    def test_worker_frames_use_worker_prefix(self):
+        """TD-426: 规范帧名是 worker.*，进程/模型叫 Worker 之后线协议跟上。"""
+        self.assertEqual(MessageType.WORKER_REGISTER, "worker.register")
+        self.assertEqual(MessageType.WORKER_HEARTBEAT, "worker.heartbeat")
+        self.assertEqual(MessageType.WORKER_STATUS, "worker.status")
+        # 规范名在全集里，旧名不在（旧名只走兼容别名，混进来会让计数失真）。
+        self.assertIn(MessageType.WORKER_REGISTER, MessageType.all_types())
+        self.assertNotIn("agent.register", MessageType.all_types())
+
+    def test_legacy_agent_frames_map_to_worker(self):
+        """TD-426: 旧客户端发的 agent.* 仍要能收 —— 别名表是唯一依据。"""
+        self.assertEqual(
+            MessageType.legacy_aliases(),
+            {
+                "agent.register": MessageType.WORKER_REGISTER,
+                "agent.heartbeat": MessageType.WORKER_HEARTBEAT,
+                "agent.status": MessageType.WORKER_STATUS,
+            },
+        )
+
+    def test_serialize_frame_accepts_legacy_alias(self):
+        """TD-426: 旧名送进 serialize_frame 要归一成规范名，而不是报「无效类型」。"""
+        import json
+
+        frame = json.loads(serialize_frame(msg_type="agent.heartbeat", payload={}))
+        self.assertEqual(frame["type"], MessageType.WORKER_HEARTBEAT)
+
     def test_frame_schema_has_expected_structure(self):
         """验证帧 Schema 定义包含必填字段。"""
         self.assertIn("required", MESSAGE_FRAME_SCHEMA)
@@ -387,7 +414,7 @@ class TestWorkerConsumer(TestCase):
 
         response = await communicator.receive_from()
         data = json.loads(response)
-        self.assertEqual(data["type"], MessageType.AGENT_STATUS)
+        self.assertEqual(data["type"], MessageType.WORKER_STATUS)
         self.assertEqual(data["payload"]["status"], "connected")
 
         await communicator.disconnect()
@@ -400,14 +427,14 @@ class TestWorkerConsumer(TestCase):
         await communicator.receive_from()
 
         register_frame = serialize_frame(
-            msg_type=MessageType.AGENT_REGISTER,
+            msg_type=MessageType.WORKER_REGISTER,
             payload={"agent_id": "test-agent-001"},
         )
         await communicator.send_to(text_data=register_frame)
 
         response = await communicator.receive_from()
         data = json.loads(response)
-        self.assertEqual(data["type"], MessageType.AGENT_STATUS)
+        self.assertEqual(data["type"], MessageType.WORKER_STATUS)
         self.assertEqual(data["payload"]["status"], "registered")
         self.assertEqual(data["payload"]["agent_id"], "test-agent-001")
 
@@ -420,13 +447,13 @@ class TestWorkerConsumer(TestCase):
         await communicator.connect()
         await communicator.receive_from()
 
-        heartbeat_frame = serialize_frame(msg_type=MessageType.AGENT_HEARTBEAT)
+        heartbeat_frame = serialize_frame(msg_type=MessageType.WORKER_HEARTBEAT)
         await communicator.send_to(text_data=heartbeat_frame)
 
         response = await communicator.receive_from()
         data = json.loads(response)
         self.assertEqual(data["type"], MessageType.EVENT_ACK)
-        self.assertEqual(data["payload"]["ack_type"], MessageType.AGENT_HEARTBEAT)
+        self.assertEqual(data["payload"]["ack_type"], MessageType.WORKER_HEARTBEAT)
 
         await communicator.disconnect()
 
@@ -442,7 +469,7 @@ class TestWorkerConsumer(TestCase):
 
         response = await communicator.receive_from()
         data = json.loads(response)
-        self.assertEqual(data["type"], MessageType.AGENT_STATUS)
+        self.assertEqual(data["type"], MessageType.WORKER_STATUS)
         self.assertEqual(data["payload"]["status"], "error")
 
         await communicator.disconnect()

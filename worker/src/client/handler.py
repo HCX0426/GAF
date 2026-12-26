@@ -765,7 +765,7 @@ class MessageHandler:
         if trace_id:
             current_user_trace_id.set(trace_id)
         logger.info(
-            "[AGENT] 收到设备恢复命令: command=%s, target_id=%s, agent_device_id=%s",
+            "[WORKER] 收到设备恢复命令: command=%s, target_id=%s, agent_device_id=%s",
             command, target_id, agent_device_id,
         )
 
@@ -830,7 +830,7 @@ class MessageHandler:
                 "(spec 2026-08-17-s27-device-command-executors)"
             )
             logger.warning(
-                "[AGENT] device command %s 无 agent 端执行器 (not-implemented), target_id=%s",
+                "[WORKER] device command %s 无 agent 端执行器 (not-implemented), target_id=%s",
                 command, target_id,
             )
         else:
@@ -1111,7 +1111,7 @@ class MessageHandler:
         if trace_id:
             current_user_trace_id.set(trace_id)
         logger.info(
-            "[AGENT] 收到截图流控制: action=%s, agent_id=%s",
+            "[WORKER] 收到截图流控制: action=%s, agent_id=%s",
             action,
             agent_id,
         )
@@ -1120,7 +1120,7 @@ class MessageHandler:
         elif action == "stop":
             self._stop_screenshot_stream()
         else:
-            logger.warning("[AGENT] 未知截图流控制 action: %s", action)
+            logger.warning("[WORKER] 未知截图流控制 action: %s", action)
 
     def handle_llm_result(self, data: dict[str, Any], trace_id: str = "") -> None:
         """Handle LLM call result from server via WebSocket RPC (Task 2.1).
@@ -1168,7 +1168,7 @@ class MessageHandler:
         TD-357: Stop any existing thread first to prevent thread leaks.
         """
         if self._screenshot_stream_thread and self._screenshot_stream_thread.is_alive():
-            logger.info("[AGENT] 截图流: 旧线程仍在运行，先停止再重启")
+            logger.info("[WORKER] 截图流: 旧线程仍在运行，先停止再重启")
             self._stop_screenshot_stream()
         self._screenshot_stream_stop_event = threading.Event()
         self._screenshot_stream_thread = threading.Thread(
@@ -1177,20 +1177,20 @@ class MessageHandler:
             daemon=True,
         )
         self._screenshot_stream_thread.start()
-        logger.info("[AGENT] 截图流线程已启动")
+        logger.info("[WORKER] 截图流线程已启动")
 
     def _stop_screenshot_stream(self) -> None:
         """Signal the screenshot stream thread to stop."""
         if not self._screenshot_stream_thread or not self._screenshot_stream_thread.is_alive():
-            logger.info("[AGENT] 截图流线程未运行，忽略 stop")
+            logger.info("[WORKER] 截图流线程未运行，忽略 stop")
             return
         if self._screenshot_stream_stop_event:
             self._screenshot_stream_stop_event.set()
         self._screenshot_stream_thread.join(timeout=2.0)
         if self._screenshot_stream_thread.is_alive():
-            logger.warning("[AGENT] 截图流线程未在 2 秒内退出")
+            logger.warning("[WORKER] 截图流线程未在 2 秒内退出")
         else:
-            logger.info("[AGENT] 截图流线程已停止")
+            logger.info("[WORKER] 截图流线程已停止")
         self._screenshot_stream_thread = None
         # Clear per-device filter and dedup cache so a restarted stream
         # always starts fresh.
@@ -1223,19 +1223,19 @@ class MessageHandler:
             try:
                 device_manager = getattr(self._orchestrator, "_device_manager", None)
                 if device_manager is None:
-                    logger.info("[AGENT] 截图流: DeviceManager 未初始化，跳过")
+                    logger.info("[WORKER] 截图流: DeviceManager 未初始化，跳过")
                     consecutive_errors += 1
                     if consecutive_errors >= max_consecutive_errors:
-                        logger.error("[AGENT] 截图流: 连续 %d 次无 DeviceManager，停止线程", consecutive_errors)
+                        logger.error("[WORKER] 截图流: 连续 %d 次无 DeviceManager，停止线程", consecutive_errors)
                         break
                     continue
 
                 devices = list(device_manager._devices.values())
                 if not devices:
-                    logger.info("[AGENT] 截图流: 无注册设备，跳过")
+                    logger.info("[WORKER] 截图流: 无注册设备，跳过")
                     consecutive_errors += 1
                     if consecutive_errors >= max_consecutive_errors:
-                        logger.error("[AGENT] 截图流: 连续 %d 次无设备，停止线程", consecutive_errors)
+                        logger.error("[WORKER] 截图流: 连续 %d 次无设备，停止线程", consecutive_errors)
                         break
                     continue
 
@@ -1247,7 +1247,7 @@ class MessageHandler:
                     devices = [d for d in devices if d.device_id in target_set]
                     if not devices:
                         logger.debug(
-                            "[AGENT] 截图流: 过滤后无目标设备 (target_ids=%s)，跳过",
+                            "[WORKER] 截图流: 过滤后无目标设备 (target_ids=%s)，跳过",
                             target_ids,
                         )
                         continue  # not an error, just no matching devices
@@ -1275,7 +1275,7 @@ class MessageHandler:
                                 processed_any_device = True
                         except Exception as exc:
                             logger.warning(
-                                "[AGENT] 截图流: device=%s capture future error: %s",
+                                "[WORKER] 截图流: device=%s capture future error: %s",
                                 device.device_id,
                                 exc,
                             )
@@ -1285,20 +1285,20 @@ class MessageHandler:
                 else:
                     consecutive_errors += 1
                     if consecutive_errors >= max_consecutive_errors:
-                        logger.error("[AGENT] 截图流: 连续 %d 轮未成功捕获任何设备，停止线程", consecutive_errors)
+                        logger.error("[WORKER] 截图流: 连续 %d 轮未成功捕获任何设备，停止线程", consecutive_errors)
                         break
             except Exception as exc:
                 consecutive_errors += 1
                 logger.warning(
-                    "[AGENT] 截图流: 第 %d 次异常: %s",
+                    "[WORKER] 截图流: 第 %d 次异常: %s",
                     consecutive_errors,
                     exc,
                 )
                 if consecutive_errors >= max_consecutive_errors:
-                    logger.error("[AGENT] 截图流: 连续异常过多，停止线程")
+                    logger.error("[WORKER] 截图流: 连续异常过多，停止线程")
                     break
 
-        logger.info("[AGENT] 截图流循环结束")
+        logger.info("[WORKER] 截图流循环结束")
 
     def _capture_one_device(self, device: Any, stop_event: threading.Event) -> bool:
         """Capture one device screen and send frame if successful.
@@ -1328,7 +1328,7 @@ class MessageHandler:
         # until we connect.
         if device.status not in (DeviceStatus.CONNECTED, DeviceStatus.IDLE):
             logger.info(
-                "[AGENT] 截图流: 设备未连接，尝试 connect: id=%s status=%s",
+                "[WORKER] 截图流: 设备未连接，尝试 connect: id=%s status=%s",
                 device.device_id,
                 device.status.value,
             )
@@ -1336,7 +1336,7 @@ class MessageHandler:
                 device.connect()
             except Exception as connect_exc:
                 logger.warning(
-                    "[AGENT] 截图流: 设备 connect 失败: id=%s error=%s",
+                    "[WORKER] 截图流: 设备 connect 失败: id=%s error=%s",
                     device.device_id,
                     connect_exc,
                 )
@@ -1344,7 +1344,7 @@ class MessageHandler:
 
         if device.status not in (DeviceStatus.CONNECTED, DeviceStatus.IDLE):
             logger.debug(
-                "[AGENT] 截图流: 设备仍不可用，跳过: id=%s status=%s",
+                "[WORKER] 截图流: 设备仍不可用，跳过: id=%s status=%s",
                 device.device_id,
                 device.status.value,
             )
@@ -1354,7 +1354,7 @@ class MessageHandler:
             img = device.capture_screen()
         except Exception as capture_exc:
             logger.warning(
-                "[AGENT] 截图流: capture_screen 异常: id=%s error=%s",
+                "[WORKER] 截图流: capture_screen 异常: id=%s error=%s",
                 device.device_id,
                 capture_exc,
             )
@@ -1362,7 +1362,7 @@ class MessageHandler:
 
         if img is None:
             logger.warning(
-                "[AGENT] 截图流: 截图返回 None，跳过 device=%s",
+                "[WORKER] 截图流: 截图返回 None，跳过 device=%s",
                 device.device_id,
             )
             return False
@@ -1376,7 +1376,7 @@ class MessageHandler:
         last_hash = self._last_frame_hashes.get(device.device_id)
         if frame_hash and last_hash == frame_hash:
             logger.debug(
-                "[AGENT] 截图流: 帧未变化，跳过发送 device=%s hash=%s...",
+                "[WORKER] 截图流: 帧未变化，跳过发送 device=%s hash=%s...",
                 device.device_id,
                 frame_hash[:12],
             )
@@ -1394,14 +1394,14 @@ class MessageHandler:
         if cached_buf is not None:
             buf = cached_buf
             logger.debug(
-                "[AGENT] 截图流: ScreenshotCache 命中，跳过 JPEG 编码 device=%s hash=%s...",
+                "[WORKER] 截图流: ScreenshotCache 命中，跳过 JPEG 编码 device=%s hash=%s...",
                 device.device_id,
                 frame_hash[:12],
             )
         else:
             ok, buf = cv2.imencode(".jpg", img)
             if not ok:
-                logger.warning("[AGENT] 截图流: JPEG 编码失败 device=%s", device.device_id)
+                logger.warning("[WORKER] 截图流: JPEG 编码失败 device=%s", device.device_id)
                 return True  # capture succeeded, encode failed
             # Cache the encoded JPEG for future reuse. Convert numpy ndarray
             # → bytes via tobytes() because ScreenshotCache stores bytes.
@@ -1409,7 +1409,7 @@ class MessageHandler:
                 cache.set(device.device_id, frame_hash, buf.tobytes())
             except Exception as cache_exc:
                 logger.debug(
-                    "[AGENT] 截图流: ScreenshotCache.set 失败 (non-fatal): %s",
+                    "[WORKER] 截图流: ScreenshotCache.set 失败 (non-fatal): %s",
                     cache_exc,
                 )
 
@@ -1436,7 +1436,7 @@ class MessageHandler:
             },
         )
         logger.info(
-            "[AGENT] 截图流: 已发送 frame device=%s type=%s hwnd=%s size=%dx%d bytes=%d",
+            "[WORKER] 截图流: 已发送 frame device=%s type=%s hwnd=%s size=%dx%d bytes=%d",
             device.device_id,
             device_type,
             hwnd,

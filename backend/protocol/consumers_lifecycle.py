@@ -105,7 +105,7 @@ class LifecycleMixin(AsyncWebsocketConsumer):
         self._heartbeat_task = asyncio.create_task(self._heartbeat_checker())
 
         ack_frame = serialize_frame(
-            msg_type=MessageType.AGENT_STATUS,
+            msg_type=MessageType.WORKER_STATUS,
             payload={"status": "connected", "message": "连接已建立"},
         )
         await self.send(text_data=ack_frame)
@@ -220,10 +220,13 @@ class LifecycleMixin(AsyncWebsocketConsumer):
         Returns:
             callable: 异步处理器函数
         """
+        # TD-426: 旧客户端仍发 agent.*，先归一到规范帧名 worker.*。
+        # 只在收帧这一个入口做，分发表本身只写规范名。
+        msg_type = MessageType.legacy_aliases().get(msg_type, msg_type)
         handler_map = {
-            MessageType.AGENT_REGISTER: self._handle_agent_register,
-            MessageType.AGENT_HEARTBEAT: self._handle_agent_heartbeat,
-            MessageType.AGENT_STATUS: self._handle_agent_status,
+            MessageType.WORKER_REGISTER: self._handle_agent_register,
+            MessageType.WORKER_HEARTBEAT: self._handle_agent_heartbeat,
+            MessageType.WORKER_STATUS: self._handle_agent_status,
             MessageType.TASK_DISPATCH: self._handle_task_dispatch,
             MessageType.TASK_PROGRESS: self._handle_task_progress,
             MessageType.TASK_CANCEL: self._handle_task_cancel,

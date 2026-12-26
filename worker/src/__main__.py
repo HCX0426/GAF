@@ -704,7 +704,7 @@ def main() -> None:
     log_level = getattr(logging, (args.log_level or "INFO").upper(), logging.INFO)
     logging.basicConfig(
         level=log_level,
-        format="%(asctime)s [%(levelname)s] [AGENT] %(name)s: %(message)s",
+        format="%(asctime)s [%(levelname)s] [WORKER] %(name)s: %(message)s",
         handlers=handlers,
         force=True,
     )

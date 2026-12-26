@@ -85,6 +85,9 @@ def serialize_frame(msg_type, payload=None, trace_id=None, seq=1):
     2. ``current_trace_id`` ContextVar (HTTP 请求 scope 内)
     3. ``uuid.uuid4()`` 兜底 (CLI / 测试 / 无请求上下文)
     """
+    # TD-426: 旧帧名（agent.*）先归一到规范名 worker.*，再校验。
+    # 不归一的话，服务端还在用旧常量回 ack 的场景会被这里直接拒掉。
+    msg_type = MessageType.legacy_aliases().get(msg_type, msg_type)
     if msg_type not in MessageType.all_types():
         raise ValueError(f"无效的消息类型: {msg_type}")
     # B3-1: 优先用显式参数, 其次 ContextVar, 最后 uuid 兜底.
@@ -129,7 +132,7 @@ def deserialize_frame(raw_data):
 def build_error_frame(message, trace_id=None):
     """构建标准错误响应帧。"""
     return serialize_frame(
-        msg_type=MessageType.AGENT_STATUS,
+        msg_type=MessageType.WORKER_STATUS,
         payload={"status": "error", "message": message},
         trace_id=trace_id,
     )

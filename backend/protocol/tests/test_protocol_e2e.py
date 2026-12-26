@@ -69,7 +69,7 @@ class TestCompressionE2E(TestCase):
         try:
             # Send a heartbeat; server's event.ack response is small (~150 bytes
             # JSON), which is still > 64 → compressed.
-            heartbeat = serialize_frame(msg_type=MessageType.AGENT_HEARTBEAT)
+            heartbeat = serialize_frame(msg_type=MessageType.WORKER_HEARTBEAT)
             await communicator.send_to(text_data=heartbeat)
 
             response = await communicator.receive_from()
@@ -139,7 +139,7 @@ class TestCompressionE2E(TestCase):
         try:
             # Send a heartbeat with a distinct trace_id we can verify back.
             heartbeat = serialize_frame(
-                msg_type=MessageType.AGENT_HEARTBEAT,
+                msg_type=MessageType.WORKER_HEARTBEAT,
                 payload={"marker": "round-trip-test"},
             )
             await communicator.send_to(text_data=heartbeat)
@@ -150,7 +150,7 @@ class TestCompressionE2E(TestCase):
             self.assertEqual(decoded["type"], MessageType.EVENT_ACK)
             self.assertEqual(
                 decoded["payload"]["ack_type"],
-                MessageType.AGENT_HEARTBEAT,
+                MessageType.WORKER_HEARTBEAT,
             )
         finally:
             await communicator.disconnect()
@@ -166,7 +166,7 @@ class TestCompressionE2E(TestCase):
             await communicator.receive_from()  # drain connect ack
 
             # Send a heartbeat directly (no Hello first).
-            heartbeat = serialize_frame(msg_type=MessageType.AGENT_HEARTBEAT)
+            heartbeat = serialize_frame(msg_type=MessageType.WORKER_HEARTBEAT)
             await communicator.send_to(text_data=heartbeat)
 
             response = await communicator.receive_from()

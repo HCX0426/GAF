@@ -111,8 +111,8 @@ class TaskCancelPayloadSerializer(serializers.Serializer):
 
 
 PAYLOAD_SERIALIZERS = {
-    MessageType.AGENT_REGISTER: WorkerRegisterPayloadSerializer,
-    MessageType.AGENT_HEARTBEAT: WorkerHeartbeatPayloadSerializer,
+    MessageType.WORKER_REGISTER: WorkerRegisterPayloadSerializer,
+    MessageType.WORKER_HEARTBEAT: WorkerHeartbeatPayloadSerializer,
     MessageType.TASK_DISPATCH: TaskDispatchPayloadSerializer,
     MessageType.TASK_PROGRESS: TaskProgressPayloadSerializer,
     MessageType.TASK_RESULT: TaskResultPayloadSerializer,

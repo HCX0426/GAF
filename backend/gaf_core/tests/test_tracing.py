@@ -124,7 +124,7 @@ class TracingMiddlewareUuidFormatTest(TestCase):
         # 用该 trace_id 构造一个 WS 帧, 验证 schema 校验通过
         frame_data = {
             "trace_id": trace_id,
-            "type": MessageType.AGENT_HEARTBEAT,
+            "type": MessageType.WORKER_HEARTBEAT,
             "seq": 1,
             "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "payload": {},

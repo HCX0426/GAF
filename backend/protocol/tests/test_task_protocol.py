@@ -357,12 +357,12 @@ class TestValidatePayload(TestCase):
 
     def test_validate_agent_register(self):
         """验证 agent.register 负载校验。"""
-        result = validate_payload(MessageType.AGENT_REGISTER, {"agent_id": "agent-001"})
+        result = validate_payload(MessageType.WORKER_REGISTER, {"agent_id": "agent-001"})
         self.assertEqual(result["agent_id"], "agent-001")
 
     def test_validate_agent_heartbeat(self):
         """验证 agent.heartbeat 负载校验。"""
-        result = validate_payload(MessageType.AGENT_HEARTBEAT, {"status": "idle"})
+        result = validate_payload(MessageType.WORKER_HEARTBEAT, {"status": "idle"})
         self.assertEqual(result["status"], "idle")
 
     def test_validate_task_dispatch(self):
@@ -414,7 +414,7 @@ class TestWorkerConsumerRegistration(TestCase):
         await communicator.receive_from()
 
         register_frame = serialize_frame(
-            msg_type=MessageType.AGENT_REGISTER,
+            msg_type=MessageType.WORKER_REGISTER,
             payload={
                 "agent_id": "test-agent-cap-001",
                 "hostname": "test-pc",
@@ -433,7 +433,7 @@ class TestWorkerConsumerRegistration(TestCase):
 
         response = await communicator.receive_from()
         data = json.loads(response)
-        self.assertEqual(data["type"], MessageType.AGENT_STATUS)
+        self.assertEqual(data["type"], MessageType.WORKER_STATUS)
         self.assertEqual(data["payload"]["status"], "registered")
         self.assertEqual(data["payload"]["agent_id"], "test-agent-cap-001")
 
@@ -455,14 +455,14 @@ class TestWorkerConsumerRegistration(TestCase):
         await communicator.receive_from()
 
         register_frame = serialize_frame(
-            msg_type=MessageType.AGENT_REGISTER,
+            msg_type=MessageType.WORKER_REGISTER,
             payload={"hostname": "no-id-host"},
         )
         await communicator.send_to(text_data=register_frame)
 
         response = await communicator.receive_from()
         data = json.loads(response)
-        self.assertEqual(data["type"], MessageType.AGENT_STATUS)
+        self.assertEqual(data["type"], MessageType.WORKER_STATUS)
         self.assertEqual(data["payload"]["status"], "error")
 
         await communicator.disconnect()
@@ -481,7 +481,7 @@ class TestWorkerConsumerRegistration(TestCase):
         await communicator.receive_from()
 
         register_frame = serialize_frame(
-            msg_type=MessageType.AGENT_REGISTER,
+            msg_type=MessageType.WORKER_REGISTER,
             payload={
                 "agent_id": "test-agent-update-001",
                 "hostname": "new-host",
@@ -520,14 +520,14 @@ class TestWorkerConsumerHeartbeat(TestCase):
         await communicator.receive_from()
 
         await communicator.send_to(text_data=serialize_frame(
-            msg_type=MessageType.AGENT_REGISTER,
+            msg_type=MessageType.WORKER_REGISTER,
             payload={"agent_id": "test-agent-hb-001"},
         ))
         await communicator.receive_from()
 
         datetime.now(UTC)
         heartbeat_frame = serialize_frame(
-            msg_type=MessageType.AGENT_HEARTBEAT,
+            msg_type=MessageType.WORKER_HEARTBEAT,
             payload={"agent_id": "test-agent-hb-001", "status": "busy"},
         )
         await communicator.send_to(text_data=heartbeat_frame)
@@ -535,7 +535,7 @@ class TestWorkerConsumerHeartbeat(TestCase):
         response = await communicator.receive_from()
         data = json.loads(response)
         self.assertEqual(data["type"], MessageType.EVENT_ACK)
-        self.assertEqual(data["payload"]["ack_type"], MessageType.AGENT_HEARTBEAT)
+        self.assertEqual(data["payload"]["ack_type"], MessageType.WORKER_HEARTBEAT)
 
         await sync_to_async(agent.refresh_from_db)()
         self.assertIsNotNone(agent.last_heartbeat)
@@ -550,13 +550,13 @@ class TestWorkerConsumerHeartbeat(TestCase):
         await communicator.connect()
         await communicator.receive_from()
 
-        heartbeat_frame = serialize_frame(msg_type=MessageType.AGENT_HEARTBEAT)
+        heartbeat_frame = serialize_frame(msg_type=MessageType.WORKER_HEARTBEAT)
         await communicator.send_to(text_data=heartbeat_frame)
 
         response = await communicator.receive_from()
         data = json.loads(response)
         self.assertEqual(data["type"], MessageType.EVENT_ACK)
-        self.assertEqual(data["payload"]["ack_type"], MessageType.AGENT_HEARTBEAT)
+        self.assertEqual(data["payload"]["ack_type"], MessageType.WORKER_HEARTBEAT)
 
         await communicator.disconnect()
 
@@ -679,7 +679,7 @@ class TestWorkerConsumerDisconnect(TestCase):
         await communicator.receive_from()
 
         await communicator.send_to(text_data=serialize_frame(
-            msg_type=MessageType.AGENT_REGISTER,
+            msg_type=MessageType.WORKER_REGISTER,
             payload={"agent_id": "test-agent-disconnect-001"},
         ))
         await communicator.receive_from()

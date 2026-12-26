@@ -153,12 +153,12 @@ class TestConnectEstablishment:
             json.loads(call.args[0])["type"]
             for call in mock_ws.send.await_args_list
         ]
-        assert "agent.register" in sent_types
+        assert "worker.register" in sent_types
         # Find the register frame and validate its payload.
         register_frame = next(
             json.loads(call.args[0])
             for call in mock_ws.send.await_args_list
-            if json.loads(call.args[0])["type"] == "agent.register"
+            if json.loads(call.args[0])["type"] == "worker.register"
         )
         assert "capabilities" in register_frame["payload"]
 
@@ -327,7 +327,7 @@ class TestReconnectBackoff:
             json.loads(call.args[0])["type"]
             for call in mock_ws.send.await_args_list
         ]
-        assert "agent.register" in sent_types
+        assert "worker.register" in sent_types
 
     def test_reconnect_uses_ws_url_with_token(self, connection):
         """Reconnect calls ws_connect with the pre-built URL containing token."""
@@ -432,7 +432,7 @@ class TestHeartbeat:
 
         assert mock_ws.send.await_count == 1
         sent = json.loads(mock_ws.send.call_args[0][0])
-        assert sent["type"] == "agent.heartbeat"
+        assert sent["type"] == "worker.heartbeat"
         assert sent["payload"]["stats"] == stats
 
 

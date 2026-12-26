@@ -35,7 +35,7 @@ class TestTraceIdFormat:
         expected = str(uuid.uuid4())
         token = current_trace_id.set(expected)
         try:
-            frame_str = serialize_frame(msg_type=MessageType.AGENT_REGISTER, payload={"msg": "hello"})
+            frame_str = serialize_frame(msg_type=MessageType.WORKER_REGISTER, payload={"msg": "hello"})
             frame = json.loads(frame_str)
             assert frame["trace_id"] == expected
         finally:
@@ -50,7 +50,7 @@ class TestTraceIdFormat:
         token = current_trace_id.set(ctx_id)
         try:
             frame_str = serialize_frame(
-                msg_type=MessageType.AGENT_REGISTER,
+                msg_type=MessageType.WORKER_REGISTER,
                 payload={"msg": "hello"},
                 trace_id=explicit_id,
             )
@@ -66,7 +66,7 @@ class TestTraceIdFormat:
 
         token = current_trace_id.set(None)
         try:
-            frame_str = serialize_frame(msg_type=MessageType.AGENT_REGISTER, payload={"msg": "hello"})
+            frame_str = serialize_frame(msg_type=MessageType.WORKER_REGISTER, payload={"msg": "hello"})
             frame = json.loads(frame_str)
             assert UUID_PATTERN.match(frame["trace_id"]), (
                 f"trace_id={frame['trace_id']!r} 不是完整 UUID 格式"
@@ -80,7 +80,7 @@ class TestTraceIdFormat:
 
         token = current_trace_id.set("")
         try:
-            frame_str = serialize_frame(msg_type=MessageType.AGENT_REGISTER, payload={"msg": "hello"})
+            frame_str = serialize_frame(msg_type=MessageType.WORKER_REGISTER, payload={"msg": "hello"})
             frame = json.loads(frame_str)
             assert UUID_PATTERN.match(frame["trace_id"]), (
                 f"trace_id={frame['trace_id']!r} 不是完整 UUID 格式"

@@ -646,7 +646,7 @@ class WorkerConnection:
             # F34 (spec 2026-07-30-debug-directory-restructure): 从 ContextVar
             # 取 trace_id, 为空时降级为新 UUID. 与 F19 send_message 对称.
             "trace_id": current_user_trace_id.get() or str(uuid.uuid4()),
-            "type": "agent.heartbeat",
+            "type": "worker.heartbeat",
             "seq": self._next_seq(),
             "timestamp": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "payload": {
@@ -755,7 +755,7 @@ class WorkerConnection:
             capabilities["windows"] = True
             capabilities["adb"] = True
 
-        await self.send_message("agent.register", {
+        await self.send_message("worker.register", {
             "device_type": self._config.device_type,
             "version": "0.1.0",
             "hostname": socket.gethostname(),
@@ -920,6 +920,9 @@ class WorkerConnection:
             logger.debug("收到服务端 ack: %s", _data)
 
         handler_map = {
+            # TD-426: 规范帧名 worker.*；agent.* 保留为兼容别名 ——
+            # 后端若还是旧版本、或者网关里挂了旧后端，仍能互通。
+            "worker.status": handler.handle_status_update,
             "agent.status": handler.handle_status_update,
             # WS 帧名规范（命名归一化 C-5, 2026-08-29 锁定）:
             # 规范帧名 = "task.assign" (canonical); "task.dispatch" 保留为 deprecated

@@ -124,7 +124,7 @@ class TestCompressionNegotiation(TestCase):
             response_raw = await communicator.receive_from()
             response = json.loads(response_raw)
             # Server should return an error frame (agent.status + status=error).
-            self.assertEqual(response["type"], MessageType.AGENT_STATUS)
+            self.assertEqual(response["type"], MessageType.WORKER_STATUS)
             self.assertEqual(response["payload"]["status"], "error")
             # And the consumer should remain non-negotiated.
             # (No direct access to consumer instance via communicator, but
@@ -141,7 +141,7 @@ class TestCompressionNegotiation(TestCase):
         try:
             # Send a heartbeat directly (no Hello first).
             heartbeat = serialize_frame(
-                msg_type=MessageType.AGENT_HEARTBEAT,
+                msg_type=MessageType.WORKER_HEARTBEAT,
                 payload={"status": "idle", "stats": {"cpu": 10, "memory": 20, "fps": 30}},
             )
             await communicator.send_to(text_data=heartbeat)
@@ -193,7 +193,7 @@ class TestSendCompressionPath(TestCase):
         communicator = await self._connect_and_negotiate(threshold=32)
         try:
             heartbeat = serialize_frame(
-                msg_type=MessageType.AGENT_HEARTBEAT,
+                msg_type=MessageType.WORKER_HEARTBEAT,
                 payload={"status": "idle", "stats": {"cpu": 1, "memory": 2, "fps": 3}},
             )
             await communicator.send_to(text_data=heartbeat)
@@ -204,7 +204,7 @@ class TestSendCompressionPath(TestCase):
                                  "Large ack frame should be compressed bytes_data")
             ack = _decode_response(response, threshold=32)
             self.assertEqual(ack["type"], MessageType.EVENT_ACK)
-            self.assertEqual(ack["payload"]["ack_type"], MessageType.AGENT_HEARTBEAT)
+            self.assertEqual(ack["payload"]["ack_type"], MessageType.WORKER_HEARTBEAT)
         finally:
             await communicator.disconnect()
 
@@ -214,7 +214,7 @@ class TestSendCompressionPath(TestCase):
         try:
             # Send a heartbeat with a tiny payload — well under 4096 bytes.
             heartbeat = serialize_frame(
-                msg_type=MessageType.AGENT_HEARTBEAT,
+                msg_type=MessageType.WORKER_HEARTBEAT,
                 payload={"status": "idle"},
             )
             await communicator.send_to(text_data=heartbeat)
@@ -269,7 +269,7 @@ class TestReceiveCompressionPath(TestCase):
             }
             heartbeat_frame = {
                 "trace_id": "00000000-0000-0000-0000-000000000002",
-                "type": MessageType.AGENT_HEARTBEAT,
+                "type": MessageType.WORKER_HEARTBEAT,
                 "seq": 1,
                 "timestamp": "2026-07-20T00:00:00Z",
                 "payload": heartbeat_payload,
@@ -286,7 +286,7 @@ class TestReceiveCompressionPath(TestCase):
             ack_raw = await communicator.receive_from()
             ack = _decode_response(ack_raw, threshold=32)
             self.assertEqual(ack["type"], MessageType.EVENT_ACK)
-            self.assertEqual(ack["payload"]["ack_type"], MessageType.AGENT_HEARTBEAT)
+            self.assertEqual(ack["payload"]["ack_type"], MessageType.WORKER_HEARTBEAT)
         finally:
             await communicator.disconnect()
 
@@ -300,7 +300,7 @@ class TestReceiveCompressionPath(TestCase):
             # depending on threshold — decode either way) and continue.
             response = await communicator.receive_from()
             error = _decode_response(response, threshold=32)
-            self.assertEqual(error["type"], MessageType.AGENT_STATUS)
+            self.assertEqual(error["type"], MessageType.WORKER_STATUS)
             self.assertEqual(error["payload"]["status"], "error")
         finally:
             await communicator.disconnect()
@@ -311,7 +311,7 @@ class TestReceiveCompressionPath(TestCase):
         try:
             # 1. Send a text_data heartbeat (small control frame path).
             small_heartbeat = serialize_frame(
-                msg_type=MessageType.AGENT_HEARTBEAT,
+                msg_type=MessageType.WORKER_HEARTBEAT,
                 payload={"status": "idle"},
             )
             await communicator.send_to(text_data=small_heartbeat)
@@ -327,7 +327,7 @@ class TestReceiveCompressionPath(TestCase):
             }
             heartbeat_frame = {
                 "trace_id": "00000000-0000-0000-0000-000000000003",
-                "type": MessageType.AGENT_HEARTBEAT,
+                "type": MessageType.WORKER_HEARTBEAT,
                 "seq": 2,
                 "timestamp": "2026-07-20T00:00:00Z",
                 "payload": large_payload,

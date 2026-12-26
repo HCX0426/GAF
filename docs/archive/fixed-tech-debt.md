@@ -182,6 +182,7 @@ last_updated: "2026-12-26 (TD-437 闭环: 10 个超大测试文件全部按场�
 | [TD-438](#L) | 两组重复钩子待合并 (✅ FIXED — 2026-12-26, 证据组并入 check_evidence_completeness 后删除 check_3step_evidence; spec 组评估为链式依赖不合并) |
 | [TD-439](#L) | 出站 LLM 请求未绕系统代理 (✅ FIXED — 2026-12-26, 四处 requests 加 trust_env=False; OAuth 那 4 处刻意不动) |
 | [TD-440](#L) | 模型目录下拉一次拉全就覆盖用户已选项 (✅ FIXED — 2026-12-26, `mergeModelList` 合并而非替换 + 目录外当前值标「自定义」, commit 9945742) |
+| [TD-426](#L) | Agent/worker 命名不统一 (✅ FIXED — 2026-12-26, 帧名 agent.*→worker.* + 别名兼容层, 日志前缀 [AGENT]→[WORKER] 30 处; 字段名 agent_token/agent_id 判定不做) |
 | [TD-437](#L) | 10 个超大测试文件待按场景拆分 (✅ FIXED — 2026-12-26, 10/10 全拆完; 各文件均 < 1000 行, 用例数逐一对齐, 8 个共享 helper 模块) |
 | [TD-442](#L) | `context_window` / `max_output_tokens` 拉而未用 — 长文会被硬截断 (✅ FIXED — 2026-12-26, 输出上限收进 `magpie_gateway.output_token_cap`, Agent 与 `call_llm` 两路共用; commit 64a559f + 本轮) |
 
@@ -1460,6 +1461,27 @@ last_updated: "2026-12-26 (TD-437 闭环: 10 个超大测试文件全部按场�
 - **修复方案（已执行）**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言。跨段复用的 helper 一律抽成同目录 `<模块>_test_helpers.py`（共 8 个），不复制两份
 - **验证标准**: 拆分后各文件 < 1000 行；`uv run --no-sync pytest <目录> -n 4 -q` 用例总数与拆分前一致、全绿
 - **顺带**: `scripts/governance/thresholds.yaml` 的 `i1_large_files.exclude_files` 原豁免 `test_agent.py` / `test_scheduler.py`，两者都已拆，清单清零（机制保留）；`monthly_health_check.py` 的同款注释同步
+- **何时修**: 已完成
+
+---
+
+---
+
+## TD-426: Agent/worker 命名不统一 — 协议层与 worker 进程内部仍叫 Agent (✅ FIXED — 2026-12-26, ①② 已做, ③ 判定不做)
+
+- **状态**: ✅ FIXED
+- **优先级**: P3（不影响功能，纯一致性）
+- **登记时间**: 2026-09-05
+- **来源**: 用户 2026-09-05 质疑"为啥还叫 agent 端，不是改名叫 worker 了吗"——进程/服务/后端模型已统一叫 worker，但协议层/进程内部仍是 Agent
+- **症状**: 进程目录 `worker/src/`、服务名 `gaf_daemon.py` 里叫 worker、后端 `Worker` 模型；但线协议帧类型仍是 `agent.register`/`agent.status`/`task.assign` 的 `agent_*`、worker 进程日志前缀 `[AGENT]`、后端字段 `agent_id`、`WorkerConnection` 内部概念也叫 Agent
+- **根因**: 早期"Agent"概念遗留；命名归一化（naming-c-* 系列）覆盖了前端/DB/字段层，未覆盖线协议帧类型与 worker 进程内部符号
+- **影响**: 概念混淆（调试/文档/新人理解），用户明确质疑；与 Worker 模型/进程名不一致
+- **修复方案（已执行 ①②）**:
+  - ① 线协议帧类型 `agent.*` → `worker.*`：`MessageType` 新增 `WORKER_REGISTER/HEARTBEAT/STATUS` 为规范值，`AGENT_*` 降级为兼容别名 + `legacy_aliases()` 映射表；收帧在 `_get_handler`（consumer）与 `serialize_frame`（serializer）两个入口归一，worker 侧 `handler_map` 同时接受新旧名。与既有 `TASK_ASSIGN`/`TASK_DISPATCH` 同一套做法，已装在用户机器上的旧 worker 仍能连
+  - ② 日志前缀 `[AGENT]` → `[WORKER]`：30 处（`worker/src/__main__.py` 1 处、`client/handler.py` 29 处）
+  - ③ **判定不做**：`connection.py` 里的「Agent 概念」实际是 `agent_token` / `X-Agent-Token` / `agent_id` / `agent_device_id` —— 这些是**协议字段名与 DB 列名**，不是内部符号。改它们要连 DB 迁移、鉴权 header、前端类型一起动，破坏兼容且收益为零；登记当初把它们算作"内部概念"是误判
+- **验证标准**: 全仓 grep 协议帧 `"agent\."` 与 `[AGENT]` 归零（兼容层除外）；前后端 + agent e2e 全绿
+- **验证（已核）**: `[AGENT]` 归零；帧字面量 `agent.*` 仅剩 4 处且全在兼容层（3 个 deprecated 常量 + worker handler_map 的别名项）；backend/protocol 287 passed（含新增 3 条 TD-426 用例：规范名/别名表/旧名仍可序列化）、worker/tests 2322 passed
 - **何时修**: 已完成
 
 ---

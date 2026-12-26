@@ -66,7 +66,7 @@ class TestTraceIdHttpToWsChain:
         token = current_trace_id.set(expected)
         try:
             frame_str = serialize_frame(
-                msg_type=MessageType.AGENT_REGISTER,
+                msg_type=MessageType.WORKER_REGISTER,
                 payload={"agent_id": "test-agent"},
             )
             frame = json.loads(frame_str)
@@ -86,7 +86,7 @@ class TestTraceIdHttpToWsChain:
         token = current_trace_id.set(ctx_id)
         try:
             frame_str = serialize_frame(
-                msg_type=MessageType.AGENT_REGISTER,
+                msg_type=MessageType.WORKER_REGISTER,
                 payload={"agent_id": "test-agent"},
                 trace_id=explicit_id,
             )

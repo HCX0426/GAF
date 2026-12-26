@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (TD-437 闭环; 现 3 条活跃: TD-426/427/441)"
+last_updated: "2026-12-26 (TD-426 闭环; 现 3 条活跃: TD-427/441/443)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-26 (TD-437 闭环; 现 3 条活跃: TD-426/427/441)"
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 3 项待办 (TD-426/427/441)
+> **状态**: 🔧 3 项待办 (TD-427/441/443)
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -45,22 +45,6 @@ last_updated: "2026-12-26 (TD-437 闭环; 现 3 条活跃: TD-426/427/441)"
 - **验证标准**: <how to verify the fix>
 - **何时修**: <when to fix>
 -->
-
-
-## TD-426: Agent/worker 命名不统一 — 协议层与 worker 进程内部仍叫 Agent (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P3（不影响功能，纯一致性）
-- **登记时间**: 2026-09-05
-- **来源**: 用户 2026-09-05 质疑"为啥还叫 agent 端，不是改名叫 worker 了吗"——进程/服务/后端模型已统一叫 worker，但协议层/进程内部仍是 Agent
-- **症状**: 进程目录 `worker/src/`、服务名 `gaf_daemon.py` 里叫 worker、后端 `Worker` 模型；但线协议帧类型仍是 `agent.register`/`agent.status`/`task.assign` 的 `agent_*`、worker 进程日志前缀 `[AGENT]`、后端字段 `agent_id`、`WorkerConnection` 内部概念也叫 Agent
-- **根因**: 早期"Agent"概念遗留；命名归一化（naming-c-* 系列）覆盖了前端/DB/字段层，未覆盖线协议帧类型与 worker 进程内部符号
-- **影响**: 概念混淆（调试/文档/新人理解），用户明确质疑；与 Worker 模型/进程名不一致
-- **修复方案**: 开命名归一化 spec（仿 naming-c-* 5 层 sweep）：① 线协议帧类型 `agent.*`→`worker.*`（含 backend protocol consumers 与 worker client 双向）② 日志前缀 `[AGENT]`→`[WORKER]` ③ `worker/src/client/connection.py` 内部 Agent 概念 → Worker ④ 文档/规范同步
-- **验证标准**: 全仓 grep 协议帧 `"agent\."` 与 `[AGENT]` 归零（兼容层除外）；前后端 + agent e2e 全绿
-- **何时修**: 下一命名归一化 spec（低优先，不影响功能执行）
-
----
 
 ## TD-427: task 21/22/23 同名 "D" 空定义占位任务（数据卫生） (🔧 待修)
 
