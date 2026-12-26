@@ -69,7 +69,6 @@ last_manual_edit: 2026-08-24
 | `rapidocr-onnxruntime` | `>=1.3` | OCR (默认) |
 | `paddleocr` | `>=2.9` | OCR (高精度备选) |
 | `opencv-python-headless` | `>=4.10,<5.0` | 图像处理 (no GUI; 封顶 5.0: 5.x 移除 KAZE/AKAZE/BRISK 绑定) |
-| `chromadb` | `>=0.4.0` | 向量数据库 (RAG) |
 | `pyotp` | `>=2.9,<3.0` | OTP (2FA) |
 | `requests` | `>=2.31,<3.0` | HTTP client |
 
@@ -78,9 +77,14 @@ last_manual_edit: 2026-08-24
 | extra | 额外依赖 | 用途 |
 |------|---------|------|
 | `dev` | `ruff` `pre-commit` `pytest` `pytest-django` `pytest-asyncio` `pytest-xdist` `pytest-cov` `factory-boy` `playwright` | 开发与测试 |
+| `rag` | `chromadb` `fastembed` | RAG 语义检索（**可选**，默认不进基础安装） |
 
 > GAF 是单机工具，只有一套环境：`uv sync --locked --extra dev --extra worker`。
 > 没有 `prod` 配置、没有容器镜像、没有反向代理层。运行即 `daphne`（daemon 拉起）。
+>
+> `rag` extra 同理按需：`uv sync --extra rag`，或安装版 `manage.py install_rag`。
+> 缺依赖时 RAG 降级（检索返回空、`search_similar_errors` 退回 JSONL 扫描），
+> 其余功能不受影响 —— 详见 `docs/reference/install.md`。
 
 ### 1.3 Django 5.2 关键变化
 

@@ -95,7 +95,7 @@ last_updated: 2026-07-29
 
 ## 5. Analytics API 端点
 
-前缀 `/api/v2/analytics/`，详见 [executions/analytics_urls.py](file:///d:/code/GAF/backend/executions/analytics_urls.py)。所有端点需 `IsAuthenticated` + `view` 权限。
+前缀 `/api/v2/analytics/`，详见 [tasks/analytics_urls.py](file:///d:/code/GAF/backend/tasks/analytics_urls.py)。所有端点需 `IsAuthenticated` + `view` 权限。
 
 | 路径 | 方法 | 返回 |
 |---|---|---|
@@ -105,9 +105,9 @@ last_updated: 2026-07-29
 | `weekly-report/` | GET | `{week_start, week_end, summary, daily_breakdown: [{date, weekday, total, success, failed}]}` |
 | `task-stats/` | GET | `{results: [{task_id, task_name, mode, is_enabled, total_executions, success_rate, last_execution}]}`，前 20 |
 
-## 6. executions app 其他端点
+## 6. executions 前缀的其他端点
 
-前缀 `/api/v2/executions/`，详见 [executions/views.py](file:///d:/code/GAF/backend/executions/views.py)。executions app **无自有 model**，全部通过 `apps.get_model('tasks', 'TaskExecution')` 读取。
+前缀 `/api/v2/executions/`，详见 [tasks/executions_urls.py](file:///d:/code/GAF/backend/tasks/executions_urls.py)。这些端点**无自有 model**，全部通过 `apps.get_model('tasks', 'TaskExecution')` 读取。
 
 | 路径 | 方法 | 用途 |
 |---|---|---|
@@ -119,6 +119,6 @@ last_updated: 2026-07-29
 
 ## 7. 已知限制
 
-- `trend_view` 在 `executions/urls.py` 和 `analytics_urls.py` 重复注册，前者实际不被前端调用
+- `trend_view` 在 `tasks/executions_urls.py` 和 `tasks/analytics_urls.py` 重复注册，前者实际不被前端调用
 - `task_stats_view` 的 `mode` 字段实际取 `task.task_type` 回退到 `'manual'`
 - WorkerHealthPanel **不调用** `analytics/agent-performance/`（前者实时状态，后者历史统计，互补不重叠）

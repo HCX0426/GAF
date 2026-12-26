@@ -8,7 +8,7 @@ symptom:
 - 安装包
 - 解压即用
 - SmartScreen
-solution: 单机安装包形态: 一个 exe 装完即用, 不装 Python/Node/Redis, 不开公网
+solution: 单机安装包形态: 一个 exe 装完即用, 自带 backend 与 Worker, 不装 Python/Node/Redis, 不开公网
 related_files:
 - desktop/electron-builder.yml
 - desktop/src/main/backend.ts
@@ -32,8 +32,32 @@ Redis / Python / Node。装完双击图标就能用。
 3. 选安装目录（默认在用户目录下，不需要管理员权限）→ 一路下一步。
    安装完会建桌面和开始菜单快捷方式。
 
-安装包里已经带好：Electron 壳、Django 后端工程、前端构建产物、便携 Python
-运行时（含 cv2 / chromadb / onnxruntime 等依赖）。目标机器上不需要预装任何东西。
+安装包里已经带好：Electron 壳、Django 后端工程、本地 Worker、前端构建产物、便携 Python
+运行时（含 cv2 / onnxruntime 等依赖）。随包默认资源包在首次使用时只补缺复制到
+用户数据根，后续升级不会覆盖用户修改。目标机器上不需要预装任何东西。
+
+### 语义检索（RAG）是可选的
+
+基础安装**不含** RAG 栈（chromadb + fastembed，约 74 MB）—— 它的嵌入模型本来就是
+运行时从 HuggingFace 下载的（~240 MB，不随安装包走），没网的机器上 RAG 本来就不可用，
+却要为它背 74 MB。
+
+缺依赖时 GAF **降级而不是报错**：问答少一段「相关代码/文档」检索上下文，Agent 的
+`search_similar_errors` 退回 JSONL 全文扫描，其余功能一律正常。QA 面板会显示一条
+「语义检索未启用」提示。
+
+需要时按需装（装进**正在运行的那个解释器**，装完重启 GAF 生效）：
+
+```powershell
+# 安装版：便携 Python 里直接跑
+& "$env:LOCALAPPDATA\Programs\GAF\resources\runtime\python\python.exe" `
+    "$env:LOCALAPPDATA\Programs\GAF\resources\app\backend\manage.py" install_rag
+
+# 只想看状态不安装
+# ... manage.py install_rag --check
+```
+
+开发态用 `uv sync --extra rag` 即可（走 `uv.lock`，版本与门禁验过的一致）。
 
 ## 2. 首次启动
 
@@ -42,12 +66,13 @@ Redis / Python / Node。装完双击图标就能用。
 1. 建单实例锁（已经在跑就只把窗口提到前台，不会再起第二个后端）。
 2. 首次启动跑一次数据库迁移，在 `%APPDATA%\GAF\` 下建 `db.sqlite3`。
 3. 起 daphne（`127.0.0.1:8000`），它**同源托管** API 和前端页面；channel layer 与任务队列固定使用进程内实现。
-4. 等 `/api/v2/system/healthz/` 返回 `status=pass` 且 `checks.db=pass` 后开窗口。
+4. 后端就绪后自动登记本机唯一的本地 Worker（`agent-local`），再由 Electron 拉起 `python -m src`；Worker 通过本机回环 WebSocket 上线并同步设备。
+5. 等 `/api/v2/system/healthz/` 返回 `status=pass` 且 `checks.db=pass` 后完成启动；Worker 继续在后台完成设备发现并上报在线。
 
 首次启动比之后慢十几秒（要跑迁移），之后是秒开。窗口一直不出来的话看
 `%APPDATA%\GAF\debug\` 下的日志。
 
-退出（托盘右键「退出」）时会把后端整棵进程树一起回收，不留孤儿进程占端口。
+退出（托盘右键「退出」）时会把后端与 Worker 的整棵进程树一起回收，不留孤儿进程占端口。
 
 ## 2.1 自动更新
 
@@ -59,6 +84,7 @@ Redis / Python / Node。装完双击图标就能用。
 |------|------|
 | 数据库 | `%APPDATA%\GAF\db.sqlite3` |
 | 截图 / 媒体 | `%APPDATA%\GAF\media\` |
+| 资源包 | `%APPDATA%\GAF\resources\`（随包默认包按缺补入，不覆盖用户文件） |
 | 应用配置（服务器地址、托盘、自启） | `%APPDATA%\GAF\config.json` |
 | 运行日志 / 调试产物 | `%APPDATA%\GAF\debug\` |
 
@@ -101,8 +127,8 @@ cd desktop; npm run start
 | `GAF_EMBEDDED_BACKEND` | `0` = 壳不拉后端（开发机自己用 daemon 管）；`1` = 强制拉（开发机验证打包链路时用） |
 | `GAF_PYTHON_EXE` | 覆盖后端子进程用的解释器路径 |
 
-不想装 Electron 也能用：浏览器直接打开 `http://127.0.0.1:8000/` 就是完整界面，
-和壳里一样（壳只多托盘、自启、单实例锁）。
+不想装 Electron 也能用：浏览器直接打开 `http://127.0.0.1:8000/` 就是完整界面；
+此时由 `scripts/gaf_daemon.py` 管理 backend + Worker。Electron 壳另外提供托盘、自启与单实例锁。
 
 ## 6. 进程内基础设施
 
@@ -111,5 +137,7 @@ Channel Layer 固定使用线程安全进程内实现，Celery 固定使用 `mem
 
 ## 7. 自己打安装包
 
-见 `scripts/build-runtime.ps1`（铺便携运行时）和
-`.github/workflows/release.yml`（打标签 `v*` 后自动出包并发布）。
+见 `scripts/build-runtime.ps1`（`uv pip sync` 直铺便携运行时并裁剪调试文件）和
+`.github/workflows/release.yml`（打标签 `v*` 后自动出包并发布）。桌面打包默认使用
+7z level 3（速度优先）；需要更小体积时可设 `ELECTRON_BUILDER_COMPRESSION_LEVEL=5`
+或 `9` 覆盖。

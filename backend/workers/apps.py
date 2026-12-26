@@ -72,12 +72,14 @@ class WorkersConfig(AppConfig):
         # This is safe because it only calls `adb devices` once per cycle and
         # the interval is controlled by GAF_HEARTBEAT_INTERVAL.
         from . import worker_runtime
+        worker_runtime.ensure_local_worker_record()
         worker_runtime.start_heartbeat_loop()
 
-        # spec 2026-08-29 P4: agent 生命周期单一 Owner — daemon 唯一管理.
+        # spec 2026-08-29 P4: Worker 生命周期单一 Owner — 外部守护者
+        # (gaf_daemon 或打包态 Electron) 唯一管理.
         # 移除 backend 自启 agent 分支 (原 GAF_AUTO_START_AGENT) 以避免双 Owner
         # 竞争导致僵尸连接/黑屏 (N154/N216). 设备心跳线程仍保留 (backend 职责).
         logger.info(
-            'Worker 由 gaf_daemon 统一管理 (单一 Owner, spec P4). '
+            'Worker 由外部守护者统一管理 (单一 Owner, spec P4). '
             'Device heartbeat is active.'
         )

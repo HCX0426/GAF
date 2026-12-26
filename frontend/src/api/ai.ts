@@ -153,6 +153,19 @@ export async function fetchMagpieModels(): Promise<MagpieModelsResponse> {
   return res.data;
 }
 
+/** RAG 语义检索状态（GET /ai/rag-status/）。
+ * RAG 栈默认不进基础安装，缺依赖时问答会少一段检索上下文 —— 这里让界面
+ * 能明说「未启用」而不是让功能静默消失。 */
+export interface RagStatusResponse {
+  available: boolean;
+  install_hint?: string | null;
+}
+
+export async function fetchRagStatus(): Promise<RagStatusResponse> {
+  const res = await client.get<RagStatusResponse>('/ai/rag-status/');
+  return res.data;
+}
+
 // ===== LLM Connection Test (chat endpoint) =====
 
 /** Chat completion response shape (OpenAI-compatible or simple {content} form). */

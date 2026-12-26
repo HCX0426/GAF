@@ -7,12 +7,19 @@ directories:
   buildResources: resources
 
 npmRebuild: false
+afterPack: ./scripts/after-pack.cjs
+electronLanguages:
+  - zh-CN
+  - zh-TW
+  - en-US
+  - ja
+  - ko
 
 files:
   - dist/**/*
   - resources/**/*
 
-# 安装包内容 = Electron 壳 + 后端工程 + 前端产物 + 便携 Python 运行时。
+# 安装包内容 = Electron 壳 + 后端工程 + Worker + 默认资源包 + 前端产物 + 便携 Python 运行时。
 #
 # 为什么后端工程和运行时放在 extraResources 而不是 asar 里: daphne 是
 # 独立进程, 要从磁盘上 import Django 工程、读 .py 源文件和 site-packages,
@@ -39,13 +46,29 @@ extraResources:
       - "!plugins_data/**"
       - "!.cache/**"
       - "!**/.pytest_cache/**"
-      - "!**/db.sqlite3"
+      - "!**/.secret_key"
+      - "!**/.env"
+      - "!**/.env.*"
+      - "!**/*.sqlite3"
+      - "!**/*.sqlite3-*"
+      - "!**/backend_logs/**"
+  - from: "../worker/src"
+    to: "app/worker/src"
+    filter:
+      - "**/*"
+      - "!**/__pycache__/**"
+      - "!**/*.pyc"
+  - from: "../resources"
+    to: "app/resources"
+    filter:
+      - "**/*"
   - from: "../scripts"
     to: "app/scripts"
     filter:
       - "**/*"
       - "!**/__pycache__/**"
       - "!**/*.pyc"
+      - "!**/tests/**"
   - from: "../pyproject.toml"
     to: "app/pyproject.toml"
   - from: "../frontend/dist"

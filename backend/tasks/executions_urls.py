@@ -1,7 +1,11 @@
+"""执行分析路由（`/api/v2/executions/`）。
+
+这个前缀原先挂在空的 `executions` app 下 —— 那个目录只有两个 URL 文件，
+视图全在 `tasks/analytics_views.py`，自己没有一行业务代码。2026-12-26 合并到
+`tasks`：URL 前缀、路径名与路由名（`app_name = 'executions'`）全部不变，
+前端与外部调用方感知不到这次搬家。
 """
-执行管理模块 - URL 路由配置
-定义 Phase 9 所有执行相关 API 端点
-"""
+
 from django.urls import path
 
 from tasks.analytics_views import (
@@ -13,8 +17,11 @@ from tasks.analytics_views import (
     unattended_logs_view,
 )
 
+#: 保留原命名空间：include("tasks.executions_urls") 挂出来的路由名仍是
+#: `executions:<name>`，与合并前完全一致。
 app_name = 'executions'
 
+#: `/api/v2/executions/` 下的执行分析端点。
 urlpatterns = [
     path('<int:pk>/steps/', execution_steps_view, name='execution-steps'),
     path('<int:pk>/intervene/', execution_intervene_view, name='execution-intervene'),

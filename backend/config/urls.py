@@ -26,9 +26,10 @@ urlpatterns = [
     path(f"{API_PREFIX}/{_R['gamestate']}/", include("gamestate.urls")),
     path(f"{API_PREFIX}/{_R['pipeline']}/", include("pipeline.urls")),
     path(f"{API_PREFIX}/{_R['scheduler']}/", include("scheduler.urls")),
-    path(f"{API_PREFIX}/{_R['executions']}/", include("executions.urls")),
-    # L1 fix: analytics routes moved to executions/analytics_urls.py (app include pattern)
-    path(f"{API_PREFIX}/{_R['analytics']}/", include("executions.analytics_urls")),
+    # 执行分析路由原挂在空的 `executions` app（只有 URL 文件、视图全在
+    # tasks/analytics_views.py）；2026-12-26 合并进 tasks，URL 前缀与路由名不变。
+    path(f"{API_PREFIX}/{_R['executions']}/", include("tasks.executions_urls")),
+    path(f"{API_PREFIX}/{_R['analytics']}/", include("tasks.analytics_urls")),
     path(f"{API_PREFIX}/{_R['settings']}/", include("settings.urls")),
     path(f"{API_PREFIX}/{_R['search']}/", include("gaf_core.search_urls")),
     path(f"{API_PREFIX}/{_R['ai']}/", include("gaf_ai.urls")),

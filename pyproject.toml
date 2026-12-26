@@ -25,8 +25,6 @@ dependencies = [
     # Python 绑定, worker feature_match 的候选检测器集合会缩水。
     "opencv-python>=4.10,<5.0",
     "cryptography>=43.0,<44.0",
-    "chromadb>=0.4.0",
-    "fastembed>=0.7",
     # AI agent stack (LangChain 1.x + LangGraph 1.x).
     # langchain: create_agent (TD-102 migrated from langgraph.prebuilt.create_react_agent)
     # langchain-core: @tool decorator
@@ -70,6 +68,22 @@ ocr-paddle = [
     # Default OCR engine is RapidOCR (rapidocr-onnxruntime in base deps).
     # Install with: pip install -e ".[ocr-paddle]"
     "paddleocr>=2.9",
+]
+# RAG 语义检索栈 —— 可选能力，默认**不进**基础安装。
+#
+# 为什么移出基础依赖：chromadb（含 60 MB 的 chromadb_rust_bindings）与 fastembed
+# 合计约 74 MB，而它们的嵌入模型本来就是运行时从 HuggingFace 下载的（~240 MB，
+# 不随安装包走）。也就是说没网的机器上 RAG 本来就不可用，却要为它背 74 MB。
+#
+# 缺依赖时的行为是**降级而非报错**：gaf_ai/rag.py 探测不到 chromadb 时
+# `search()` 返回空列表，QA 面板少一段检索上下文，Agent 的
+# `search_similar_errors` 退回 JSONL 全文扫描。
+#
+# 需要时再装：开发态 `uv sync --extra rag`；安装版见
+# `backend/gaf_ai/management/commands/install_rag.py`（`manage.py install_rag`）。
+rag = [
+    "chromadb>=0.4.0",
+    "fastembed>=0.7",
 ]
 # Worker-only runtime dependencies.
 # Install with: uv sync --extra worker

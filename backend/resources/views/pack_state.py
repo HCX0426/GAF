@@ -3,14 +3,13 @@
 import json
 from pathlib import Path
 
-from django.conf import settings
 from gaf_core.audit_constants import AuditAction, AuditResourceType
 from gaf_core.mixins import audit_action
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from resources.import_utils import migrate_resource_pack
+from resources.import_utils import ensure_resources_root, migrate_resource_pack
 from resources.models import ResourcePack
 from resources.serializers import ResourcePackSerializer
 from resources.validators import validate_resource_pack, validate_resource_pack_structure
@@ -77,8 +76,7 @@ class PackStateMixin:
         每个子文件夹应有 manifest.json 描述资源包元数据。
         已存在的资源包（同名同版本）会更新，不存在的会创建。
         """
-        project_root = Path(settings.BASE_DIR).parent
-        resources_dir = project_root / "resources"
+        resources_dir = ensure_resources_root()
 
         if not resources_dir.is_dir():
             return Response(
@@ -130,8 +128,7 @@ class PackStateMixin:
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        project_root = Path(settings.BASE_DIR).parent
-        resources_dir = project_root / "resources"
+        resources_dir = ensure_resources_root()
         pack_dir = resources_dir / name
 
         if pack_dir.exists():

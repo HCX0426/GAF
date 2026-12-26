@@ -34,12 +34,10 @@
 | `settings` | 无人值守策略、LLM 配置（Key 加密）、功能开关 | `urls.py` → `/api/v2/settings/` | 4 |
 | `gaf_ai` | LLM 路由、RAG、ReAct Agent、QA、异常扫描、用量计费 | `urls.py` → `/api/v2/ai/` | 20 |
 | `gaf_core` | 跨 app 基础设施：中间件、日志、追踪、i18n、搜索、进程内调度器 | `apps.py::ready()` | 15 |
-| `executions` | 空壳：只有两条 URL 前缀，视图在 `tasks/analytics_views.py` | `urls.py` → `/api/v2/executions/` | 1 |
 | `backend/tests` | 跨 app 的集成测试（认证流、trace_id、平台层、资源包） | — | 7 |
 
 `INSTALLED_APPS` 里共 16 个自研 app（`accounts` 到 `gaf_core`），定义在
-`backend/config/settings/base.py`。`executions` 已被注释掉但 URL 仍挂载；`device_bridge` 是纯包，
-不需要登记。
+`backend/config/settings/base.py`。`device_bridge` 是纯包，不需要登记。
 
 ## 非 app 目录
 
@@ -68,7 +66,6 @@
 
 | 现象 | 证据 | 建议 |
 |---|---|---|
-| `executions` 空壳 | 无 `models.py`/`migrations/`，`urls.py` 只有 2 个 import | 两条路由搬进 `tasks/urls.py` 后删目录 |
 | `tasks` 过大 | 109 文件 / 15020 行 / 60 迁移，占 backend 非迁移 Python 的约 15% | 分析类与备份类视图可拆成独立 app |
 | `debug/` 混放运行时产物 | `backend/debug/` 下 16 个日期目录（`20260816`…`20261224`） | 产物移到 `build/` 或 `data/` |
 | `settings` 与 `config/settings` 同名 | 前者是 app（用户可配的设置项），后者是 Django 配置包 | 命名已定型，靠 README 区分 |

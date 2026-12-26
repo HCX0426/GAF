@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import InitOrAuthenticatedPermission
-from config.app_info import ADB_COMMAND_TIMEOUT, NODE_COMMAND_TIMEOUT
+from config.app_info import ADB_COMMAND_TIMEOUT
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +137,7 @@ class DeviceScanView(APIView):
 
 
 class EnvCheckView(APIView):
-    """环境诊断：检测 Python/Node.js/ADB/SQLite/磁盘。"""
+    """环境诊断：检测 Python/ADB/SQLite/磁盘。"""
 
     # C11 fix: AllowAny during first-run setup; post-setup requires auth.
     permission_classes = [InitOrAuthenticatedPermission]
@@ -146,7 +146,7 @@ class EnvCheckView(APIView):
     @extend_schema(
         request=None,
         responses={200: OpenApiTypes.OBJECT},
-        description="Return environment diagnostics (Python / Node / ADB / SQLite / disk).",
+        description="Return environment diagnostics (Python / ADB / SQLite / disk).",
     )
     def get(self, request):
         env = {}
@@ -159,27 +159,6 @@ class EnvCheckView(APIView):
             "status": "pass" if sys.version_info >= (3, 11) else "fail",
             "suggestion": None if sys.version_info >= (3, 11) else "请安装 Python 3.11 或更高版本",
         }
-
-        # Node.js
-        try:
-            node_result = subprocess.run(
-                ["node", "--version"], capture_output=True, text=True, timeout=NODE_COMMAND_TIMEOUT
-            )
-            node_ver = node_result.stdout.strip().lstrip("v")
-            env["node"] = {
-                "current_version": node_ver,
-                "required_version": "18+",
-                "status": "pass",
-                "suggestion": None,
-            }
-        except Exception:
-            logger.warning("env check: Node.js detection failed", exc_info=True)
-            env["node"] = {
-                "current_version": "未检测到",
-                "required_version": "18+",
-                "status": "fail",
-                "suggestion": "请安装 Node.js 18 或更高版本",
-            }
 
         # ADB
         try:

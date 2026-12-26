@@ -259,9 +259,11 @@ Write-Log "uv: $UvExe"
 $env:UV_CACHE_DIR = $PipCacheDir
 
 # 项目依赖：单一来源 pyproject.toml + uv.lock
-Write-Log "正在用 uv sync 同步项目依赖 (dev + worker extras)..."
+# rag extra 一并装：RAG 栈不进安装包，但开发与测试要能验它（见 pyproject 的
+# rag extra 注释）。只想跑基础开发环境时可去掉 --extra rag。
+Write-Log "正在用 uv sync 同步项目依赖 (dev + worker + rag extras)..."
 Push-Location $ProjectRoot
-& $UvExe sync --locked --extra dev --extra worker
+& $UvExe sync --locked --extra dev --extra worker --extra rag
 $syncExit = $LASTEXITCODE
 Pop-Location
 if ($syncExit -ne 0) {

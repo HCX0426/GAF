@@ -6,7 +6,7 @@
  * surface to the user instead of silently degrading.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Input, Typography, Spin, Tag, App, Tooltip, Badge, Popconfirm, Select, theme as antTheme } from 'antd';
+import { Alert, Button, Input, Typography, Spin, Tag, App, Tooltip, Badge, Popconfirm, Select, theme as antTheme } from 'antd';
 import {
   SendOutlined,
   RobotOutlined,
@@ -19,7 +19,7 @@ import {
   CopyOutlined,
 } from '@ant-design/icons';
 
-import { fetchQASessions, fetchQASessionMessages, askQuestion, markAsKnowledge, deleteQASession } from '@/api/ai';
+import { fetchQASessions, fetchQASessionMessages, askQuestion, markAsKnowledge, deleteQASession, fetchRagStatus } from '@/api/ai';
 import { fetchLlmProviderConfig } from '@/api/ai';
 import type { QAMessage } from '@/api/ai';
 import type { QASession, QAAskRequest } from '@/types/models';
@@ -89,6 +89,10 @@ export function QAPanel() {
   // Model selection from the active LLM provider (available_models / default_model)
   const [modelOptions, setModelOptions] = useState<Array<{ value: string; label: string }>>([]);
   const [selectedModel, setSelectedModel] = useState<string | undefined>(undefined);
+  /** RAG 语义检索是否启用。RAG 栈默认不进基础安装，缺依赖时问答会少一段
+   *  检索上下文 —— 这里明说「未启用」，不让功能静默消失。 */
+  const [ragAvailable, setRagAvailable] = useState<boolean | null>(null);
+  const [ragHint, setRagHint] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -127,8 +131,20 @@ export function QAPanel() {
   useEffect(() => {
     loadConversations(true);
     loadModelOptions();
+    loadRagStatus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /** 查 RAG 语义检索是否可用（失败就当没这条信息，不打扰用户）。 */
+  const loadRagStatus = async () => {
+    try {
+      const status = await fetchRagStatus();
+      setRagAvailable(status.available);
+      setRagHint(status.install_hint ?? null);
+    } catch {
+      setRagAvailable(null);
+    }
+  };
 
   /** Load model options from the active LLM provider (Phase 3: QA picks model). */
   const loadModelOptions = async () => {
@@ -373,6 +389,15 @@ export function QAPanel() {
 
       <div className="gaf-flex-col gaf-flex-1">
         <div className="gaf-flex-1 gaf-overflow-y-auto" style={{ padding: '16px 20px' }}>
+          {ragAvailable === false && (
+            <Alert
+              type="info"
+              showIcon
+              message={t('ailab.msg_rag_disabled')}
+              description={ragHint ?? undefined}
+              className="gaf-mb-md"
+            />
+          )}
           {loadingMsgs && (
             <div className="gaf-p-lg gaf-text-center">
               <Spin description={t('ailab.msg_thinking')} />

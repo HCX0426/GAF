@@ -41,6 +41,23 @@ def _load_chromadb():
     return CHROMADB_AVAILABLE
 
 
+def rag_available() -> bool:
+    """RAG 语义检索当前是否可用（chromadb 装上了且能连库）。
+
+    缺依赖时整条能力降级：``search()`` 返回空列表，QA 面板少一段检索上下文，
+    Agent 的 ``search_similar_errors`` 退回 JSONL 全文扫描。界面上用它来告诉
+    用户「语义检索未启用」，而不是让功能静默消失。
+    """
+    if not _load_chromadb():
+        return False
+    try:
+        retriever = get_rag_retriever()
+    except Exception as exc:  # noqa: BLE001 — 探测失败按不可用处理
+        logger.warning("RAG 不可用: %s", exc)
+        return False
+    return getattr(retriever, '_collection', None) is not None
+
+
 if CHROMADB_AVAILABLE is None:
     import importlib.util as _ilu
     if _ilu.find_spec("chromadb") is None:

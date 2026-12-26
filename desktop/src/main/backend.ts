@@ -2,7 +2,7 @@
  * 后端子进程管理
  *
  * 单机安装形态: 用户双击图标就要能用, 不装 Python、不装 Node、无需 Redis、
- * 不开公网。后端 (daphne) 由 Electron 壳拉起, 退出时连整棵
+ * 不开公网。后端 (daphne) 与 Worker 都由 Electron 壳拉起, 退出时连整棵
  * 进程树一起回收。
  *
  * 为什么不用 PyInstaller 冻结: 后端要 import cv2 / chromadb / onnxruntime,
@@ -14,6 +14,7 @@
  *   resources/runtime/python/python.exe   python-build-standalone
  *   resources/runtime/python/Lib/site-packages  uv export --extra worker 装出来的依赖
  *   resources/app/backend                 Django 工程
+ *   resources/app/worker/src              Worker 客户端源码
  *   resources/app/frontend/dist           前端构建产物 (daphne 同源托管)
  *   resources/app/scripts                 启动脚本 (本文件的 spawn 目标)
  *
@@ -37,6 +38,8 @@ import {
   RESPAWN_STABLE_MS,
   respawnDelay,
 } from './respawnBackoff';
+
+const WORKER_WS_PATH = 'ws/protocol/agents/';
 
 /**
  * 后端 HTTP 端口首选值 (全绑回环)。
@@ -168,6 +171,8 @@ export interface RuntimeLayout {
   pythonExe: string;
   /** Django 工程目录 (manage.py 所在) */
   appRoot: string;
+  /** Worker 目录 (执行 python -m src 的 cwd) */
+  workerDir: string;
 }
 
 /**
@@ -184,6 +189,7 @@ export function resolveRuntimeLayout(): RuntimeLayout {
     root,
     pythonExe: path.join(root, 'runtime', 'python', 'python.exe'),
     appRoot,
+    workerDir: path.join(appRoot, 'worker'),
   };
 }
 
@@ -362,6 +368,10 @@ let daphneChild: ChildProcess | null = null;
 let daphneStartedAt = 0;
 let respawnTimer: ReturnType<typeof setTimeout> | null = null;
 let respawnAttempts = 0;
+let workerChild: ChildProcess | null = null;
+let workerEndpoint = '';
+let workerRespawnTimer: ReturnType<typeof setTimeout> | null = null;
+let workerRespawnAttempts = 0;
 
 /**
  * 杀进程树。
@@ -396,7 +406,13 @@ export function stopBackend(): void {
     clearTimeout(respawnTimer);
     respawnTimer = null;
   }
+  if (workerRespawnTimer) {
+    clearTimeout(workerRespawnTimer);
+    workerRespawnTimer = null;
+  }
   daphneChild = null;
+  workerChild = null;
+  workerEndpoint = '';
   for (const controller of activeStartups) {
     controller.abort(createAbortError());
   }
@@ -420,6 +436,7 @@ export function stopBackend(): void {
 export function restartBackend(): void {
   shuttingDown = false;
   respawnAttempts = 0;
+  workerRespawnAttempts = 0;
   void startBackend().catch((err) => {
     if (shuttingDown && err instanceof Error && err.name === 'AbortError') return;
     console.error('[backend] 中止更新后拉回后端失败:', err instanceof Error ? err.message : err);
@@ -460,6 +477,92 @@ function spawnChild(
     console.error(`[${label}] 启动失败:`, err.message);
   });
   return child;
+}
+
+/** Worker 端 WebSocket 地址：沿用后端实际选中的端口，不能写死 8000。 */
+function workerUrl(port: number): string {
+  return `ws://${BACKEND_HOST}:${port}/${WORKER_WS_PATH}`;
+}
+
+/** 拉起本地 Worker；后端先就绪，Worker 连接失败时由自身重连逻辑恢复。 */
+function startWorker(layout: RuntimeLayout, port: number, signal?: AbortSignal): void {
+  throwIfAborted(signal);
+  const workerDir = layout.workerDir;
+  const entry = path.join(workerDir, 'src', '__main__.py');
+  if (!fs.existsSync(entry)) {
+    throw new Error(`安装不完整: 找不到 Worker 入口 ${entry}。请重新安装 GAF。`);
+  }
+
+  const endpoint = workerUrl(port);
+  if (workerChild && workerChild.exitCode === null && workerEndpoint === endpoint) return;
+  if (workerChild) {
+    expectedStops.add(workerChild);
+    children.delete(workerChild);
+    killTree(workerChild.pid);
+    workerChild = null;
+  }
+
+  const env = backendEnv(layout);
+  env.GAF_SERVER_URL = endpoint;
+  env.GAF_DEBUG_DIR = env.DEBUG_DIR || path.join(layout.appRoot, 'debug');
+  const child = spawnChild(
+    'worker',
+    layout.pythonExe,
+    ['-m', 'src', '--log-level', 'INFO'],
+    {
+      cwd: workerDir,
+      env,
+    },
+    signal,
+  );
+  const startedAt = Date.now();
+  workerChild = child;
+  workerEndpoint = endpoint;
+  child.on('exit', (code, exitSignal) => {
+    if (workerChild !== child) return;
+    workerChild = null;
+    workerEndpoint = '';
+    onWorkerExit(child, code, exitSignal, Date.now() - startedAt);
+  });
+}
+
+function onWorkerExit(
+  child: ChildProcess,
+  code: number | null,
+  signal: NodeJS.Signals | null,
+  ranMs: number,
+): void {
+  if (shuttingDown || expectedStops.has(child) || (code === 0 && signal === null)) return;
+  if (ranMs > RESPAWN_STABLE_MS) workerRespawnAttempts = 0;
+  console.error(`[worker] Worker 意外退出 code=${String(code)} signal=${String(signal)}`);
+  scheduleWorkerRespawn();
+}
+
+function scheduleWorkerRespawn(): void {
+  if (shuttingDown || workerRespawnTimer) return;
+  if (workerRespawnAttempts >= RESPAWN_MAX_ATTEMPTS) {
+    console.error(
+      `[worker] Worker 连续 ${RESPAWN_MAX_ATTEMPTS} 次拉回失败, 停止自动重启 —— ` +
+        '查看 logs/main.log 后从托盘重启应用',
+    );
+    return;
+  }
+  const delay = respawnDelay(workerRespawnAttempts);
+  workerRespawnAttempts += 1;
+  const attempt = workerRespawnAttempts;
+  console.error(`[worker] ${delay}ms 后第 ${attempt} 次拉回`);
+  const port = getBackendPort();
+  workerRespawnTimer = setTimeout(() => {
+    workerRespawnTimer = null;
+    try {
+      startWorker(resolveRuntimeLayout(), port);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error(`[worker] 第 ${attempt} 次拉回失败: ${message}`);
+      scheduleWorkerRespawn();
+    }
+  }, delay);
+  workerRespawnTimer.unref?.();
 }
 
 /** 子进程共享的环境变量 */
@@ -662,9 +765,8 @@ async function waitHealthy(debugDir: string, signal: AbortSignal): Promise<void>
  * 顺序: 端口已在听 → 直接复用 (用户可能同时开着开发版 daemon); 否则
  * migrate → daphne。
  *
- * 只起 daphne 一个进程: 单机形态没有 Celery worker, 定时任务由 daphne
- * 进程内的 inproc_scheduler 跑 (与 scripts/gaf_daemon.py 一致)。少一个进程
- * = 少一处能挂、少一条要回收的进程树。
+ * 单机形态没有 Redis / Celery，但仍需 daphne + 本地 Worker 两个进程：
+ * daphne 托管 API 与进程内定时任务，Worker 负责设备发现、截图与任务执行。
  */
 export async function startBackend(): Promise<void> {
   const layout = resolveRuntimeLayout();
@@ -709,6 +811,8 @@ export async function startBackend(): Promise<void> {
 
     await waitHealthy(env.DEBUG_DIR || path.join(layout.appRoot, 'debug'), signal);
     throwIfAborted(signal);
+    workerRespawnAttempts = 0;
+    startWorker(layout, port, signal);
   } finally {
     activeStartups.delete(controller);
   }

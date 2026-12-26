@@ -35,7 +35,7 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
 
 /**
  * Environment diagnosis panel
- * Detects Python/Node.js/ADB/SQLite version compatibility and disk space
+ * Detects Python/ADB/SQLite version compatibility and disk space
  * Displayed in a Modal, accessible from any wizard step
  */
 const EnvDiagnosisPanel: React.FC = () => {
@@ -53,7 +53,6 @@ const EnvDiagnosisPanel: React.FC = () => {
       .then((data) => {
         setItems([
           { name: 'python', label: 'Python', ...data.python },
-          { name: 'node', label: 'Node.js', ...data.node },
           { name: 'adb', label: 'ADB', ...data.adb },
           { name: 'database', label: 'SQLite', ...data.database },
           { name: 'disk', label: t('setup.env.label_disk'), ...data.disk },

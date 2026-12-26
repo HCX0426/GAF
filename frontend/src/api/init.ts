@@ -28,7 +28,6 @@ export interface EnvCheckItem {
 /** environment check response */
 export interface EnvCheckResponse {
   python: EnvCheckItem;
-  node: EnvCheckItem;
   adb: EnvCheckItem;
   database: EnvCheckItem;
   disk: EnvCheckItem;

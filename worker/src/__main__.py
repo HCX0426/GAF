@@ -40,11 +40,10 @@ _device_center: DeviceCenter | None = None
 DeviceStatusSender = Any  # callable(device_data: dict) -> None
 _device_status_sender: DeviceStatusSender | None = None
 
-# TD-339 (2026-07-23): Agent standalone process singleton lock.
-# Prevents multiple agent processes from running simultaneously when launched
-# manually (python -m src) — backend's worker_runtime.py only protects the
-# backend-auto-start path. Uses a PID file under %TEMP%\gaf_agent_lock\
-# mirroring backend's manager.lock + agent.pid design.
+# TD-339 (2026-07-23): Worker standalone-process singleton lock.
+# Prevents duplicate processes when launched manually (python -m src) or by
+# different external owners; daemon (dev) and Electron (packaged) both share
+# this lock under %TEMP%\gaf_agent_lock\.
 _AGENT_LOCK_DIR = os.path.join(tempfile.gettempdir(), 'gaf_agent_lock')
 _AGENT_PID_FILE = os.path.join(_AGENT_LOCK_DIR, 'standalone.pid')
 

@@ -29,6 +29,40 @@ logger = logging.getLogger(__name__)
 QA_HISTORY_LIMIT = 20
 
 
+class RagStatusView(APIView):
+    """RAG 语义检索是否可用。
+
+    GET /api/v2/ai/rag-status/
+
+    RAG 栈默认**不进**基础安装（见 pyproject 的 `rag` extra），缺依赖时整条
+    能力降级而不是报错。这个端点让界面能明说「语义检索未启用」，而不是让
+    用户发现问答少了一段检索上下文却不知道原因。
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=None,
+        responses={200: OpenApiTypes.OBJECT},
+        description="Report whether RAG semantic retrieval is currently available.",
+    )
+    def get(self, request):
+        from gaf_ai.rag import rag_available
+
+        available = rag_available()
+        return Response(
+            {
+                "available": available,
+                "install_hint": (
+                    None
+                    if available
+                    else "语义检索未启用：缺少 chromadb / fastembed。"
+                    "可执行 `manage.py install_rag` 按需安装后重启。"
+                ),
+            }
+        )
+
+
 class QASessionViewSet(AuditMixin, viewsets.ModelViewSet):
     """问答会话视图集 (migrated from qa app)."""
 

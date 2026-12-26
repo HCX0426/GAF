@@ -4,6 +4,8 @@
 Django 已加载的 settings 断言接线结果。
 """
 
+import shutil
+
 import pytest
 from django.conf import settings
 
@@ -113,3 +115,98 @@ def test_data_dir_drives_db_and_media(tmp_path):
     assert Path(got["data_dir"]) == tmp_path
     assert Path(got["db"]).parent == tmp_path
     assert Path(got["media"]) == tmp_path / "media"
+
+
+def test_packaged_layout_defaults_data_dir_outside_install_dir(tmp_path):
+    """安装包里跑命令行（manage.py install_rag 等）时，数据根不能落安装目录。
+
+    背景：Electron 启动后端时会注入 ``GAF_DATA_DIR``，但用户手工跑
+    ``manage.py install_rag`` 时没有这个变量 —— 数据根会退化成 backend/，
+    于是密钥与库被写进 Program Files，覆盖安装时一起被替换掉。
+    这里用**安装包布局**（app/backend + 同级 resources/）验它自己落到用户目录。
+    """
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    fake_install = tmp_path / "app"
+    backend_dir = fake_install / "backend"
+    backend_dir.mkdir(parents=True)
+    (fake_install / "resources").mkdir()
+    (fake_install / "pyproject.toml").write_text("# fixture\n", encoding="utf-8")
+    # 真实的 config 包要能被 import（settings 导入链依赖它），所以整份复制过去；
+    # 只复制 settings 子目录即可，backend/ 下其余内容与本用例无关。
+    shutil.copytree(
+        Path(__file__).resolve().parents[1] / "config",
+        backend_dir / "config",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+
+    probe = (
+        "import json;"
+        "from config.settings import base as b;"
+        "print(json.dumps({'data_dir': str(b.DATA_DIR)}))"
+    )
+    env = {**os.environ}
+    env.pop("GAF_DATA_DIR", None)
+    done = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=str(backend_dir),
+        env={**env, "PYTHONPATH": str(backend_dir)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout.strip().splitlines()[-1])
+
+    data_dir = Path(got["data_dir"])
+    assert data_dir != backend_dir
+    assert backend_dir not in data_dir.parents
+    assert data_dir.name == "GAF"
+
+
+def test_repo_layout_keeps_data_dir_in_repo(tmp_path):
+    """开发态（有 .git 的仓库里）数据根仍用仓库根，不去动 %APPDATA%。
+
+    这条与上一条成对：判据若只看「resources/ 与 pyproject.toml 在不在」，
+    安装包（两者都在 app/ 下，与仓库根同形）会被误判成开发态 —— 实测就踩过。
+    """
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    repo = tmp_path / "repo"
+    backend_dir = repo / "backend"
+    backend_dir.mkdir(parents=True)
+    (repo / ".git").mkdir()
+    (repo / "resources").mkdir()
+    shutil.copytree(
+        Path(__file__).resolve().parents[1] / "config",
+        backend_dir / "config",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+
+    probe = (
+        "import json;"
+        "from config.settings import base as b;"
+        "print(json.dumps({'data_dir': str(b.DATA_DIR)}))"
+    )
+    env = {**os.environ}
+    env.pop("GAF_DATA_DIR", None)
+    done = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=str(backend_dir),
+        env={**env, "PYTHONPATH": str(backend_dir)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr
+    got = json.loads(done.stdout.strip().splitlines()[-1])
+
+    assert Path(got["data_dir"]) == backend_dir

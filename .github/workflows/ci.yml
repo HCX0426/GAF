@@ -21,7 +21,9 @@ jobs:
           python-version: "3.12"
           enable-cache: true
       - name: Install dependencies
-        run: uv sync --locked --extra dev --extra worker
+        # rag extra 也装：RAG 栈默认不进**安装包**，但代码与质量用例仍要在
+        # 干净环境里验（否则「可选能力」会变成「没人验的能力」）。
+        run: uv sync --locked --extra dev --extra worker --extra rag
       - name: Import smoke
         shell: pwsh
         # 只证明「装出来的环境里关键运行时依赖都能 import」——锁文件漂移由

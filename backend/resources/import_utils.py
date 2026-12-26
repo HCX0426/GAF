@@ -51,13 +51,48 @@ def read_manifest(pack_dir):
         return None
 
 
-def get_resources_root():
-    """Return the project-level resources/ directory (single source of truth).
-
-    Returns:
-        Path: Absolute path to `<project_root>/resources`.
-    """
+def get_bundled_resources_root():
+    """Return the read-only resources directory shipped with the app."""
     return Path(settings.BASE_DIR).parent / "resources"
+
+
+def get_resources_root():
+    """Return the writable resources root for this run.
+
+    Packaged runs use ``<GAF_DATA_DIR>/resources`` so upgrades never replace
+    user packs. Development without ``GAF_DATA_DIR`` keeps using the repo's
+    ``resources/`` directory.
+    """
+    data_dir = Path(settings.DATA_DIR).resolve()
+    base_dir = Path(settings.BASE_DIR).resolve()
+    if data_dir != base_dir:
+        return data_dir / "resources"
+    return get_bundled_resources_root()
+
+
+def _copy_missing_tree(source: Path, destination: Path) -> None:
+    destination.mkdir(parents=True, exist_ok=True)
+    for item in source.iterdir():
+        target = destination / item.name
+        if item.is_dir():
+            _copy_missing_tree(item, target)
+        elif not target.exists():
+            shutil.copy2(item, target)
+
+
+def ensure_resources_root() -> Path:
+    """Ensure writable resources exist and seed missing bundled defaults.
+
+    Existing user files are never overwritten. In development, source and
+    destination are the same directory, so this is a no-op beyond mkdir.
+    """
+    target = get_resources_root()
+    target.mkdir(parents=True, exist_ok=True)
+    bundled = get_bundled_resources_root()
+    if bundled.resolve() == target.resolve() or not bundled.is_dir():
+        return target
+    _copy_missing_tree(bundled, target)
+    return target
 
 
 def get_destination_dir(manifest):
@@ -80,7 +115,7 @@ def get_destination_dir(manifest):
     safe_name = re.sub(r"[^\w\-\. ]+", "_", pack_name).strip()
     if not safe_name:
         safe_name = "unknown"
-    dest_dir = get_resources_root() / safe_name
+    dest_dir = ensure_resources_root() / safe_name
     dest_dir.mkdir(parents=True, exist_ok=True)
     return dest_dir
 

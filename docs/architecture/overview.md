@@ -75,7 +75,7 @@ GAF/
 │   ├── settings/               # LLMConfig + FeatureFlag + AppSettings
 │   ├── notifications/          # 7 渠道通知 (邮件/Webhook/钉钉/飞书/企微/Telegram/自定义)
 │   ├── plugins/                # 插件系统 + 沙箱执行
-│   └── executions/             # 执行管理视图层 (steps/intervene/analysis/daily-report/trend + analytics)
+│   └── tasks/                  # 任务 + 执行分析 (tasks/analytics_views.py 供 executions/analytics 两个前缀)
 ├── worker/                     # Worker 独立进程 (原 agent/, Python 3.11 自研; naming-g 目录改名)
 │   └── src/
 │       ├── __main__.py         # 入口 (run_worker, 原 run_agent; 单例锁)
@@ -498,7 +498,7 @@ Worker 启动
 ## 九、Backend App 架构（17 个 Django App + 1 个纯 Python 包）
 
 > **v3.6 (2026-08-04)** — 计数校正: 17 个 Django app (在 `INSTALLED_APPS`) + `device_bridge` 纯 Python 包 (跨平台抽象层, 不在 INSTALLED_APPS, 无 apps.py/models.py)
-> 本次合并: tracing/i18n/search → gaf_core; metrics → monitors; qa → gaf_ai; TaskExecution CRUD 视图 → tasks (executions app 保留执行管理视图层, 见 9.2 注)
+> 本次合并: tracing/i18n/search → gaf_core; metrics → monitors; qa → gaf_ai; TaskExecution CRUD 视图 → tasks; 2026-12-26 executions 空壳 app → tasks（见 9.2 注）
 > 按职责分组，每个 app 一个业务域：
 
 ### 9.1 业务核心 (5 个)
@@ -511,15 +511,13 @@ Worker 启动
 | [resources](file:///d:/code/GAF/backend/resources) | 资源包/模板/标注 (含唯一 Tag 模型) | ResourcePack, Template, TemplateVersion, TemplateAnnotation, Tag |
 | [workers](file:///d:/code/GAF/backend/workers) | Worker/Device/DeviceGroup (原 agents, 模型归一 Worker) | Worker, Device, DeviceGroup |
 
-### 9.2 调度执行 (3 个)
+### 9.2 调度执行 (2 个)
 
 | App | 职责 | 关键模型 |
 |-----|------|---------|
 | [scheduler](file:///d:/code/GAF/backend/scheduler) | 无人值守/恢复引擎/时间窗口/轮换/AutoStop | UnattendedSession, GameAccountRotation, TimeWindow, WarmupConfig, AutoStopCondition, RecoveryLog, PreflightCheck |
 | [monitors](file:///d:/code/GAF/backend/monitors) | 监控规则/事件/告警升级 + SLA 指标 (metrics 合并) | MonitorRule, MonitorEvent, SLAMetric |
-| [executions](file:///d:/code/GAF/backend/executions) | 执行管理视图层 (无自有模型，视图读取 TaskExecution/ExecutionStep) + 分析报表端点 (`/executions/*` + `/analytics/*`) | (无 Model) |
-
-> 注: TaskExecution CRUD 视图集 (task-executions) 已于 2026-08-04 迁入 `tasks` app (`tasks/execution_views.py`)；`executions` app 仍保留执行管理视图层 (steps/intervene/analysis/daily-report/unattended-logs/trend + analytics 5 端点)，无自有模型。ExecutionStep 为运行期步骤权威模型 (TaskStep 已于 2026-08-30 合并入 ExecutionStep, C-4 批)。
+> 注: TaskExecution CRUD 视图集 (task-executions) 已于 2026-08-04 迁入 `tasks` app (`tasks/execution_views.py`)；执行管理视图层 (steps/intervene/analysis/daily-report/unattended-logs/trend + analytics 5 端点) 原先挂在空的 `executions` app（只有两个 URL 文件、视图全在 `tasks/analytics_views.py`），2026-12-26 一并并入 `tasks`（`tasks/executions_urls.py` + `tasks/analytics_urls.py`），URL 前缀与路由名不变。ExecutionStep 为运行期步骤权威模型 (TaskStep 已于 2026-08-30 合并入 ExecutionStep, C-4 批)。
 
 ### 9.3 AI 模块 (2 个)
 
@@ -674,14 +672,15 @@ Worker 启动
 
 ### 10.3 Worker 进程管理 (TD-339, 2026-07-23)
 
-Worker 进程管理分两层独立机制, 不要混淆:
+Worker 进程管理只有一个 Owner，后端只保留本地建档与设备心跳：
 
 | 层 | 代码位置 | 保护范围 | 机制 |
 |----|---------|---------|------|
-| **backend 端自启 worker** | `backend/workers/worker_runtime.py` (原 `backend/agents/agent_runtime.py`) | backend 拉起 worker 子进程时 | `manager.lock` + `worker.pid` + `_kill_stale_worker_processes()` + DB 心跳双检测 + 指数退避重启 |
-| **worker 自身独立进程** | `worker/src/__main__.py` `acquire_singleton_lock()` | 手动 `python -m src` 或外部脚本调用时 | `%TEMP%\gaf_worker_lock\standalone.pid` PID 文件锁, 检测到存活 PID 则 exit(1), `--skip-singleton-check` 可绕过 (仅限调试) |
+| **外部守护者** | `scripts/gaf_daemon.py`（开发）/ `desktop/src/main/backend.ts`（打包） | 拉起、看门狗、退避重启与退出回收 | 唯一 Worker Owner；管理 backend + Worker 两进程 |
+| **worker 自身单例锁** | `worker/src/__main__.py` `acquire_singleton_lock()` | 守护者误拉第二份或手动 `python -m src` | `%TEMP%\gaf_agent_lock\standalone.pid` PID 文件锁，检测到存活 PID 则 exit(1)，`--skip-singleton-check` 仅限调试 |
+| **backend 本地建档/心跳** | `backend/workers/worker_runtime.py` | Daphne 启动期与运行期 | 确保 `agent-local` 存在以供回环认证；定时刷新 Device 状态；不自启/不监管 Worker |
 
-**关键边界**: backend 端 `worker_runtime.py` 的 `_kill_stale_worker_processes()` 只在 backend 自启 worker 时生效; 用户手动 `python -m src` 启动完全绕过 backend 管理, 由 worker 自身的 `acquire_singleton_lock()` 兜底. 唯一入口为 **GafDaemon**（`scripts/gaf_daemon.py` 守护进程编排 backend/worker/frontend；定时任务由 Backend 进程内的 `gaf_core.inproc_scheduler` 驱动，不再需要 Celery worker/beat），见 §15 服务矩阵。
+**关键边界**: Worker 生命周期不再由 backend 托管；开发用 GafDaemon，打包用 Electron，二者共用 Worker 的 PID 单例锁兜底。定时任务由 backend 进程内的 `gaf_core.inproc_scheduler` 驱动，不再需要 Celery worker/beat，见 §15 服务矩阵与 `docs/architecture/desktop/deployment-design.md`。
 
 ### 10.4 双引擎分工（PipelineEngine / StateMachineEngine）
 

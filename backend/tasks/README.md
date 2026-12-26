@@ -17,7 +17,9 @@
 - `worker_selector.py`：按能力 + 负载选 Worker；`concurrency_controller.py`：进程内并发上限；
 - `beat.py`：`BeatSchedulerService`，把 DB 里的 `ScheduledTask` 同步成 Beat 条目。
 - `status_constants.py`：执行状态取值的唯一权威源，别在别处硬编码字符串。
-- `analytics_views.py`：执行分析/日报/趋势，`executions` 的两套 URL 都指向这里。
+- `analytics_views.py`：执行分析/日报/趋势；`executions_urls.py` 与 `analytics_urls.py`
+  挂 `/api/v2/executions/` 与 `/api/v2/analytics/` 两个前缀（2026-12-26 从空的
+  `executions` app 合并过来，视图与路由名不变）。
 - `execution_views.py` / `resource_views.py` / `backup_views.py`：把视图按资源再拆开的文件。
 
 ## 依赖
@@ -25,7 +27,7 @@
 依赖：`gaf_core` 27、`workers` 17、`accounts` 14、`resources` 12、`pipeline` 8、`scheduler` 4、
 `notifications`、`gaf_ai`、`protocol`、`gamestate`。
 被依赖：`scheduler` 11、`gaf_ai` 10、`resources` 7、`protocol` 7、`gamestate` 6、`pipeline` 12、
-`monitors` 2、`executions` 2、`settings`、`gaf_core`、`debug`、`skills`。
+`monitors` 2、`settings`、`gaf_core`、`debug`、`skills`。
 
 ## 接口
 

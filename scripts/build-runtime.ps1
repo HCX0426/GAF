@@ -95,44 +95,79 @@ if (-not $UvExe) {
 }
 
 # --no-dev 只导运行时依赖; --extra worker 是运行必需的 (adbutils/mss/
-# uiautomation); ocr-paddle 是可选重依赖, 不进安装包。
+# uiautomation); ocr-paddle 与 rag 都是可选能力, 不进安装包 ——
+# rag (chromadb + fastembed, 约 74 MB) 缺依赖时整条能力降级, 用户可随时用
+# `manage.py install_rag` 装回来 (见 backend/gaf_ai/management/commands/install_rag.py)。
 $ReqFile = Join-Path $RuntimeDir 'requirements-runtime.txt'
 & $UvExe export --locked --no-dev --extra worker --no-emit-project `
-    --format requirements.txt -o $ReqFile
+    --format requirements.txt -o $ReqFile --quiet
 if ($LASTEXITCODE -ne 0) {
     throw "uv export 失败 (exit=$LASTEXITCODE)"
 }
 
-Write-Step "安装依赖到 $SitePackages ..."
-# 用便携解释器自己的 pip 装到一个一次性 venv, 再把 site-packages 搬出来:
-# --target 装到解释器自身的 Lib\site-packages 会让 pip 反复重装自己, 而
-# venv 只带一份干净的 Lib\site-packages, 不掺 Scripts/ 壳。
-$StageVenv = Join-Path $RuntimeDir '_stage'
-if (Test-Path $StageVenv) {
-    [System.IO.Directory]::Delete($StageVenv, $true)
-}
-& $PythonExe -m venv $StageVenv
+Write-Step "同步依赖到 $SitePackages ..."
+# uv pip sync 直接管理便携解释器自己的 site-packages: 比临时 venv + pip
+# 安装 + 整目录复制快一个量级，同时仍按完整锁清单重装，产物不依赖旧缓存状态。
+& $UvExe pip sync --python $PythonExe --reinstall --no-progress $ReqFile
 if ($LASTEXITCODE -ne 0) {
-    throw "建临时 venv 失败 (exit=$LASTEXITCODE)"
+    throw "依赖同步失败 (exit=$LASTEXITCODE)"
 }
-$StageSite = Join-Path $StageVenv 'Lib\site-packages'
-& (Join-Path $StageVenv 'Scripts\python.exe') -m pip install `
-    --no-warn-script-location --disable-pip-version-check --no-input `
-    -r $ReqFile
+[System.IO.File]::Delete($ReqFile)
+
+# `uv pip sync` 会卸载「不在清单里」的包 —— pip 正好被它顺手清掉，于是安装版
+# 的 `manage.py install_rag` 会因为没有 pip 而装不上 RAG（实测踩到）。
+# pip 只有 ~10 MB，而它是「按需装可选能力」这条路的唯一实现方式：装回来，别省。
+& $UvExe pip install --python $PythonExe --no-progress pip
 if ($LASTEXITCODE -ne 0) {
-    throw "依赖安装失败 (exit=$LASTEXITCODE)"
+    throw "pip 安装失败 (exit=$LASTEXITCODE)"
 }
 
-# 用本次锁文件导出的完整集合替换 site-packages。只做覆盖复制会让已经从
-# pyproject/uv.lock 删除的包永久留在便携运行时里，安装包也无法反映当前依赖。
-# 临时 venv 自带 pip，足以保留安装版运行时需要的解释器工具。
-if (Test-Path $SitePackages) {
-    [System.IO.Directory]::Delete($SitePackages, $true)
+# ------------------------------------------------ 裁掉无运行收益的调试/帮助物
+Write-Step "清理 PDB / CHM、开发工具与 ChromaDB 未使用的 Kubernetes 依赖 ..."
+$TrimBytes = (Get-ChildItem -LiteralPath $PythonDir -Recurse -File -Include '*.pdb', '*.chm' |
+    Measure-Object -Property Length -Sum).Sum
+Get-ChildItem -LiteralPath $PythonDir -Recurse -File -Include '*.pdb', '*.chm' |
+    ForEach-Object { [System.IO.File]::Delete($_.FullName) }
+
+$RuntimeOptionalDirs = @(
+    'Scripts',
+    'tcl',
+    'include',
+    'libs',
+    'Lib\ensurepip',
+    'Lib\venv',
+    'Lib\idlelib',
+    'Lib\turtledemo',
+    'Lib\tkinter',
+    'Lib\lib2to3',
+    'Lib\pydoc_data'
+)
+foreach ($RelativeDir in $RuntimeOptionalDirs) {
+    $OptionalDir = Join-Path $PythonDir $RelativeDir
+    if (Test-Path -LiteralPath $OptionalDir) {
+        $TrimBytes += (Get-ChildItem -LiteralPath $OptionalDir -Recurse -File |
+            Measure-Object -Property Length -Sum).Sum
+        [System.IO.Directory]::Delete($OptionalDir, $true)
+    }
 }
-New-Item -ItemType Directory -Path $SitePackages -Force | Out-Null
-Copy-Item (Join-Path $StageSite '*') $SitePackages -Recurse -Force
-[System.IO.Directory]::Delete($StageVenv, $true)
-[System.IO.File]::Delete($ReqFile)
+Get-ChildItem -LiteralPath (Join-Path $PythonDir 'DLLs') -File |
+    Where-Object { $_.Name -in @('tcl86t.dll', 'tk86t.dll', '_tkinter.pyd') -or $_.Name -like '_test*.pyd' } |
+    ForEach-Object {
+        $TrimBytes += $_.Length
+        [System.IO.File]::Delete($_.FullName)
+    }
+
+foreach ($Name in @('kubernetes', 'kubernetes_asyncio')) {
+    $PackageDir = Join-Path $SitePackages $Name
+    if (Test-Path -LiteralPath $PackageDir) {
+        $TrimBytes += (Get-ChildItem -LiteralPath $PackageDir -Recurse -File |
+            Measure-Object -Property Length -Sum).Sum
+        [System.IO.Directory]::Delete($PackageDir, $true)
+    }
+}
+Get-ChildItem -LiteralPath $SitePackages -Directory -Filter 'kubernetes-*.dist-info' |
+    ForEach-Object { [System.IO.Directory]::Delete($_.FullName, $true) }
+Write-Step ("已裁掉 {0} MB" -f [math]::Round($TrimBytes / 1MB, 1))
 
 # 旧布局 (runtime/site-packages + PYTHONPATH 注入) 的残留目录: 里面还有一份
 # 依赖副本, 不删会让安装包白白多占几百 MB。
@@ -149,12 +184,22 @@ $env:PYTHONPATH = ''
 Write-Step "自检: 关键依赖能否 import ..."
 # win32api / win32gui 单独列出来: 它们走 pywin32 的 .pth 注册, 布局一错就
 # DLL load failed —— 这正是本脚本曾经踩过的坑, 必须留在自检里防回归。
-$Probe = 'import django, celery, channels, daphne, cv2, adbutils, chromadb; ' +
+$Probe = 'import django, celery, channels, daphne, cv2, adbutils; ' +
     'import win32api, win32gui, win32con; ' +
     'print("runtime ok", django.VERSION)'
 & $PythonExe -c $Probe
 if ($LASTEXITCODE -ne 0) {
     throw "运行时自检失败: 装出来的依赖缺关键包"
+}
+
+$OptionalProbe = 'import importlib.util; ' +
+    'assert importlib.util.find_spec("kubernetes") is None; ' +
+    'assert importlib.util.find_spec("chromadb") is None; ' +
+    'assert importlib.util.find_spec("fastembed") is None; ' +
+    'print("optional stacks absent as expected")'
+& $PythonExe -c $OptionalProbe
+if ($LASTEXITCODE -ne 0) {
+    throw "运行时自检失败: 可选栈（RAG / Kubernetes）不该出现在基础运行时里"
 }
 
 $SizeMb = [math]::Round(((Get-ChildItem $RuntimeDir -Recurse -File |

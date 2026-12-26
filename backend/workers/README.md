@@ -7,12 +7,15 @@
 `urls.py` → 在 `/api/v2/` 根挂载（不加子前缀）。资源路径直接是 `agents/`、`devices/`、`device-groups/`。
 WebSocket：`routing.py` → `ws/devices/<device_id>/adb-logs/`（`AdbLogStreamConsumer`）。
 `apps.py::ready()` 是唯一带副作用的 AppConfig：注册 `Device` 信号，并在 runserver/Daphne 下
-起设备心跳线程。单机形态下没有别的入口（gunicorn/systemd 部署目标已不存在）。
+确保 `is_local=True` 的本地 Worker 记录存在、再起设备心跳线程。本地记录是入口同机免 Token
+WebSocket 鉴权的前提，也让干净安装不依赖开发用 `seed_data`。单机形态下没有别的入口
+（gunicorn/systemd 部署目标已不存在）。
 
 ## 职责
 
 - `worker_service.py`：Worker 令牌的签发/校验/吊销（从 accounts 抽出）。
-- `worker_runtime.py`：agent 子进程监管与心跳线程；agent 生命周期唯一 Owner 是 `gaf_daemon`，后端不自启。
+- `worker_runtime.py`：本地 Worker 建档与设备心跳线程；Worker 生命周期唯一 Owner 是
+  `gaf_daemon`（开发）或打包态 Electron，后端不自启 Worker。
 - `view_sets/`：9 个拆分文件（`crud` `capture` `input` `recognition` `scan_register`
   `capability` `app_info` `lock_stats` + `__init__`），设备 CRUD 与远程能力都在这里。
 - `services/device_identity.py`：`find_device_by_identity()` 设备去重身份键。
@@ -47,6 +50,6 @@ WebSocket：`routing.py` → `ws/devices/<device_id>/adb-logs/`（`AdbLogStreamC
 
 ## 测试
 
-`backend/workers/tests/`（6 个文件）：
+`backend/workers/tests/`（7 个文件）：
 
     uv run --no-sync pytest backend/workers/tests -q

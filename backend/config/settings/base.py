@@ -13,7 +13,24 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # (= %APPDATA%\GAF), 否则跟着安装目录走会出事: 覆盖安装整目录替换
 # resources/, 卸载时 NSIS 删安装目录 —— 库和截图都会一起没。开发态不设,
 # 仍用仓库根, 与 DEBUG_DIR 同一套取舍。
-DATA_DIR = Path(os.getenv("GAF_DATA_DIR") or BASE_DIR)
+#
+# 打包态的**命令行入口**（如 `manage.py install_rag`）没有 Electron 注入
+# GAF_DATA_DIR，会退化成「数据落安装目录」—— 密钥、库、日志全写进 Program
+# Files，覆盖安装时一起被替换掉。所以这里按 Electron 同样的口径自己推导。
+#
+# 判据不能靠「resources/ 与 pyproject.toml 在不在」—— 安装包里这两样与
+# backend/ **同级**（app/backend、app/resources、app/pyproject.toml），跟仓库根
+# 布局长得一样，靠目录形状分不开。可靠的差别是：安装包的后端**不在仓库里**，
+# 它没有 .git；开发态有。所以判据 = 祖先目录里找不到 .git ⇒ 装好的包。
+_injected_data_dir = os.getenv("GAF_DATA_DIR")
+if not _injected_data_dir:
+    _in_repo = any((parent / ".git").exists() for parent in BASE_DIR.parents)
+    if not _in_repo:
+        # 安装包形态：与 Electron 的 app.getPath('userData') 同口径
+        # （Windows 上 userData = %APPDATA%\<appName>）。
+        _injected_data_dir = str(Path(os.getenv("APPDATA") or Path.home()) / "GAF")
+
+DATA_DIR = Path(_injected_data_dir) if _injected_data_dir else BASE_DIR
 
 # SQLite 不会自己建父目录: 首装时 %APPDATA%\GAF 还不存在, 直接连库会报
 # "unable to open database file", migrate 第一步就死。开发态 DATA_DIR 就是
@@ -65,8 +82,6 @@ INSTALLED_APPS = [
     "plugins",
     "scheduler",
     "pipeline",
-    # "executions" — 2026-12-22: 空壳 app（仅 views/urls、无 models/migrations）
-    # 已并入 tasks/analytics_views.py；URL 前缀仍由 executions/urls.py 挂载。
     "settings",
     # "search" — 2026-08-04 合并到 gaf_core.search
     "gaf_ai",

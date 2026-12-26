@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from gaf_ai.agent.views import agent_analyze_view, agent_session_status_view
+from gaf_ai.qa_views import RagStatusView
 from gaf_ai.views import (
     agent_evaluation_view,
     ai_chat_view,
@@ -19,6 +20,7 @@ router.register(r'custom-skills', CustomSkillViewSet, basename='custom-skill')
 router.register(r'model-evaluations', ModelEvaluationViewSet, basename='model-evaluation')
 
 urlpatterns = [
+    path('rag-status/', RagStatusView.as_view(), name='ai-rag-status'),
     path('generate-pipeline/', generate_pipeline, name='ai-generate-pipeline'),
     path('generate-pipeline-stream/', generate_pipeline_stream, name='ai-generate-pipeline-stream'),
     path('optimize-pipeline/', optimize_pipeline, name='ai-optimize-pipeline'),

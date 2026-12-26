@@ -56,8 +56,8 @@ GAF 管控**这台机器上**连着（或在本机跑着）的安卓设备与模
 | 组件 | 最低要求 | 推荐配置 |
 |------|---------|---------|
 | 操作系统 | Windows 10 64-bit | Windows 11 64-bit |
-| Python | 3.11 | 3.11 |
-| Node.js | 20 LTS | 20 LTS |
+| Python | 3.11（仅源码开发/构建） | 3.11 |
+| Node.js | 20 LTS（仅源码开发/构建） | 20 LTS |
 | 内存 | 4 GB | 8 GB |
 | 磁盘 | 2 GB | 10 GB |
 
@@ -113,8 +113,9 @@ Linux / macOS 不在支持范围内：设备控制层虽有 `backend/device_brid
 
 ### 2.1 一键启动（权威入口）
 
-服务编排唯一入口是 **GafDaemon**（`scripts/gaf_daemon.py`，原 `scripts/gaf_services.ps1`
-兼容层已删除）。它确保唯一实例 —— 多实例会让 WS 消息路由错乱。
+源码开发态的服务编排唯一入口是 **GafDaemon**（`scripts/gaf_daemon.py`，原
+`scripts/gaf_services.ps1` 兼容层已删除）；发布安装包由 Electron 壳承担同一职责。
+两条路都同时管理 **backend + worker**，并确保各自唯一实例 —— 多实例会让 WS 消息路由错乱。
 
 | 平台 | 启动 | 停止 | 说明 |
 |------|------|------|------|
@@ -125,7 +126,7 @@ Linux / macOS 不在支持范围内：设备控制层虽有 `backend/device_brid
 | 进程 | 端口 | 说明 |
 |------|------|------|
 | backend | `:8000` | daphne；**定时任务在同一进程内跑**（见 §2.3） |
-| worker | — | `python -m src`，执行设备控制与 Pipeline |
+| worker | — | `python -m src`，自动发现设备、执行设备控制与 Pipeline |
 | frontend | `:5173` | 仅调试形态启动的 Vite dev server |
 
 #### 2.1.1 固定进程内运行（无 Redis）
@@ -181,8 +182,8 @@ cd <项目根>\frontend; npm run dev
 
 ### 2.4 Worker 单例保护
 
-- daemon 启动 worker 前先杀已有实例，并清理 `%TEMP%\gaf_worker_lock\standalone.pid` 残留锁
-- worker `__main__.py` 自带 PID 文件锁，检测到已有实例存活则 exit(1)
+- worker `__main__.py` 自带 PID 文件锁（`%TEMP%\gaf_agent_lock\standalone.pid`），检测到已有实例存活则 exit(1)
+- daemon 启动前清理自身旧实例；Electron 在退出/重启时回收它托管的 Worker 子进程树
 - 手动启动同样受单例锁保护；调试可用 `--skip-singleton-check` 绕过（不推荐）
 
 ---
@@ -235,14 +236,15 @@ schtasks /Create /TN "GAF" /TR "python <项目根>\scripts\gaf_daemon.py start" 
 |------|------|------|------|
 | SQLite 数据库 | `<数据根>/db.sqlite3`（含 `-wal` / `-shm`） | 每日（内置定时任务） | 7 份 |
 | 截图 / 媒体 | `<数据根>/media/` | 随库 | — |
-| 资源包 | `resources/`（代码仓的一部分，随版本走） | 手动/每周 | 4 周 |
+| 资源包 | `<数据根>/resources/`（随包默认包只补缺，不覆盖用户修改） | 手动/每周 | 4 周 |
 | 调试产物 | `debug/` | 按需 | 90 天（`DEBUG_ARCHIVE_RETENTION_DAYS`） |
 | 配置 | `.env` | 手动 | — |
 
 **数据根**：打包态由 Electron 壳注入 `GAF_DATA_DIR` = `%APPDATA%\GAF`，开发态
 不设、退化成仓库根（即 `backend/`）。库、截图刻意不落安装目录：覆盖安装会整个
 换掉 `resources/`，卸载时 NSIS 会删安装目录。`resources/` 本身是可写的用户
-资产（资源包），不属于安装产物。
+资产（资源包），不属于安装目录；安装包内的 `app/resources/` 只是默认种，首用时补缺复制到
+`<数据根>/resources/`。
 
 **内置定时备份**：`beat_schedule` 里有 `scheduled-backup`（每天 02:30 全量快照存到
 `MEDIA_ROOT/backups/`，保留 7 份），由 §2.2 的进程内调度器执行，不需要额外配置。
@@ -294,8 +296,9 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 ## 6. 运行形态 × 服务必要性矩阵（与 overview §十五 同步）
 
 > **核心结论**：发布形态是**单机安装包**（Electron 壳 + 便携 Python 运行时），
-> 只起 **backend 一个进程**，由它同源托管前端产物；channel layer 与任务队列固定
-> 在进程内运行。可缩减的是 AI/LLM、GafDaemon 这几类。
+> 由 Electron 托管 **backend（daphne）+ 本地 Worker 两个进程**；backend 同源托管
+> 前端产物，channel layer 与任务队列固定在进程内运行。可缩减的是 AI/LLM、GafDaemon
+> 这几类；Worker 负责设备发现、截图、输入与任务执行，不能按“eager 模式”裁掉。
 > 代码事实：`scripts/gaf_daemon.py build_services()`（`GAF_SERVE_MODE=static`
 > 时不起 frontend 服务；进程内调度器取代了原来的 celery 双进程）。
 
@@ -314,19 +317,18 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 | 服务 | 进程 | 纯手动 | 多设备 | 无人值守 / 定时 | 可缩减性 |
 |------|------|:------:|:------:|:---------------:|----------|
 | **backend** | daphne `:8000` | 必需 | 必需 | 必需 | 不可省（含进程内调度器） |
-| **worker** | `python -m src` | 无独立进程 | 无独立进程 | 无独立进程 | Celery 固定 eager + memory，任务在 backend 进程内同步执行 |
+| **worker** | `python -m src` | 必需 | 必需 | 必需 | 设备发现、截图/输入、Pipeline 执行；无设备任务时仍保留以接收任务 |
 | **frontend** | 静态产物经 daphne `:8000` 同源托管 | 无独立进程 | 无独立进程 | 无独立进程 | 发布形态默认；调试形态才起 vite dev `:5173` |
 | **AI/LLM + RAG** | gaf_ai app（进程内） | 可选 | 可选 | 可选 | 关 FeatureFlag / 不配 LLM key 即省 |
 | **GafDaemon** | `scripts/gaf_daemon.py` | 可选（推荐） | 可选（推荐） | 推荐 | 手动起服务可省 |
-| **Desktop Electron** | `desktop/` | 推荐 | 推荐 | 推荐 | 发布形态：负责拉起后端并回收；也可浏览器直接访问 `:8000` |
+| **Desktop Electron** | `desktop/` | 推荐 | 推荐 | 推荐 | 发布形态：拉起 backend + Worker 并回收；也可浏览器直接访问 `:8000` |
 
 ### 6.3 缩减建议
 
-1. **纯手动线性任务**：只留 **backend 1 个进程**（前端同源托管，任务 eager 执行）。
-2. **要定时/无人值守**：什么都不用加 —— 进程内调度器已按 `beat_schedule` 跑全部定时任务。
-3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）、worker（eager 模式下不需要）、
-   GafDaemon（装 Electron 后由壳代管）。
-4. **不可裁的骨架**：backend —— 其余都能由它代管，与设备数量无关。
+1. **纯手动线性任务**：仍需 **backend + 1 个 Worker**；前端同源托管，进程内调度器照常可用。
+2. **要定时/无人值守**：不加新进程 —— 进程内调度器按 `beat_schedule` 跑定时任务，Worker 执行设备侧工作。
+3. **可放心裁掉的**：AI/LLM+RAG（关 FeatureFlag）；装 Electron 后改用 Electron 托管，不再需要 GafDaemon。
+4. **最小骨架**：backend + Worker（同机各 1 个）；设备数量只增加 Worker 内并发，不增加进程数。
 
 ## 7. 更新与发版
 

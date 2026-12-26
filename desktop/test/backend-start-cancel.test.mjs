@@ -18,12 +18,15 @@ function createFixture() {
   const runtimeDir = path.join(resourcesRoot, 'runtime', 'python');
   const backendDir = path.join(resourcesRoot, 'app', 'backend');
   const migrationDir = path.join(backendDir, 'demo', 'migrations');
+  const workerDir = path.join(resourcesRoot, 'app', 'worker');
   const userDataDir = path.join(root, 'userData');
   fs.mkdirSync(runtimeDir, { recursive: true });
   fs.mkdirSync(migrationDir, { recursive: true });
+  fs.mkdirSync(path.join(workerDir, 'src'), { recursive: true });
   fs.mkdirSync(userDataDir, { recursive: true });
   fs.writeFileSync(path.join(runtimeDir, 'python.exe'), '');
   fs.writeFileSync(path.join(migrationDir, '0001_initial.py'), '# fixture\n');
+  fs.writeFileSync(path.join(workerDir, 'src', '__main__.py'), '# fixture\n');
 
   const hadResourcesPath = Object.prototype.hasOwnProperty.call(process, 'resourcesPath');
   const previousResourcesPath = process.resourcesPath;
@@ -279,6 +282,68 @@ test('已有外部 GAF 后端时继续复用，不派生也不误杀', async () 
     backend?.stopBackend();
     globalThis.fetch = originalFetch;
     childProcess.spawn = originalSpawn;
+    netMock.restore();
+    fixture.restore();
+  }
+});
+
+test('后端就绪后会拉起本地 Worker，并带上真实端口与用户数据目录', async () => {
+  const fixture = createFixture();
+  const netMock = installNetMock('free');
+  const originalSpawn = childProcess.spawn;
+  const originalSpawnSync = childProcess.spawnSync;
+  const originalFetch = globalThis.fetch;
+  const spawned = [];
+  const kills = [];
+  let nextPid = 100;
+  childProcess.spawn = (command, args, options) => {
+    const child = fakeChild();
+    child.pid = nextPid;
+    nextPid += 1;
+    spawned.push({ command, args, options, child });
+    if (args.includes('migrate')) queueMicrotask(() => child.emit('exit', 0, null));
+    return child;
+  };
+  childProcess.spawnSync = (command, args) => {
+    kills.push({ command, args });
+    return { status: 0 };
+  };
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ status: 'pass', checks: { db: 'pass' } }),
+  });
+  let backend;
+  try {
+    backend = loadBackend(fixture.root);
+    await backend.startBackend();
+
+    assert.equal(spawned.length, 3);
+    assert.deepEqual(spawned[0].args, ['manage.py', 'migrate', '--noinput']);
+    assert.ok(spawned[1].args.includes('daphne'));
+    assert.deepEqual(spawned[2].args, ['-m', 'src', '--log-level', 'INFO']);
+    assert.equal(spawned[2].options.cwd, path.join(fixture.resourcesRoot, 'app', 'worker'));
+    assert.equal(
+      spawned[2].options.env.GAF_SERVER_URL,
+      'ws://127.0.0.1:8000/ws/protocol/agents/',
+    );
+    assert.equal(spawned[2].options.env.GAF_ALLOW_LOCALHOST_BYPASS, '1');
+    assert.equal(spawned[2].options.env.GAF_DATA_DIR, fixture.userDataDir);
+    assert.equal(
+      spawned[2].options.env.GAF_DEBUG_DIR,
+      path.join(fixture.userDataDir, 'debug'),
+    );
+
+    backend.stopBackend();
+    assert.equal(kills.length, 2);
+    assert.deepEqual(
+      new Set(kills.map((entry) => entry.args.join(' '))),
+      new Set(['/PID 101 /T /F', '/PID 102 /T /F']),
+    );
+  } finally {
+    backend?.stopBackend();
+    globalThis.fetch = originalFetch;
+    childProcess.spawn = originalSpawn;
+    childProcess.spawnSync = originalSpawnSync;
     netMock.restore();
     fixture.restore();
   }

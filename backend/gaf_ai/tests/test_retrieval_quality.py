@@ -15,7 +15,9 @@ Run: pytest backend/gaf_ai/tests/test_retrieval_quality.py -v
 
 Requires ChromaDB to be indexed (run `auto_index_rag` task first, see TD-103).
 """
+import importlib.util
 import logging
+import unittest
 
 from django.test import TestCase
 
@@ -75,6 +77,11 @@ class RetrievalQualityTest(TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # RAG 栈是**可选能力**（默认不进基础安装，见 pyproject 的 rag extra）。
+        # 没装 chromadb 时这套用例整体跳过，而不是报错 —— 它要验的是「装了之后
+        # 检索质量达标」，不是「chromadb 存在」。
+        if importlib.util.find_spec('chromadb') is None:
+            raise unittest.SkipTest('RAG 栈未安装（chromadb 缺失），跳过检索质量用例')
         from gaf_ai.rag import get_rag_retriever
         cls.retriever = get_rag_retriever()
         # Verify ChromaDB is indexed (TD-103 must be fixed first)
