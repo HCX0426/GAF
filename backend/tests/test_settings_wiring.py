@@ -125,47 +125,62 @@ def test_packaged_layout_defaults_data_dir_outside_install_dir(tmp_path):
     于是密钥与库被写进 Program Files，覆盖安装时一起被替换掉。
     这里用**安装包布局**（app/backend + 同级 resources/）验它自己落到用户目录。
     """
+    # 判据是「祖先里有没有 .git」，所以这一条必须在**没有 .git** 的路径下跑。
+    # ``tmp_path`` 靠不住：gate.py 把 TEMP 重定向到 ``<repo>/build/tmp/gate-<pid>``，
+    # fixture 目录于是落在仓库内部、祖先里就有真 .git，安装包被误判成开发态
+    # （2026-12-26 门禁实测必红）。改用不受 TEMP 影响、也不在仓库里的根，
+    # 跑完删掉。
+    import contextlib
     import json
     import os
     import subprocess
     import sys
     from pathlib import Path
 
-    fake_install = tmp_path / "app"
-    backend_dir = fake_install / "backend"
-    backend_dir.mkdir(parents=True)
-    (fake_install / "resources").mkdir()
-    (fake_install / "pyproject.toml").write_text("# fixture\n", encoding="utf-8")
-    # 真实的 config 包要能被 import（settings 导入链依赖它），所以整份复制过去；
-    # 只复制 settings 子目录即可，backend/ 下其余内容与本用例无关。
-    shutil.copytree(
-        Path(__file__).resolve().parents[1] / "config",
-        backend_dir / "config",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
+    install_root = Path.home() / ".gaf-test-packaged" / f"run-{os.getpid()}"
+    assert not any((p / ".git").exists() for p in install_root.parents), install_root
+    shutil.rmtree(install_root, ignore_errors=True)
+    fake_install = install_root / "app"
+    shutil.rmtree(install_root, ignore_errors=True)
+    try:
+        backend_dir = fake_install / "backend"
+        backend_dir.mkdir(parents=True)
+        (fake_install / "resources").mkdir()
+        (fake_install / "pyproject.toml").write_text("# fixture\n", encoding="utf-8")
+        # 真实的 config 包要能被 import（settings 导入链依赖它），所以整份复制过去；
+        # 只复制 settings 子目录即可，backend/ 下其余内容与本用例无关。
+        shutil.copytree(
+            Path(__file__).resolve().parents[1] / "config",
+            backend_dir / "config",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
 
-    probe = (
-        "import json;"
-        "from config.settings import base as b;"
-        "print(json.dumps({'data_dir': str(b.DATA_DIR)}))"
-    )
-    env = {**os.environ}
-    env.pop("GAF_DATA_DIR", None)
-    done = subprocess.run(
-        [sys.executable, "-c", probe],
-        cwd=str(backend_dir),
-        env={**env, "PYTHONPATH": str(backend_dir)},
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    assert done.returncode == 0, done.stderr
-    got = json.loads(done.stdout.strip().splitlines()[-1])
-
-    data_dir = Path(got["data_dir"])
-    assert data_dir != backend_dir
-    assert backend_dir not in data_dir.parents
-    assert data_dir.name == "GAF"
+        probe = (
+            "import json;"
+            "from config.settings import base as b;"
+            "print(json.dumps({'data_dir': str(b.DATA_DIR)}))"
+        )
+        env = {**os.environ}
+        env.pop("GAF_DATA_DIR", None)
+        done = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=str(backend_dir),
+            env={**env, "PYTHONPATH": str(backend_dir)},
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        assert done.returncode == 0, done.stderr
+        got = json.loads(done.stdout.strip().splitlines()[-1])
+        data_dir = Path(got["data_dir"])
+        assert data_dir != backend_dir
+        assert backend_dir not in data_dir.parents
+        assert data_dir.name == "GAF"
+    finally:
+        # 连同空的外壳目录一起清掉，别在用户主目录留痕。
+        shutil.rmtree(install_root, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            install_root.parent.rmdir()
 
 
 def test_repo_layout_keeps_data_dir_in_repo(tmp_path):
