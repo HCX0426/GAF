@@ -1781,7 +1781,7 @@ wheels = [
 
 [[package]]
 name = "gaf"
-version = "2.0.1"
+version = "2.0.2"
 source = { virtual = "." }
 dependencies = [
     { name = "celery" },

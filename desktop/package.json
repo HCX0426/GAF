@@ -1,6 +1,6 @@
 {
   "name": "gaf-desktop",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "GAF 通用桌面自动化框架 - 桌面客户端",
   "main": "dist/main/index.js",
   "scripts": {

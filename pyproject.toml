@@ -2,7 +2,7 @@
 name = "gaf"
 # H22 fix: align with backend/config/app_info.py APP_VERSION (single source
 # of truth). Update both files together when bumping the version.
-version = "2.0.1"
+version = "2.0.2"
 description = "GAF - Game Automation Framework"
 requires-python = ">=3.11"
 dependencies = [

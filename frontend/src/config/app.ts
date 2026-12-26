@@ -7,7 +7,7 @@
 export const APP_NAME = 'GAF';
 
 /** app version number */
-export const APP_VERSION = '2.0.1';
+export const APP_VERSION = '2.0.2';
 
 /** API version before suffix — 从构建时环境变量读取，与 backend/app_info.py 同步 */
 export const API_PREFIX = import.meta.env.VITE_API_PREFIX || '/api/v2';
