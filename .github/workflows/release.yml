@@ -83,18 +83,20 @@ jobs:
       # electron-builder 从 extraResources 收 backend / worker / scripts /
       # frontend/dist / runtime 五处；afterPack 会再验最终内容，见
       # desktop/electron-builder.yml 与 desktop/scripts/after-pack.cjs。
-      - name: Build installer and publish
+      #
+      # `release:win` 固定 `--publish never`：builder 只负责把包与清单打出来。
+      # 不让它自己 publish 是因为它的 GitHub publisher 并发上传时会竞争创建同一个
+      # tag 的 Release（同仓 rolecard-agent 在 v0.7.2 撞出过两个，一个只有 blockmap）。
+      # 上传统一交给下面那一步，只留一处。
+      - name: Build installer
         working-directory: desktop
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run release:win
 
       # 不做代码签名，改用一行哈希回答「下下来的文件就是那次构建的那个字节」。
       # 算 `desktop/release` 下每个文件，消费端手里拿着哪个就能验哪个。
       # 形状照 sha256sum 的 `%HASH%  %NAME%`（两个空格）；`utf8NoBOM` 不是口味，
       # PS 5.1 的 `utf8` 带 BOM，sha256sum 会认不出文件名。
-      # 这**不是第二套发布机制**：包与 latest.yml 已由 `--publish always` 上传，
-      # 这里只在 tag 存在之后补挂一个资产（`--clobber` 让同一 tag 重跑能覆盖）。
+      # 这里只算文件、不上传：upload 统一在下一步做（唯一上传入口）。
       - name: Generate SHA256SUMS
         shell: pwsh
         run: |
@@ -119,14 +121,35 @@ jobs:
           }
           Write-Host "SHA256SUMS 自校验通过"
 
-      - name: Upload SHA256SUMS to Release
+      - name: Publish to GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ inputs.tag || github.ref_name }}" "desktop/release/SHA256SUMS" --clobber
-          if ($LASTEXITCODE -ne 0) { throw "SHA256SUMS 上传失败（exit=$LASTEXITCODE）：Release 里没有校验和清单" }
-          Write-Host "SHA256SUMS 已挂到 ${{ inputs.tag || github.ref_name }}"
+          $tag = "${{ inputs.tag || github.ref_name }}"
+          # 用列表接口查（永远 200），避免 `gh release view` 404 的非零退出码在 stop 模式下炸掉脚本。
+          # 不把 jq 表达式塞进 PowerShell 字符串：那里的反引号转义一错就是"查不到"而不是"查询失败"，
+          # 而查不到会让脚本去建一个已经存在的 Release。取原始 JSON 再用 ConvertFrom-Json 过滤。
+          $raw = gh api "repos/${{ github.repository }}/releases?per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw "查询 Release 失败（exit=$LASTEXITCODE）" }
+          $existing = @($raw | ConvertFrom-Json | Where-Object { $_.tag_name -eq $tag })
+          if (-not $existing) {
+            gh release create $tag --title "GAF $tag" --notes-from-tag --verify-tag
+            if ($LASTEXITCODE -ne 0) { throw "Release $tag 创建失败（exit=$LASTEXITCODE）" }
+            Write-Host "已创建 Release $tag"
+          } else {
+            Write-Host "Release $tag 已存在（id=$existing），复用并覆盖上传"
+          }
+          # 上传范围与 SHA256SUMS 逐字同一口径：`desktop/release` 下除 builder-debug.yml
+          # （builder 自己的调试日志）与 SHA256SUMS（它自己不在自己的清单里）之外的全部文件，
+          # 也就是安装包、blockmap、latest.yml —— 清单里写了哪些就传哪些。
+          $assets = @(Get-ChildItem "desktop/release" -File | Where-Object { $_.Name -ne "builder-debug.yml" -and $_.Name -ne "SHA256SUMS" } | Sort-Object Name | Select-Object -ExpandProperty FullName) + @((Resolve-Path "desktop/release/SHA256SUMS").Path)
+          foreach ($a in $assets) {
+            if (-not (Test-Path -LiteralPath $a)) { throw "要上传的资产不在盘上：$a" }
+          }
+          gh release upload $tag @assets --clobber
+          if ($LASTEXITCODE -ne 0) { throw "资产上传失败（exit=$LASTEXITCODE）" }
+          Write-Host "已上传 $($assets.Count) 个资产到 $tag：$($assets -join ', ')"
 
       - name: Upload installer as workflow artifact
         uses: actions/upload-artifact@v4

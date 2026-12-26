@@ -104,8 +104,18 @@ nsis:
 
 # 单机自用, 不做代码签名: 证书是年费且要企业主体, 收益只是消掉首次运行的
 # SmartScreen 警告。用户明确接受这个警告 (安装说明里写了怎么点"仍要运行")。
+#
+# 这一段留着是为了**产出 latest.yml 与包内 app-update.yml**(读 PublishManager.js 核实过:
+# 清单产出只看 publish 配置在不在, 不看 isPublish)。打包固定 `--publish never`
+# (`npm run release:win` 就是这么调的), 建 Release 与上传资产由 workflow 的
+# "Publish to GitHub Release" 一步统一做 —— 上传只留一处, 资产与校验清单才同源。
+# 2026-12-26 之前这里走 `--publish always` 让 builder 自己发布, 而它的并发上传会竞争
+# 创建同一个 tag 的 Release(同仓的 rolecard-agent 在 v0.7.2 撞出过两个), 所以改掉了。
 publish:
   provider: github
   owner: HCX0426
   repo: gaf
+  # 当前不参与发布; 保留是为了将来若恢复 builder publisher 时不落回默认 draft
+  # (scheme.json 写明默认会建 draft, 对未登录访客不可见)。真正建 Release 的
+  # `gh release create` 默认就是 published。
   releaseType: release
