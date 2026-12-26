@@ -1,4 +1,4 @@
-"""doc_health_check.py - Spec-41 static-layer doc health checker (7 dimensions).
+"""doc_health_check.py - Spec-41 static-layer doc health checker (8 dimensions).
 
 Runs 7 read-only dimension checks against docs/ + .ai-memory/, produces
 .cache/doc_health_report.json for AI consumption at session start.
@@ -32,27 +32,43 @@ import yaml  # noqa: E402
 
 from governance.report_schema import DocHealthReport, Issue, ReportSummary  # noqa: E402
 
+from governance.check_dimensions import (  # noqa: E402
+    d1_overlap,
+    d2_bloat,
+    d3_count_drift,
+    d4_path_drift,
+    d5_frontmatter,
+    d6_staleness,
+    d7_index_consistency,
+    d8_yaml_frontmatter,
+)
+
+#: 权威维度清单 —— ``run_all_dimensions`` 与测试都读它。加维度只改这一处。
+DIMENSIONS = (
+    d1_overlap,
+    d2_bloat,
+    d3_count_drift,
+    d4_path_drift,
+    d5_frontmatter,
+    d6_staleness,
+    d7_index_consistency,
+    d8_yaml_frontmatter,
+)
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 THRESHOLDS_FILE = Path(__file__).parent / "thresholds.yaml"
 CONSUMED_FILE = REPO_ROOT / ".cache" / "doc_health_consumed.json"
 
 
 def run_all_dimensions(repo_root: Path, thresholds: dict) -> list[Issue]:
-    """Run all 7 dimensions and collect issues.
+    """Run all 8 dimensions and collect issues.
 
     Each dimension module receives its own sub-config (``thresholds[dim_name]``)
     rather than the full YAML. If a dimension key is missing from thresholds,
     an empty dict is passed (dimension uses its own defaults).
     """
     issues: list[Issue] = []
-    from governance.check_dimensions import (
-        d1_overlap, d2_bloat, d3_count_drift, d4_path_drift,
-        d5_frontmatter, d6_staleness, d7_index_consistency,
-        d8_yaml_frontmatter,
-    )
-    for module in (d1_overlap, d2_bloat, d3_count_drift, d4_path_drift,
-                   d5_frontmatter, d6_staleness, d7_index_consistency,
-                   d8_yaml_frontmatter):
+    for module in DIMENSIONS:
         dim_name = module.__name__.split(".")[-1]
         # Pass sub-config; missing key → empty dict (dimension uses defaults)
         dim_config = thresholds.get(dim_name, {}) if isinstance(thresholds, dict) else {}

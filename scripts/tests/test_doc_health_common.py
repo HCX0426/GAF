@@ -118,23 +118,29 @@ def test_report_summary_from_empty_list():
     assert summary.by_dimension == {}
 
 
-def test_run_all_dimensions_dispatches_to_seven_modules(tmp_path, monkeypatch):
-    """run_all_dimensions should call check() on all 7 dimension modules."""
+def test_run_all_dimensions_dispatches_to_all_modules(tmp_path, monkeypatch):
+    """run_all_dimensions 必须把**每一个**维度模块都换掉再跑。
+
+    从前这里写死 d1–d7、断言 ``call_count == 7``，d8 没被替换 —— 它真的跑了一遍，
+    靠「碰巧没 issue」才过。维度加一个就得手改一次，且漏改不会红。改成按
+    ``doc_health_check`` 实际遍历的模块清单来打补丁，加了维度自动跟上。
+    """
     from governance import doc_health_check
-    call_count = {"n": 0}
+
+    modules = doc_health_check.DIMENSIONS
+    assert modules, "维度清单不能为空"
+
+    called = []
 
     def fake_check(repo_root, thresholds):
-        call_count["n"] += 1
+        called.append(repo_root)
         return []
 
-    # Patch all 7 modules' check function
-    for dim_name in ("d1_overlap", "d2_bloat", "d3_count_drift", "d4_path_drift",
-                     "d5_frontmatter", "d6_staleness", "d7_index_consistency"):
-        mod = __import__(f"governance.check_dimensions.{dim_name}", fromlist=[dim_name])
+    for mod in modules:
         monkeypatch.setattr(mod, "check", fake_check)
 
     issues = doc_health_check.run_all_dimensions(tmp_path, {})
-    assert call_count["n"] == 7
+    assert len(called) == len(modules)
     assert issues == []
 
 
