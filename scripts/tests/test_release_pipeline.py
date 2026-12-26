@@ -58,8 +58,25 @@ def _run_blocks() -> list[str]:
     return blocks
 
 
-def test_builder_builds_without_publishing() -> None:
-    """`release:win` 必须带 `--publish never`：builder 只产包与清单，上传不归它。"""
+def test_workflow_build_step_pins_publish_never() -> None:
+    """打包那一步的**真实命令**必须显式带 `--publish never`。
+
+    判的是 workflow 自己的 `run`，不是 `release:win` 里怎么写：这个 job checkout 的是
+    **被发布的那个 ref**（tag），而 workflow 取自默认分支 —— 重跑旧 tag 时，跑的是旧 tag 里
+    的 `package.json`。2026-12-26 实测：改成 `--publish never` 之后手动重跑 v2.0.1 直接红在
+    "GH_TOKEN 未设置"，因为那个 tag 里的 `release:win` 还是 `--publish always`。
+    所以这条命令必须写在 workflow 里，与被 checkout 的版本无关。
+    """
+    builders = [block for block in _run_blocks() if "run-electron-builder" in block]
+    assert len(builders) == 1, f"打包命令应该只有一处：{builders}"
+    command = builders[0]
+    assert "--publish never" in command, f"打包没固定只构建：{command}"
+    assert "--publish always" not in command, f"打包又把发布交给 builder 了：{command}"
+    assert "release:win" not in command, "别经 release:win 转一手 —— 那个写法跟着 tag 走"
+
+
+def test_release_win_script_also_never() -> None:
+    """`release:win` 自己也固定成只构建：本机手动打发布包时不该顺手把包传上去。"""
     scripts = json.loads(DESKTOP_PKG.read_text(encoding="utf-8"))["scripts"]
     release = scripts["release:win"]
     assert "--publish never" in release, f"release:win 没固定只构建：{release}"

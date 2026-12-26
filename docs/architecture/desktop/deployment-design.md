@@ -5,7 +5,7 @@ key_decisions:
   - 单机工具定位：一机一套安装，不提供服务器/容器/公网部署
   - 数据备份策略（SQLite 快照 + 定时任务）
   - 运行形态 × 服务必要性矩阵（§6，与 overview §十五 同步）
-last_updated: 2026-12-23
+last_updated: 2026-12-26
 ---
 
 # GAF 单机安装与自启
@@ -342,11 +342,21 @@ def backup_sqlite(db_path: str, backup_dir: str) -> str:
 标签重跑。**标签必须等于 `backend/config/app_info.py` 的 `APP_VERSION`**，不一致直接停 ——
 包内版本号与发布说明对不上，自动更新会跟着乱。
 
-同一次构建产出三样资产：
+**打包只构建、上传只走一处**（2026-12-26）：`npm run release:win` 固定 `--publish never`，
+electron-builder 只把包与清单打出来；建 Release 与上传资产集中在 workflow 的
+「Publish to GitHub Release」一步 —— 先按列表接口查同名 Release，没有才
+`gh release create`，有就复用，再用 `gh release upload --clobber` 一次传全。
+从前是 `--publish always` 让 builder 自己发布、workflow 再补挂 `SHA256SUMS`，上传发生两次，
+而 builder 的 GitHub publisher 并发上传会竞争创建同一个 tag 的 Release（同仓
+rolecard-agent 在 v0.7.2 实测撞出过两个）。这条形状由 `scripts/tests/test_release_pipeline.py`
+按 workflow 的真实 `run` 命令把着。
+
+同一次构建产出四样资产：
 
 | 资产 | 用途 |
 |---|---|
 | `GAF-Setup-<版本>.exe` | 用户下载的那个安装包 |
+| `GAF-Setup-<版本>.exe.blockmap` | 差量更新的基线（electron-updater 用） |
 | `latest.yml` | electron-updater 的更新源，靠它比版本 |
 | `SHA256SUMS` | 回答「下下来的文件就是那次构建的那个字节」 |
 

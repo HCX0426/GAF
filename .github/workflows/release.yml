@@ -84,13 +84,18 @@ jobs:
       # frontend/dist / runtime 五处；afterPack 会再验最终内容，见
       # desktop/electron-builder.yml 与 desktop/scripts/after-pack.cjs。
       #
-      # `release:win` 固定 `--publish never`：builder 只负责把包与清单打出来。
-      # 不让它自己 publish 是因为它的 GitHub publisher 并发上传时会竞争创建同一个
-      # tag 的 Release（同仓 rolecard-agent 在 v0.7.2 撞出过两个，一个只有 blockmap）。
-      # 上传统一交给下面那一步，只留一处。
+      # builder 只负责把包与清单打出来。不让它自己 publish 是因为它的 GitHub publisher
+      # 并发上传时会竞争创建同一个 tag 的 Release（同仓 rolecard-agent 在 v0.7.2 撞出过两个，
+      # 一个只有 blockmap）。上传统一交给下面那一步，只留一处。
+      #
+      # 打包命令在这里**逐条写全**，不调 `release:win`：这个 job checkout 的是**被发布的那个
+      # ref**（tag，或 dispatch 传入的 tag），而 workflow 本身取自默认分支。调 `release:win`
+      # 就等于让"上传归谁"取决于被 checkout 的那份 `package.json` —— 重跑 2026-12-26 之前的
+      # 旧 tag 时它还是 `--publish always`，而这一步已经不注入 `GH_TOKEN` 了，结果是必红在
+      # token 缺失（v2.0.1 实测撞上）。逐条写让这一格与 workflow 同源，与被 checkout 的版本无关。
       - name: Build installer
         working-directory: desktop
-        run: npm run release:win
+        run: node scripts/link-runtime-deps.cjs && npm run build && node scripts/run-electron-builder.cjs --win --publish never
 
       # 不做代码签名，改用一行哈希回答「下下来的文件就是那次构建的那个字节」。
       # 算 `desktop/release` 下每个文件，消费端手里拿着哪个就能验哪个。
