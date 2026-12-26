@@ -1,7 +1,7 @@
 ---
 summary: 跨仓待办清单（钩子/CI/孤儿脚本/增量 lint 前置），做完即删条目
 applies_to: ['governance', 'pre-commit', 'ci']
-last_updated: 2026-12-28
+last_updated: 2026-12-26
 ---
 
 # Backlog
@@ -23,9 +23,11 @@ last_updated: 2026-12-28
 
 ### 优先级建议
 
-1. **顺手清残留**：`scripts/README.md` 里若干「调用方」说法与实测不符（`check_env` 即一例，见上表）。
-2. **要先确认**：`gaf_init.sh` 是否还维护 Linux（`tech-stack.md:316` 与 `README.md:51` 自相矛盾）。
-3. **配置侧**：Python lint 的口径是**只接零噪声判据**（`pre-commit-stages.md` §4），已落的 `F821` 就是它，别再当作缺口重开。
+1. **配置侧**：Python lint 的口径是**只接零噪声判据**（`pre-commit-stages.md` §4），已落的 `F821` 就是它，别再当作缺口重开。
+
+> 「顺手清残留」已于 2026-12-26 做完（`ffad682`）：README 的 Trigger 列逐行对回代码，修掉 6 处虚构的 `--skip` / `--select` 机制、2 处已摘除钩子仍写着 pre-commit / pre-push、以及 doc_health 7→8 维等计数漂移，并补登了 5 个漏登记的脚本。
+>
+> 「`gaf_init.sh` 是否还维护 Linux」已核，**不是矛盾**：`scripts/gaf_init.sh` 仍在（12334 B），`backend/device_bridge/platforms/linux/` 也已落地，README 里 Linux 那两行是真支持。
 
 ### 本轮已处理（2026-12-27）
 
