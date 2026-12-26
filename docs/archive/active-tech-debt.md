@@ -77,7 +77,7 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
 
 ---
 
-## TD-437: 10 个超大测试文件待按场景拆分 (🚧 进行中 — 已拆 8/10)
+## TD-437: 10 个超大测试文件待按场景拆分 (🚧 进行中 — 已拆 9/10)
 
 - **状态**: 🚧 进行中
 - **优先级**: P3（不影响功能，纯可维护性）
@@ -114,12 +114,15 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
   （basic 308 / extract 205 / fields 236 / hourly 256）+ 共享 helper
   `structured_logger_test_helpers.py`（`_read_jsonl` 被三段共用）。用例数
   58 → 58，全绿；`worker/tests/conftest.py` 里两处指向旧文件名的说明同步更新
-- **症状**: 剩余 2 个文件，按行数降序（2026-12-26 实测）：
-  - `backend/gaf_ai/tests/test_llm.py` — 1262 行
+- **已完成**: `backend/gaf_ai/tests/test_llm.py`（1262 行）→ 2 个场景文件
+  （rag 574 / router 683）。用例数 78 → 78，全绿；`backend/gaf_ai/` 整目录
+  605 passed。两段依赖本来就完全独立（RAG 只需 `RAGRetriever` / `auto_index_rag`，
+  router 只需 `LLMRouter` 家族），没有跨段 helper 可抽
+- **症状**: 剩余 1 个文件：
   - `backend/pipeline/tests/test_views.py` — 1062 行
 - **根因**: 长期增量追加用例，未按场景拆分文件；单文件混了多个被测单元的用例
 - **影响**: 定位/审阅成本高；改一处要翻大文件；并行跑 pytest 时单文件成为粒度上限
-- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；下一个是 `backend/gaf_ai/tests/test_llm.py`（1262 行，剩余两个里更大的那个）
+- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；最后一个是 `backend/pipeline/tests/test_views.py`
 - **验证标准**: 拆分后各文件 < 1000 行；`uv run --no-sync pytest <目录> -n 4 -q` 用例总数与拆分前一致、全绿
 - **何时修**: 按行数降序，下次改动对应模块时顺带拆该文件
 
