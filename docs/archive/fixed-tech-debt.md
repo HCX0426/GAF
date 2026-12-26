@@ -1,7 +1,7 @@
 ---
 summary: 已修复技术债务清单 — ✅ FIXED 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (TD-437 闭环: 10 个超大测试文件全部按场景拆分, 全仓 0 个 >= 1000 行)"
+last_updated: "2026-12-26 (TD-427 闭环: 占位任务与空定义全清; active 仅余判定不做的 TD-441)"
 ---
 
 # Fixed Tech Debts
@@ -183,6 +183,7 @@ last_updated: "2026-12-26 (TD-437 闭环: 10 个超大测试文件全部按场�
 | [TD-439](#L) | 出站 LLM 请求未绕系统代理 (✅ FIXED — 2026-12-26, 四处 requests 加 trust_env=False; OAuth 那 4 处刻意不动) |
 | [TD-440](#L) | 模型目录下拉一次拉全就覆盖用户已选项 (✅ FIXED — 2026-12-26, `mergeModelList` 合并而非替换 + 目录外当前值标「自定义」, commit 9945742) |
 | [TD-426](#L) | Agent/worker 命名不统一 (✅ FIXED — 2026-12-26, 帧名 agent.*→worker.* + 别名兼容层, 日志前缀 [AGENT]→[WORKER] 30 处; 字段名 agent_token/agent_id 判定不做) |
+| [TD-427](#L) | task 21/22/23 同名 "D" 空定义占位任务 (✅ FIXED — 2026-12-26, 删 21/23/24/25 + Dbg Chain + 11 条历史执行, 保留 task 22; 空定义任务归零) |
 | [TD-437](#L) | 10 个超大测试文件待按场景拆分 (✅ FIXED — 2026-12-26, 10/10 全拆完; 各文件均 < 1000 行, 用例数逐一对齐, 8 个共享 helper 模块) |
 | [TD-442](#L) | `context_window` / `max_output_tokens` 拉而未用 — 长文会被硬截断 (✅ FIXED — 2026-12-26, 输出上限收进 `magpie_gateway.output_token_cap`, Agent 与 `call_llm` 两路共用; commit 64a559f + 本轮) |
 
@@ -1482,6 +1483,24 @@ last_updated: "2026-12-26 (TD-437 闭环: 10 个超大测试文件全部按场�
   - ③ **判定不做**：`connection.py` 里的「Agent 概念」实际是 `agent_token` / `X-Agent-Token` / `agent_id` / `agent_device_id` —— 这些是**协议字段名与 DB 列名**，不是内部符号。改它们要连 DB 迁移、鉴权 header、前端类型一起动，破坏兼容且收益为零；登记当初把它们算作"内部概念"是误判
 - **验证标准**: 全仓 grep 协议帧 `"agent\."` 与 `[AGENT]` 归零（兼容层除外）；前后端 + agent e2e 全绿
 - **验证（已核）**: `[AGENT]` 归零；帧字面量 `agent.*` 仅剩 4 处且全在兼容层（3 个 deprecated 常量 + worker handler_map 的别名项）；backend/protocol 287 passed（含新增 3 条 TD-426 用例：规范名/别名表/旧名仍可序列化）、worker/tests 2322 passed
+- **何时修**: 已完成
+
+---
+
+---
+
+## TD-427: task 21/22/23 同名 "D" 空定义占位任务（数据卫生） (✅ FIXED — 2026-12-26)
+
+- **状态**: ✅ FIXED
+- **优先级**: P3
+- **登记时间**: 2026-09-05
+- **来源**: 补 task 22 pipeline 时发现——task 21/22/23 均名 "D" 且 `task_definition={}`（早期批量测试占位）；task 22 已补模拟器验证 pipeline（ScheduledTask 2 绑定），task 21/23 仍空
+- **症状**: tasks 表有 3 条同名 "D" 空定义任务（task 24 "Debug Task"、25 "Test Task" 亦空）；空任务若被引用会执行失败（"Pipeline 缺少入口节点"）
+- **根因**: 早期测试批量创建占位任务，未清理
+- **影响**: 数据卫生；空任务误引用时产生失败记录
+- **修复方案（已执行，本机 db.sqlite3）**: 删空定义占位 task 21/23/24/25（保留已补 pipeline 的 task 22）；同时删只挂 task 23 空节点的 `Dbg Chain`（chain 6）及其 11 条历史 TaskExecution。删除前后均做了数据库文件备份与核对
+- **验证标准**: tasks 表无空定义任务（`task_definition` 非空或已删除）
+- **验证（已核）**: `Task.objects.filter(task_definition__in=[{}, None])` 归零；task 22 仍在；chain 6 与 11 条历史执行已随占位任务清掉
 - **何时修**: 已完成
 
 ---

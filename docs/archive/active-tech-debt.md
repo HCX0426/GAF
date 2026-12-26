@@ -1,7 +1,7 @@
 ---
 summary: 活跃技术债务清单 — 🔧 待修/待办/待决 和 🚧 进行中 条目 (完整详情)
 applies_to: [project]
-last_updated: "2026-12-26 (TD-426 闭环; 现 3 条活跃: TD-427/441/443)"
+last_updated: "2026-12-26 (TD-427 闭环 + TD-441 判定 WONTFIX; 活跃清零)"
 ---
 
 # Active Tech Debts (待修 / 进行中)
@@ -11,7 +11,7 @@ last_updated: "2026-12-26 (TD-426 闭环; 现 3 条活跃: TD-427/441/443)"
 > 本文件只包含真正活跃的技术债务（🔧 待修/待办/待决 和 🚧 进行中）。
 > 已关闭条目（✅ FIXED / ❌ WONTFIX / ❌ INVALIDATED / ❌ EVALUATED）已迁移到 `fixed.md` 或 `wontfix.md`。
 >
-> **状态**: 🔧 3 项待办 (TD-427/441/443)
+> **状态**: ✅ 活跃技术债已清零（0 项）
 
 ## TD 处理顺序 (2026-07-18 spec-26 强化)
 
@@ -45,37 +45,6 @@ last_updated: "2026-12-26 (TD-426 闭环; 现 3 条活跃: TD-427/441/443)"
 - **验证标准**: <how to verify the fix>
 - **何时修**: <when to fix>
 -->
-
-## TD-427: task 21/22/23 同名 "D" 空定义占位任务（数据卫生） (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P3
-- **登记时间**: 2026-09-05
-- **来源**: 补 task 22 pipeline 时发现——task 21/22/23 均名 "D" 且 `task_definition={}`（早期批量测试占位）；task 22 已补模拟器验证 pipeline（ScheduledTask 2 绑定），task 21/23 仍空
-- **症状**: tasks 表有 3 条同名 "D" 空定义任务（task 24 "Debug Task"、25 "Test Task" 亦空）；空任务若被引用会执行失败（"Pipeline 缺少入口节点"）
-- **根因**: 早期测试批量创建占位任务，未清理
-- **影响**: 数据卫生；空任务误引用时产生失败记录
-- **修复方案**: 删除 task 21/23（及 24/25 如需），保留 task 22（已补定义）；需用户确认这些占位任务不再需要
-- **验证标准**: tasks 表无空定义任务（`task_definition` 非空或已删除）
-- **何时修**: 用户确认后清理（低优先）
-
----
-
-## TD-441: 无 Anthropic / Gemini 客户端 — 非 OpenAI 协议的端点会被当 OpenAI 发 (🔧 待修)
-
-- **状态**: 🔧 待修
-- **优先级**: P3（本项目只发 chat 请求，OpenAI 兼容已覆盖；接 Anthropic / Gemini 是扩面不是修 bug）
-- **登记时间**: 2026-12-26
-- **来源**: 对照 magpie 上游 `docs/integrating.md` 的协议面核对时发现：网关除 `/v1/chat/completions` 外还提供 `/v1/messages`、`/v1/messages/count_tokens`、`/v1beta/models/{model}:generateContent`
-- **症状**: 全仓只有 `gaf_ai/qa_llm_client.OpenAIClient` 与 LangChain 的 `ChatOpenAI` 两个客户端，都只会发 OpenAI 的 `/chat/completions`。`qa_llm_client` 的 base 归一表虽然会剥掉 `/messages`、`/messages/count_tokens`、`:generateContent` 这些精确后缀，但剥完得到的 base 没有任何对应客户端能发出去 —— 用户把 Anthropic 端点粘进来，请求会被当 OpenAI 协议发，网关回 400/404，报错看起来像"模型名不对"
-- **根因**: 只实现了 OpenAI 兼容协议；归一表是字符串处理，它认得出后缀不等于有客户端能发
-- **影响**: 配 Anthropic / Gemini 原生端点必然失败，且失败原因指向错的地方（模型名/鉴权），排查会绕远
-- **接入方式（要做时照这个）**: ① 加 `AnthropicClient`（`POST {base}/v1/messages`，`x-api-key` + `anthropic-version` 头，响应取 `content[0].text`）与 `GeminiClient`（`POST {base}/v1beta/models/{model}:generateContent`，响应取 `candidates[0].content.parts[0].text`）；② **两家的 base 都不带 `/v1`**，与 OpenAI 不同，归一表要按 provider 分档而不是一套剥法；③ 注册进 `LLMRouter` 时按 provider 选客户端，`llm_adapter` 侧用对应的 LangChain 类；④ `settings/views.py` 的目录请求对这两家要换端点（`/v1/models` 是 OpenAI 形状）
-- **当前不做的理由**: 本项目只发 chat 请求，OpenAI 兼容协议已覆盖它要调的所有模型（含本机网关的路由分组）；单机自用没有 Anthropic / Gemini 订阅，加了就是无人验证的死代码。真要接，走网关的 OpenAI 兼容面即可，不必自己实现两套协议
-- **验证标准**: 接之前先用真实 Anthropic / Gemini 凭据各跑通一次非流式 + 流式，再谈合入
-- **何时修**: 有真实订阅且确实要走原生端点时
-
----
 
 ## 核对记录: LLM 配置对照 magpie 上游文档 (2026-12-26 首核, 2026-12-26 补核)
 
