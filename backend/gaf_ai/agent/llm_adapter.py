@@ -4,7 +4,7 @@ import logging
 import httpx
 from langchain_openai import ChatOpenAI
 
-from gaf_ai.magpie_gateway import is_magpie_endpoint, magpie_base_url, magpie_model_catalog
+from gaf_ai.magpie_gateway import DEFAULT_MAX_TOKENS, output_token_cap
 
 logger = logging.getLogger(__name__)
 
@@ -15,38 +15,10 @@ logger = logging.getLogger(__name__)
 #: 连接池跨调用复用，比每次新建省掉 TLS/握手准备。
 _NO_PROXY_HTTP = httpx.Client(trust_env=False, timeout=httpx.Timeout(60.0, connect=10.0))
 
-#: 没有目录数据时用的输出上限。只作为**兜底**，正常路径读 ``LLMConfig.max_tokens``
-#: 与网关目录的 ``max_output_tokens`` 取小值。从前三档都写死 1024，长文生成到一半
-#: 就断，且不报错 —— 用户看到的是「答到一半没了」（TD-442）。
-_DEFAULT_MAX_TOKENS = 4096
-
-
-def _output_cap(model: str, base_url: str | None, configured: int | None) -> int:
-    """这一发该发多少 ``max_tokens``。
-
-    取 ``min(配置值, 模型目录里的 max_output_tokens)``，两处都缺时用缺省。
-
-    - **配置值**来自 ``LLMConfig.max_tokens``（设置页可改，缺省 4096）。
-    - **模型上限**只在端点确实是本机网关时去查目录：公网供应商拉目录要么慢、
-      要么要鉴权，不该为一次生成多打一发请求；查不到就当没有上限。
-    - 目录里没有这一项（网关不知道模型上限）时**不塞猜测值** —— 按配置值发，
-      让供应商自己判；猜小了就是静默截断。
-    """
-    cap = configured if configured and configured > 0 else _DEFAULT_MAX_TOKENS
-    if not is_magpie_endpoint(base_url):
-        return cap
-    try:
-        # ``magpie_model_catalog`` 自己拼 ``/v1/models``，要的是**不带 /v1** 的根；
-        # 而这里收到的 ``base_url`` 已经被归一成带 ``/v1`` 的形状，不能直接传。
-        for row in magpie_model_catalog(endpoint=magpie_base_url(), timeout=2.0):
-            if row.get("id") == model:
-                limit = row.get("max_output_tokens")
-                if isinstance(limit, int) and limit > 0:
-                    return min(cap, limit)
-                break
-    except Exception as exc:  # 目录是锦上添花，查不到就按配置值发
-        logger.debug("读取模型输出上限失败, 按配置值发: %s", exc)
-    return cap
+#: 兼容别名：口径与实现都在 ``magpie_gateway.output_token_cap``（单一事实源）。
+#: 保留这个名字是因为既有用例按它导入；行为不变，只是不再本地各抄一份。
+_DEFAULT_MAX_TOKENS = DEFAULT_MAX_TOKENS
+_output_cap = output_token_cap
 
 
 def build_agent_llm() -> ChatOpenAI:

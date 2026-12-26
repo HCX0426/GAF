@@ -321,13 +321,38 @@ def _llm_action_hint(last_degradation: dict | None, current_level: str | None) -
     return f"{last_degradation['from_level']} 层鉴权失败 (key 无效或过期), {where}, 请更新 key"
 
 
+def _resolve_output_cap(model: str | None, requested: int | None) -> int:
+    """这一发该发多少 ``max_tokens`` —— 取 ``min(配置值, 模型目录上限)``。
+
+    配置值来自**首选档**的 ``LLMConfig.max_tokens``（与 ``_get_llm_router`` 装配
+    ``preferred`` 用的是同一行）；端点与目录封顶都在
+    ``magpie_gateway.output_token_cap``，Agent 那一路调的是同一个函数，免得两条
+    路径各抄一份口径。
+
+    ``requested`` 为 ``None`` 表示调用方没指定，按配置值走；指定了就再取小值 ——
+    调用方点名要 10 个 token（设置页连通性测试）时不能反被配置抬上去。
+    """
+    from gaf_ai.magpie_gateway import output_token_cap
+
+    db_config = _get_llm_config()
+    configured = getattr(db_config, "max_tokens", None) if db_config else None
+    base_url = getattr(db_config, "api_base", None) if db_config else None
+    # 调用方没点名模型时（``call_llm`` 的缺省是占位名），查目录要用首选档真正
+    # 会发的那个模型名，否则永远查不到、目录封顶形同没接。
+    catalog_model = model
+    if db_config and (not model or model == 'gpt-4o-mini'):
+        catalog_model = getattr(db_config, "default_model", None) or model
+    cap = output_token_cap(catalog_model, base_url, configured)
+    return min(cap, requested) if requested and requested > 0 else cap
+
+
 def call_llm(
     messages: list,
     model: str = 'gpt-4o-mini',
     api_key: str | None = None,
     api_base: str | None = None,
     temperature: float = 0.3,
-    max_tokens: int = 4096,
+    max_tokens: int | None = None,
     stream: bool = False,
 ) -> dict:
     """
@@ -347,7 +372,7 @@ def call_llm(
             仅用于向后兼容，不再直接使用）
         api_base: 保留参数（同上）
         temperature: 采样温度
-        max_tokens: 最大生成 Token 数
+        max_tokens: 最大生成 Token 数；``None`` = 按首选档配置与模型目录上限现算
         stream: 是否流式（流式通过 ``LLMRouter.stream_chat()`` 走
             4 级降级链，与非流式同路径）
 
@@ -362,6 +387,7 @@ def call_llm(
     # 4-level fallback chain. If a live client fails before yielding
     # the first chunk, the router tries the next level. Once chunks
     # start flowing, we commit to that client (can't "un-yield").
+    max_tokens = _resolve_output_cap(model, max_tokens)
     if stream:
         return _call_llm_stream_via_router(messages, model, temperature, max_tokens)
 

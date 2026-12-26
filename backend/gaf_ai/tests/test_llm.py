@@ -1139,13 +1139,16 @@ class AgentLLMOutputCapTest(SimpleTestCase):
     """``_output_cap`` —— 输出上限读配置与模型目录，不再写死 1024（TD-442）。
 
     从前三档都写死 ``max_tokens=1024``，长文生成到一半静默断掉，且不报错。
+
+    实现住在 ``magpie_gateway.output_token_cap``（单一事实源），
+    ``agent.llm_adapter._output_cap`` 只是它的别名 —— 所以补丁打在实现所在模块上。
     """
 
     def test_configured_value_used_for_non_gateway(self):
         """非本机网关**不查目录**（公网供应商拉目录慢且要鉴权），直接用配置值。"""
         from gaf_ai.agent.llm_adapter import _output_cap
 
-        with patch('gaf_ai.agent.llm_adapter.magpie_model_catalog') as catalog:
+        with patch('gaf_ai.magpie_gateway.magpie_model_catalog') as catalog:
             self.assertEqual(_output_cap('gpt-4o-mini', 'https://api.openai.com/v1', 8192), 8192)
             self.assertEqual(_output_cap('gpt-4o-mini', None, 2048), 2048)
             catalog.assert_not_called()
@@ -1164,9 +1167,9 @@ class AgentLLMOutputCapTest(SimpleTestCase):
         from gaf_ai.agent.llm_adapter import _output_cap
 
         rows = [{'id': 'tiny', 'max_output_tokens': 512}]
-        with patch('gaf_ai.agent.llm_adapter.magpie_model_catalog', return_value=rows), \
-                patch('gaf_ai.agent.llm_adapter.is_magpie_endpoint', return_value=True), \
-                patch('gaf_ai.agent.llm_adapter.magpie_base_url', return_value='http://127.0.0.1:3425'):
+        with patch('gaf_ai.magpie_gateway.magpie_model_catalog', return_value=rows), \
+                patch('gaf_ai.magpie_gateway.is_magpie_endpoint', return_value=True), \
+                patch('gaf_ai.magpie_gateway.magpie_base_url', return_value='http://127.0.0.1:3425'):
             self.assertEqual(_output_cap('tiny', 'http://127.0.0.1:3425/v1', 8192), 512)
 
     def test_gateway_without_limit_keeps_configured(self):
@@ -1174,18 +1177,18 @@ class AgentLLMOutputCapTest(SimpleTestCase):
         from gaf_ai.agent.llm_adapter import _output_cap
 
         rows = [{'id': 'unknown-limit'}]
-        with patch('gaf_ai.agent.llm_adapter.magpie_model_catalog', return_value=rows), \
-                patch('gaf_ai.agent.llm_adapter.is_magpie_endpoint', return_value=True), \
-                patch('gaf_ai.agent.llm_adapter.magpie_base_url', return_value='http://127.0.0.1:3425'):
+        with patch('gaf_ai.magpie_gateway.magpie_model_catalog', return_value=rows), \
+                patch('gaf_ai.magpie_gateway.is_magpie_endpoint', return_value=True), \
+                patch('gaf_ai.magpie_gateway.magpie_base_url', return_value='http://127.0.0.1:3425'):
             self.assertEqual(_output_cap('unknown-limit', 'http://127.0.0.1:3425/v1', 8192), 8192)
 
     def test_catalog_failure_falls_back_to_configured(self):
         """目录请求炸了不能连累生成 —— 退回配置值，不抛。"""
         from gaf_ai.agent.llm_adapter import _output_cap
 
-        with patch('gaf_ai.agent.llm_adapter.magpie_model_catalog', side_effect=RuntimeError('boom')), \
-                patch('gaf_ai.agent.llm_adapter.is_magpie_endpoint', return_value=True), \
-                patch('gaf_ai.agent.llm_adapter.magpie_base_url', return_value='http://127.0.0.1:3425'):
+        with patch('gaf_ai.magpie_gateway.magpie_model_catalog', side_effect=RuntimeError('boom')), \
+                patch('gaf_ai.magpie_gateway.is_magpie_endpoint', return_value=True), \
+                patch('gaf_ai.magpie_gateway.magpie_base_url', return_value='http://127.0.0.1:3425'):
             self.assertEqual(_output_cap('m', 'http://127.0.0.1:3425/v1', 4096), 4096)
 
     def test_preferred_level_reads_db_max_tokens(self):
@@ -1203,3 +1206,57 @@ class AgentLLMOutputCapTest(SimpleTestCase):
                 patch.object(llm_adapter, 'ChatOpenAI') as chat:
             llm_adapter.build_agent_llm()
             self.assertEqual(chat.call_args.kwargs['max_tokens'], 8192)
+
+
+class CallLLMOutputCapTest(SimpleTestCase):
+    """``call_llm`` 这一路也读配置与目录 —— TD-442 的另一半。
+
+    从前只有 Agent 那一路读了 ``LLMConfig.max_tokens``，QA / 技能 / 调试走的是
+    ``call_llm`` 的签名缺省 4096，设置页改输出上限对它们不生效。
+    """
+
+    def _call(self, *, configured_max_tokens, catalog_rows=None, requested=None):
+        """跑一次 ``call_llm``，返回实际发给 router 的 ``max_tokens``。"""
+        from gaf_ai import llm_service
+
+        config = MagicMock()
+        config.max_tokens = configured_max_tokens
+        config.api_base = 'http://127.0.0.1:3425/v1'
+        config.default_model = 'group/cheap-first'
+
+        with patch('gaf_ai.llm_service._get_llm_config', return_value=config), \
+                patch('gaf_ai.magpie_gateway.is_magpie_endpoint', return_value=True), \
+                patch('gaf_ai.magpie_gateway.magpie_base_url', return_value='http://127.0.0.1:3425'), \
+                patch('gaf_ai.magpie_gateway.magpie_model_catalog',
+                      return_value=catalog_rows or []) as catalog, \
+                patch.object(llm_service, '_get_llm_router') as router_factory:
+            router_factory.return_value.chat.return_value = {
+                'content': 'ok',
+                'usage': {'input_tokens': 1, 'output_tokens': 1},
+                'model': 'group/cheap-first',
+                'route': 'preferred',
+            }
+            llm_service.call_llm(
+                [{'role': 'user', 'content': 'hi'}],
+                **({'max_tokens': requested} if requested is not None else {}),
+            )
+        return router_factory.return_value.chat.call_args.kwargs['max_tokens'], catalog
+
+    def test_reads_db_max_tokens(self):
+        """DB 里把上限改成 8192 ⇒ 这一发就该发 8192，不再是签名缺省 4096。"""
+        sent, _ = self._call(configured_max_tokens=8192)
+        self.assertEqual(sent, 8192)
+
+    def test_catalog_limit_caps_db_value(self):
+        """目录声明模型上限更小 ⇒ 按目录封顶，免得供应商回 400。"""
+        sent, catalog = self._call(
+            configured_max_tokens=8192,
+            catalog_rows=[{'id': 'group/cheap-first', 'max_output_tokens': 512}],
+        )
+        self.assertEqual(sent, 512)
+        catalog.assert_called_once()
+
+    def test_caller_request_wins_when_smaller(self):
+        """调用方点名要更小的值（设置页连通性测试只要 10）⇒ 不被配置抬上去。"""
+        sent, _ = self._call(configured_max_tokens=8192, requested=10)
+        self.assertEqual(sent, 10)
