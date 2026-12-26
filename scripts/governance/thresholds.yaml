@@ -135,10 +135,9 @@ monthly_checks:
       "frontend/src": 1500
       "worker/src": 1500
       "scripts": 1000
-    # Deliberately kept large (TD-365 exclusion, merged by design 2026-08-04
-    # a3e65c08, evidence: .ai-memory/evidence/active/2026-08-04-test-file-merge/):
-    exclude_files:
-      - "backend/gaf_ai/tests/test_agent.py"
+    # TD-365 的「有意保留大文件」豁免已清零（2026-12-26）: test_scheduler.py 与
+    # test_agent.py 均按 TD-437 拆开。新增大文件不再默认豁免 —— 超线就按场景拆。
+    exclude_files: []
   n1_empty:
     skip_dirs: [".git", ".cache", "node_modules", "__pycache__", ".venv", "venv", ".trash", "MagicMock", "debug"]
     skip_empty_files: [".gitkeep", ".keep", "__init__.py"]

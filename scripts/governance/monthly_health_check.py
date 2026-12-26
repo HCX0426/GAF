@@ -179,9 +179,9 @@ def check_i1_large_files(repo_root: Path, thresholds: dict) -> list[Issue]:
         - __pycache__ / node_modules / .venv / venv / debug dirs
         - worker/debug/ (runtime debug output, not source)
         - exclude_files (fnmatch patterns, matched against repo-relative posix path)
-          — deliberately kept-large files (e.g. test_agent.py, merged by design,
-          TD-365 exclusion a3e65c08). test_scheduler.py 已按 TD-437 拆开（2026-12-26），
-          不再是豁免项。
+          — deliberately kept-large files（TD-365 豁免，原为 2026-08-04 合并进来的
+          test_agent.py / test_scheduler.py）。两者都已按 TD-437 拆开（2026-12-26），
+          当前清单为空；机制保留，新增豁免仍走这里。
     """
     cfg = thresholds or {}
     default_threshold = cfg.get("default_lines", 1000)
