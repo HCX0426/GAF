@@ -77,7 +77,7 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
 
 ---
 
-## TD-437: 10 个超大测试文件待按场景拆分 (🚧 进行中 — 已拆 4/10)
+## TD-437: 10 个超大测试文件待按场景拆分 (🚧 进行中 — 已拆 5/10)
 
 - **状态**: 🚧 进行中
 - **优先级**: P3（不影响功能，纯可维护性）
@@ -100,8 +100,11 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
   `protocol_test_helpers.py`（`_decode_response` 与线格式常量原先住在压缩器段，
   却被协商段与 E2E 段调用）。用例数 127 → 127，全绿；`backend/protocol/` 整目录
   287 passed
-- **症状**: 剩余 6 个文件，按行数降序（2026-12-26 实测）：
-  - `worker/tests/test_node_fail_diagnostics.py` — 1428 行
+- **已完成**: `worker/tests/test_node_fail_diagnostics.py`（1428 行）→ 4 个场景文件
+  （perception 267 / codes 196 / actions 555 / extdata 370）+ 共享 helper
+  `node_fail_test_helpers.py`。用例数 66 → 66，全绿；`worker/tests/` 整目录
+  2322 passed
+- **症状**: 剩余 5 个文件，按行数降序（2026-12-26 实测）：
   - `backend/gaf_ai/tests/test_views.py` — 1308 行
   - `worker/tests/test_ldopengl.py` — 1276 行
   - `backend/gaf_ai/tests/test_llm.py` — 1262 行
@@ -109,7 +112,7 @@ last_updated: "2026-12-26 (TD-440/442 归档; 现 4 条活跃: TD-426/427/437/44
   - `worker/tests/test_structured_logger.py` — 1000 行
 - **根因**: 长期增量追加用例，未按场景拆分文件；单文件混了多个被测单元的用例
 - **影响**: 定位/审阅成本高；改一处要翻大文件；并行跑 pytest 时单文件成为粒度上限
-- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；下一个是 `test_node_fail_diagnostics.py`
+- **修复方案**: 每个文件按被测场景拆成同目录下多个 `test_<模块>_<场景>.py`，只搬测试不改断言；下一个是 `test_views.py`
 - **验证标准**: 拆分后各文件 < 1000 行；`uv run --no-sync pytest <目录> -n 4 -q` 用例总数与拆分前一致、全绿
 - **何时修**: 按行数降序，下次改动对应模块时顺带拆该文件
 
