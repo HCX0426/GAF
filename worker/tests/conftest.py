@@ -22,9 +22,9 @@ This autouse fixture monkeypatches
 ``engine.pipeline_engine.get_structured_logger`` so that every call is redirected
 to the per-test ``tmp_path``. Tests that already pass ``debug_dir=str(tmp_path)``
 explicitly (e.g. ``test_engine_structured_log_integration.py``,
-``test_structured_logger.py``) are unaffected — same ``tmp_path`` is used.
+``test_structured_logger_*.py``) are unaffected — same ``tmp_path`` is used.
 
-``test_structured_logger.py`` imports ``get_logger`` directly from
+``test_structured_logger_*.py`` import ``get_logger`` directly from
 ``utils.structured_logger`` (not via ``engine.pipeline_engine``), so it is also
 unaffected by this patch.
 """
