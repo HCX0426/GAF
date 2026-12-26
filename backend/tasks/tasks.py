@@ -401,10 +401,10 @@ def dispatch_task(self, execution_id, start_step_index=0, previous_results=None,
     # 用 relpath 保留嵌套层级 (旧版 os.path.basename 只取一层, 嵌套结构下会丢 date/pipeline 两层).
     debug_dir_root_value = getattr(settings, "DEBUG_DIR", "./debug")
     rel_exec_path = os.path.relpath(exec_debug_dir, debug_dir_root_value)
-    from gaf_core.debug_path import BACKEND_MIRROR_DIR_NAME
+    from gaf_core.debug_path import backend_mirror_root
 
     backend_mirror_dir = os.path.join(
-        str(settings.DATA_DIR), BACKEND_MIRROR_DIR_NAME, rel_exec_path,
+        backend_mirror_root(settings.DATA_DIR), rel_exec_path,
     )
     write_meta_json(
         backend_mirror_dir,

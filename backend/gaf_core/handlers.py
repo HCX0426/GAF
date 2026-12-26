@@ -49,8 +49,6 @@ import time
 import traceback as tb_module
 from datetime import datetime
 
-from gaf_core.debug_path import BACKEND_MIRROR_DIR_NAME
-
 # Default debug directory — overridable via settings.DEBUG_DIR or constructor.
 # Used as the root for per-execution directories.
 _DEFAULT_DEBUG_DIR = "./debug"
@@ -140,10 +138,12 @@ def _resolve_backend_mirror_dir(execution_id: str) -> str | None:
         data_dir = getattr(settings, "DATA_DIR", None)
         if data_dir is None:
             return None
-        # 镜像根目录: <DATA_DIR>/backend_logs/, 子目录名与归一化目录一致
-        # (由 dispatch_task 创建)。tasks.py 用同一个字面量, 两边必须一致。
-        mirror_root = os.path.join(str(data_dir), BACKEND_MIRROR_DIR_NAME)
-        from gaf_core.debug_path import find_exec_dir_by_id
+        # 镜像根目录: <DATA_DIR>/backend_logs/ (可被 GAF_BACKEND_MIRROR_ROOT 覆盖),
+        # 子目录名与归一化目录一致 (由 dispatch_task 创建)。
+        # 与 tasks.py 共用 backend_mirror_root(), 不再各拼一次。
+        from gaf_core.debug_path import backend_mirror_root, find_exec_dir_by_id
+
+        mirror_root = backend_mirror_root(data_dir)
         return find_exec_dir_by_id(mirror_root, execution_id)
     except Exception:
         return None

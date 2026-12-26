@@ -39,6 +39,22 @@ _EXEC_ID_SUFFIX_LEN = 8
 BACKEND_MIRROR_DIR_NAME = "backend_logs"
 
 
+def backend_mirror_root(data_dir) -> str:
+    """Backend 本地日志镜像的根目录。
+
+    默认 ``<DATA_DIR>/backend_logs``。``GAF_BACKEND_MIRROR_ROOT`` 可整体覆盖它 ——
+    给测试用：跑测试时 ``DATA_DIR`` 就是 ``backend/``（仓库根之上一层），不覆盖
+    的话每跑一次用例就会在工作树里留下 ``backend/backend_logs/<date>/<task>/``。
+    生产路径不设这个变量，行为与从前完全一致。
+
+    ``tasks.py`` 建目录与 ``handlers.py`` 反查都走这里，两边不能再各拼一次。
+    """
+    override = os.environ.get("GAF_BACKEND_MIRROR_ROOT")
+    if override:
+        return override
+    return os.path.join(str(data_dir), BACKEND_MIRROR_DIR_NAME)
+
+
 def _sanitize_task_name(name: str) -> str:
     """Make task_name safe for use in a directory name.
 

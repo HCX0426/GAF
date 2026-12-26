@@ -13,20 +13,6 @@
 
 from .base import *  # noqa: F401,F403
 
-# 数据根也要隔离：开发态 DATA_DIR 就是 ``backend/``（仓库根之上一层），而
-# tasks.py 的 N194 双写会往 ``<DATA_DIR>/backend_logs/<date>/<task>/`` 落
-# meta.json。测试跑起来就会在**工作树里**造一批未跟踪文件
-# （2026-12-26 实测：backend/backend_logs/20261226/… 攒了十几份）。
-# 指到系统临时目录下的固定子目录：同一次 pytest 共用，跑完不留在仓库里。
-import tempfile as _tempfile  # noqa: E402
-from pathlib import Path as _Path  # noqa: E402
-
-DATA_DIR = _Path(_tempfile.gettempdir()) / "gaf-test-data"  # noqa: F405
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-# 派生项跟着走，别让 DATA_DIR 与 MEDIA_ROOT 指向两棵树。
-# 数据库不动：测试库由 pytest-django 另建，与 DATA_DIR 无关。
-MEDIA_ROOT = DATA_DIR / "media"  # noqa: F405
-
 # spec 2026-08-29-logging-system-consolidation: 测试日志禁止写入生产 debug 目录.
 # FileLogHandler 会把 pytest 的 mock 异常/测试期错误落盘到
 # debug/YYYYMMDD/backend/system/, 被 daemon 报错扫描当成"服务报错"污染
@@ -35,3 +21,17 @@ MEDIA_ROOT = DATA_DIR / "media"  # noqa: F405
 LOGGING["handlers"]["database"] = {  # noqa: F405
     "class": "logging.NullHandler",
 }
+
+# N194 双写的 backend 本地日志镜像同理：它落在 ``<DATA_DIR>/backend_logs/``，
+# 而开发态 DATA_DIR 就是 ``backend/``（仓库根之上一层），跑测试就会在工作树里
+# 造未跟踪文件（2026-12-26 实测攒了 8 份 ``backend/backend_logs/20261226/…``）。
+# 只覆盖镜像根，不动 DATA_DIR —— 后者是 RAG 索引与库的位置，换了会打断
+# test_retrieval_quality 这类依赖既有索引的用例。
+import os  # noqa: E402
+import tempfile  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+os.environ.setdefault(
+    "GAF_BACKEND_MIRROR_ROOT",
+    str(Path(tempfile.gettempdir()) / "gaf-test-backend-logs"),
+)
